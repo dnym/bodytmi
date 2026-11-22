@@ -251,7 +251,7 @@ void main() {
           find.text('New: Vetebröd osötat, Bread, Breakfast bread'),
         );
         await tester.tap(find.widgetWithText(FilledButton, 'Import'));
-        await waitFor(tester, find.text('Imported.'));
+        await waitFor(tester, find.text('Imported into My foods & recipes.'));
         await settle(tester);
         expect(find.text('Breakfast bread'), findsOneWidget);
       } finally {

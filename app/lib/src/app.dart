@@ -8,6 +8,8 @@ import 'format.dart';
 import 'health_connect.dart' show refreshStepsQuietly;
 import 'reminders.dart' show refreshRemindersQuietly;
 import 'more.dart';
+import 'my_foods.dart' show importSharedBytes;
+import 'shared_file.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'theme.dart';
@@ -55,7 +57,24 @@ final class _HomeShellState extends State<HomeShell> {
   final foodDay = ValueNotifier<int>(0);
 
   @override
+  void initState() {
+    super.initState();
+    // A recipe file opened with or shared to BodyTMI: imported (after its
+    // preview) once the app is unlocked and showing.
+    listenForSharedFiles();
+    sharedFileArrived.addListener(_takeSharedFile);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _takeSharedFile());
+  }
+
+  Future<void> _takeSharedFile() async {
+    final bytes = await takeSharedFile();
+    if (bytes == null || !mounted) return;
+    await importSharedBytes(context, bytes);
+  }
+
+  @override
   void dispose() {
+    sharedFileArrived.removeListener(_takeSharedFile);
     foodDay.dispose();
     super.dispose();
   }

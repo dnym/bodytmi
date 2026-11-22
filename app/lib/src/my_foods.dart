@@ -166,13 +166,18 @@ final class MyFoodsScreen extends StatelessWidget {
 }
 
 /// Imports a shared recipe file (`bodytmi-food-import/1`, from Share
-/// recipe): shows what it adds first, then applies it all or nothing.
+/// recipe) chosen from the phone's files.
 Future<void> importSharedFoods(BuildContext context) async {
+  final bytes = await fileTransfer.pick();
+  if (bytes == null || !context.mounted) return;
+  await importSharedBytes(context, bytes);
+}
+
+/// Shows what a shared recipe file adds, then imports it all or nothing.
+Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
   final profile = ProfileScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   try {
-    final bytes = await fileTransfer.pick();
-    if (bytes == null) return;
     if (bytes.length > 8 * 1024 * 1024) {
       throw const BodyTmiException('invalid', 'The file is too large.');
     }
@@ -182,12 +187,18 @@ Future<void> importSharedFoods(BuildContext context) async {
     } on FormatException {
       throw const BodyTmiException('invalid', 'This is not a shared recipe.');
     }
+    if (document is! Map || document['format'] != 'bodytmi-food-import/1') {
+      throw const BodyTmiException(
+        'invalid',
+        'BodyTMI opens shared recipes here; restore backups in More.',
+      );
+    }
     final preview = await profile.call<Map<String, Object?>>(
       'food import-preview',
       {'document': document},
     );
     final names = {
-      for (final f in ((document as Map)['foods'] as List).cast<Map>())
+      for (final f in (document['foods'] as List).cast<Map>())
         '${f['sourceId']}': '${f['name']}',
     };
     final rows = (preview['foods']! as List).cast<Map>();
@@ -238,7 +249,9 @@ Future<void> importSharedFoods(BuildContext context) async {
       'confirm': true,
       'onChanged': 'update',
     });
-    messenger.showSnackBar(const SnackBar(content: Text('Imported.')));
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Imported into My foods & recipes.')),
+    );
   } on BodyTmiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
