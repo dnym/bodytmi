@@ -177,7 +177,11 @@ final class _StepsScreenState extends State<StepsScreen> {
                             'not counted as zero.',
                           ),
                           const SizedBox(height: 12),
-                          _Bars(bars),
+                          BarChart(
+                            values: [for (final (_, v) in bars) v],
+                            label: (v) => f.number(v, digits: 0),
+                            height: 140,
+                          ),
                           const SizedBox(height: 4),
                           Muted(
                             '${f.shortDateYear(days.first)} – '
@@ -219,45 +223,6 @@ final class _StepsScreenState extends State<StepsScreen> {
       },
     ),
   );
-}
-
-/// Bars scaled to the largest value; a missing value leaves a gap.
-final class _Bars extends StatelessWidget {
-  const _Bars(this.bars);
-  final List<(String, double?)> bars;
-
-  @override
-  Widget build(BuildContext context) {
-    final max = bars.fold<double>(1, (m, b) => (b.$2 ?? 0) > m ? b.$2! : m);
-    final color = Theme.of(context).colorScheme.primary;
-    return SizedBox(
-      height: 120,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final (_, v) in bars)
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: bars.length > 30 ? 0.5 : 2,
-                ),
-                child: v == null
-                    ? const SizedBox()
-                    : FractionallySizedBox(
-                        heightFactor: (v / max).clamp(0.02, 1),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: color,
-                            borderRadius: BorderRadius.circular(2),
-                          ),
-                        ),
-                      ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// Daily heart rate (lowest, mean and highest of each day): the lowest

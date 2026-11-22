@@ -254,33 +254,14 @@ final class _StepBars extends StatelessWidget {
     final values = [
       for (final s in steps) double.parse(at(s, ['value', 'value'])! as String),
     ];
-    final max = values.fold<double>(1, (a, b) => a > b ? a : b);
     final total = values.fold<double>(0, (a, b) => a + b);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 80,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (final v in values)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: FractionallySizedBox(
-                      heightFactor: (v / max).clamp(0.04, 1),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Theme.of(context).colorScheme.primary,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        BarChart(
+          values: values,
+          label: (v) => f.number(v, digits: 0),
+          height: 100,
         ),
         const SizedBox(height: 8),
         Muted('Total ${f.number(total, digits: 0)} · today may still grow'),

@@ -324,3 +324,118 @@ final class _LinePainter extends CustomPainter {
       old.xs != xs ||
       old.color != color;
 }
+
+/// Round grid steps for an axis from 0 to [max]: 1, 2, 2.5 or 5 times a
+/// power of ten, giving three to five lines; returns (step, top).
+(double, double) niceAxis(double max) {
+  if (max <= 0) return (1, 1);
+  var magnitude = 1.0;
+  while (magnitude * 10 <= max) {
+    magnitude *= 10;
+  }
+  while (magnitude > max) {
+    magnitude /= 10;
+  }
+  for (final m in [0.5, 1.0, 2.0, 2.5, 5.0, 10.0]) {
+    final step = m * magnitude;
+    if (max / step <= 5) return (step, (max / step).ceil() * step);
+  }
+  return (10 * magnitude, (max / (10 * magnitude)).ceil() * 10 * magnitude);
+}
+
+/// Bars from zero with labelled horizontal grid lines (so a bar's height
+/// reads as a number). A null value leaves a gap, never a zero bar.
+final class BarChart extends StatelessWidget {
+  const BarChart({
+    super.key,
+    required this.values,
+    required this.label,
+    this.height = 120,
+  });
+  final List<double?> values;
+
+  /// Formats a grid value, e.g. `10 000`.
+  final String Function(double) label;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: height,
+    child: CustomPaint(
+      size: Size.infinite,
+      painter: _BarPainter(
+        values,
+        label,
+        Theme.of(context).colorScheme.primary,
+        AppColors.of(context).chartFaint,
+        AppColors.of(context).muted,
+      ),
+    ),
+  );
+}
+
+final class _BarPainter extends CustomPainter {
+  _BarPainter(this.values, this.label, this.color, this.faint, this.muted);
+  final List<double?> values;
+  final String Function(double) label;
+  final Color color, faint, muted;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final max = values.fold<double>(0, (m, v) => (v ?? 0) > m ? v! : m);
+    final (step, top) = niceAxis(max);
+    final lines = [for (var v = 0.0; v <= top + step / 2; v += step) v];
+    final painters = [
+      for (final v in lines)
+        TextPainter(
+          text: TextSpan(
+            text: label(v),
+            style: TextStyle(fontSize: 10, color: muted),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+    ];
+    final labelWidth = painters.fold<double>(
+      0,
+      (m, p) => p.width > m ? p.width : m,
+    );
+    final chartWidth = size.width - labelWidth - 6;
+    const topPad = 6.0;
+    final chartHeight = size.height - topPad - 6;
+    double y(double v) => topPad + chartHeight * (1 - v / top);
+    final grid = Paint()
+      ..color = faint
+      ..strokeWidth = 1;
+    for (var i = 0; i < lines.length; i++) {
+      final ly = y(lines[i]);
+      canvas.drawLine(Offset(0, ly), Offset(chartWidth, ly), grid);
+      final p = painters[i];
+      p.paint(canvas, Offset(chartWidth + 6, ly - p.height / 2));
+    }
+    if (values.isEmpty) return;
+    final slot = chartWidth / values.length;
+    final gap = values.length > 30 ? 0.5 : (slot * 0.2).clamp(1.0, 6.0);
+    final bar = Paint()..color = color;
+    for (var i = 0; i < values.length; i++) {
+      final v = values[i];
+      if (v == null || v <= 0) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(
+            i * slot + gap / 2,
+            y(v),
+            (i + 1) * slot - gap / 2,
+            y(0),
+          ),
+          topLeft: const Radius.circular(2),
+          topRight: const Radius.circular(2),
+        ),
+        bar,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BarPainter old) =>
+      old.values != values || old.color != color;
+}
