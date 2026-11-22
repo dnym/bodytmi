@@ -639,6 +639,19 @@ final class _MethodSheetState extends State<MethodSheet> {
     }
   }
 
+  Future<void> _estimate() async {
+    final value = await showDialog<String>(
+      context: context,
+      builder: (_) => const ActivityLevelDialog(),
+    );
+    if (value == null || !mounted) return;
+    setState(
+      () =>
+          pal.text = Fmt.of(context)
+              .number(double.parse(value), digits: 1, pad: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => EntrySheet(
     title: 'Maintenance energy',
@@ -660,6 +673,14 @@ final class _MethodSheetState extends State<MethodSheet> {
         DecimalField(controller: energy, label: 'Energy', suffix: 'kcal')
       else ...[
         DecimalField(controller: pal, label: 'Activity factor (1–3)'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _estimate,
+            icon: const Icon(Icons.directions_walk),
+            label: const Text('Estimate from work and leisure'),
+          ),
+        ),
         Muted(
           formula == 'mifflin-st-jeor'
               ? 'Resting energy from mass, height, age and sex, times the '
@@ -1226,4 +1247,115 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
 
   static String _offerKey(Map<String, Object?> o) =>
       o['kind'] == 'steps' ? 'steps' : '${o['runId']}';
+}
+
+/// Estimates the activity factor the way the NIDDK Body Weight Planner
+/// does: physical activity at work or school and in leisure time.
+final class ActivityLevelDialog extends StatefulWidget {
+  const ActivityLevelDialog({super.key});
+
+  @override
+  State<ActivityLevelDialog> createState() => _ActivityLevelDialogState();
+}
+
+final class _ActivityLevelDialogState extends State<ActivityLevelDialog> {
+  String? work, leisure;
+  Map<String, Object?>? estimate;
+
+  Future<void> _update() async {
+    if (work == null || leisure == null) return;
+    final e = await ProfileScope.of(context).pure<Map<String, Object?>>(
+      'energy activity-level',
+      {'work': work, 'leisure': leisure},
+    );
+    if (mounted) setState(() => estimate = e);
+  }
+
+  Widget _choices(
+    String title,
+    Map<String, (String, String)> levels,
+    String? selected,
+    void Function(String) choose,
+  ) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 12, bottom: 4),
+        child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+      RadioGroup<String>(
+        groupValue: selected,
+        onChanged: (v) {
+          choose(v!);
+          _update();
+        },
+        child: Column(
+          children: [
+            for (final MapEntry(key: id, value: (name, description))
+                in levels.entries)
+              RadioListTile<String>(
+                key: ValueKey('$title/$id'),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: id,
+                title: Text(name),
+                subtitle: Text(description),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Activity factor'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Muted(
+            'As in the NIDDK Body Weight Planner: typical values run from '
+            '1.4 (sedentary) to 2.5 (very active).',
+          ),
+          _choices(
+            'At work or school',
+            bwpWorkLevels,
+            work,
+            (v) => setState(() => work = v),
+          ),
+          _choices(
+            'In leisure time',
+            bwpLeisureLevels,
+            leisure,
+            (v) => setState(() => leisure = v),
+          ),
+          if (estimate != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: BigFigure(
+                Fmt.of(context).number(
+                  double.parse('${estimate!['pal']}'),
+                  digits: 1,
+                  pad: true,
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: estimate == null
+            ? null
+            : () => Navigator.pop(context, '${estimate!['pal']}'),
+        child: const Text('Use'),
+      ),
+    ],
+  );
 }

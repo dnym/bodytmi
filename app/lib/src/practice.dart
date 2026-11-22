@@ -103,8 +103,8 @@ final class PracticesScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton(
-                      onPressed: () => _addBox(context),
-                      child: const Text('Add box breathing (4 s per side)'),
+                      onPressed: () => setUpBoxBreathing(context),
+                      child: const Text('Add box breathing'),
                     ),
                   ],
                 ),
@@ -160,21 +160,6 @@ final class PracticesScreen extends StatelessWidget {
 
   static String _name(List<Map<String, Object?>> practices, String id) =>
       '${practices.where((p) => at(p, ['practice', 'id']) == id).map((p) => at(p, ['practice', 'name'])).firstOrNull ?? id}';
-
-  Future<void> _addBox(BuildContext context) async {
-    final profile = ProfileScope.of(context);
-    try {
-      await profile.write('practice box-breathing', {
-        'secondsPerSide': 4,
-        'expectedRevision': 0,
-      });
-    } on BodyTmiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
-    }
-  }
 }
 
 final class _PracticeCard extends StatelessWidget {
@@ -227,6 +212,15 @@ final class _PracticeCard extends StatelessWidget {
               ),
             ],
           ),
+          if (practice['id'] == 'box-breathing')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setUpBoxBreathing(context, current: revision),
+                icon: const Icon(Icons.tune),
+                label: const Text('Change timing'),
+              ),
+            ),
         ],
       ),
     );
@@ -871,4 +865,93 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
       ),
     );
   }
+}
+
+/// Adds box breathing, or with [current] (its latest revision) publishes
+/// new timing as its next revision; past sessions keep theirs.
+Future<void> setUpBoxBreathing(
+  BuildContext context, {
+  Map<String, Object?>? current,
+}) async {
+  final profile = ProfileScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final phases = (at(current, ['practice', 'phases', 'phases']) as List?) ?? [];
+  final chosen = await showDialog<(int, int)>(
+    context: context,
+    builder: (_) => _BoxTimingDialog(
+      seconds: phases.isEmpty
+          ? 4
+          : ((phases.first as Map)['milliseconds'] as int) ~/ 1000,
+      minutes:
+          ((at(current, ['practice', 'durationSeconds']) as int?) ?? 300) ~/ 60,
+    ),
+  );
+  if (chosen == null) return;
+  try {
+    await profile.write('practice box-breathing', {
+      'secondsPerSide': chosen.$1,
+      'durationSeconds': chosen.$2 * 60,
+      'expectedRevision': current?['revision'] ?? 0,
+    });
+  } on BodyTmiException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
+  }
+}
+
+final class _BoxTimingDialog extends StatefulWidget {
+  const _BoxTimingDialog({required this.seconds, required this.minutes});
+  final int seconds, minutes;
+
+  @override
+  State<_BoxTimingDialog> createState() => _BoxTimingDialogState();
+}
+
+final class _BoxTimingDialogState extends State<_BoxTimingDialog> {
+  late int seconds = widget.seconds.clamp(2, 20);
+  late int minutes = widget.minutes.clamp(1, 60);
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Box breathing'),
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('$seconds s per side · one breath ${seconds * 4} s'),
+        Slider(
+          key: const ValueKey('box-seconds'),
+          value: seconds.toDouble(),
+          min: 2,
+          max: 20,
+          divisions: 18,
+          label: '$seconds s',
+          onChanged: (v) => setState(() => seconds = v.round()),
+        ),
+        Text('$minutes min'),
+        Slider(
+          key: const ValueKey('box-minutes'),
+          value: minutes.toDouble(),
+          min: 1,
+          max: 60,
+          divisions: 59,
+          label: '$minutes min',
+          onChanged: (v) => setState(() => minutes = v.round()),
+        ),
+        const Muted(
+          'The study used 5 minutes a day; 4 s per side is common. Inhale, '
+          'hold, exhale and hold are always equal.',
+        ),
+      ],
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(context, (seconds, minutes)),
+        child: const Text('Save'),
+      ),
+    ],
+  );
 }

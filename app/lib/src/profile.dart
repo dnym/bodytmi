@@ -340,7 +340,12 @@ final class _ProfileLoaderState<T> extends State<ProfileLoader<T>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final profile = ProfileScope.of(context);
-    if (_revision != profile.revision) {
+    // Hidden tabs (Visibility) and routes covered by another screen
+    // (tickers off) reload when they show again (both are dependencies), so
+    // a change on one screen doesn't make every screen in the app reload.
+    final visible =
+        Visibility.of(context) && TickerMode.valuesOf(context).enabled;
+    if (_revision != profile.revision && (visible || _future == null)) {
       _revision = profile.revision;
       _future = widget.load(profile);
     }

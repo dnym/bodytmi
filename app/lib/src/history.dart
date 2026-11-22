@@ -24,11 +24,8 @@ final class ExerciseHistory {
       : reps;
 
   /// Whether every series came from an imported history.
-  bool get imported => [
-    ...weight,
-    ...duration,
-    ...reps,
-  ].every((s) => s['imported'] == true);
+  bool get imported =>
+      [...weight, ...duration, ...reps].every((s) => s['imported'] == true);
 
   /// The newest session's top weight (or time), or its best reps.
   Map<String, Object?>? get latestTop {

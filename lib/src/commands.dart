@@ -54,6 +54,7 @@ const commandNames = [
   'catalog validate',
   'measure validate',
   'observation import-validate',
+  'energy activity-level',
   'csv inspect',
   'csv convert',
   'measure builtins',
@@ -909,6 +910,12 @@ final class Commands {
                 ..sort()),
           'uncheckedCustomMeasures': custom.toList()..sort(),
         };
+      case 'energy activity-level':
+        keys({'work', 'leisure'});
+        data = describeBwpActivityLevel(
+          work: requiredString(request, 'work'),
+          leisure: requiredString(request, 'leisure'),
+        );
       case 'csv inspect':
         keys({'csv', 'delimiter', 'rows'});
         data = inspectCsv(

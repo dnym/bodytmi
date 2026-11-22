@@ -73,6 +73,14 @@ final class Fmt {
   String longDate(DateTime day) =>
       '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
 
+  /// `2 April 1988`.
+  String fullDate(DateTime day) =>
+      '${day.day} ${_months[day.month - 1]} ${day.year}';
+
+  /// `18 Nov 2026`.
+  String shortDateYear(String date) =>
+      '${shortDate(date)} ${DateTime.parse(date).year}';
+
   /// `18 Nov`.
   String shortDate(String date) {
     final d = DateTime.parse(date);

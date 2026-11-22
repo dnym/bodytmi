@@ -104,6 +104,8 @@ void main() {
       await settle();
       expect(find.text('PROGRESSION'), findsOneWidget);
       await tester.tap(find.byType(BackButton));
+      // Train was hidden behind the session and reloads now.
+      await settle();
       await settle();
       // The run moved on to the next day.
       expect(find.text('Lower A'), findsWidgets);

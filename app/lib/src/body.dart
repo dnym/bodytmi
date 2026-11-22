@@ -75,7 +75,9 @@ final class _BodyScreenState extends State<BodyScreen> {
     load: _load,
     builder: (context, d) {
       final f = Fmt.of(context);
-      final cutoff = DateTime.now().subtract(Duration(days: weeks * 7));
+      final cutoff = (widget.clock ?? DateTime.now()).subtract(
+        Duration(days: weeks * 7),
+      );
       final shown = [
         for (final day in d.trend)
           if (!DateTime.parse(day['date']! as String).isBefore(cutoff)) day,
@@ -125,12 +127,24 @@ final class _BodyScreenState extends State<BodyScreen> {
                       const SizedBox(height: 8),
                       LineChart(
                         values: [for (final x in shown) value(x, 'trend')],
+                        xs: [for (final x in shown) _day(x)],
                         raw: [
                           for (final x in shown)
                             if (at(x, ['mass', 'value']) != null)
                               value(x, 'mass'),
                         ],
+                        rawXs: [
+                          for (final x in shown)
+                            if (at(x, ['mass', 'value']) != null) _day(x),
+                        ],
+                        yLabel: (v) => f.number(v),
                         height: 110,
+                      ),
+                      const SizedBox(height: 4),
+                      Muted(
+                        '${f.shortDateYear('${shown.first['date']}')} – '
+                        '${f.shortDateYear('${shown.last['date']}')} · '
+                        '${shown.length} weigh-in days',
                       ),
                     ],
                   ),
@@ -302,6 +316,10 @@ final class _HeartCard extends StatelessWidget {
           if (shown.length > 1)
             LineChart(
               values: [for (final d in shown) days[d]!['min']!],
+              xs: [
+                for (final d in shown) _day({'date': d}),
+              ],
+              yLabel: (v) => f.number(v, digits: 0),
               height: 90,
             ),
           const SizedBox(height: 8),
@@ -314,6 +332,11 @@ final class _HeartCard extends StatelessWidget {
     );
   }
 }
+
+/// Days since the epoch of a row's `date`, for placing chart points.
+double _day(Map<String, Object?> row) =>
+    DateTime.parse('${row['date']}T00:00:00Z').millisecondsSinceEpoch /
+    Duration.millisecondsPerDay;
 
 /// A body-fat value in percent: series values are entered in percent,
 /// calculations return a ratio.

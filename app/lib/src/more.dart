@@ -13,6 +13,7 @@ import 'journal.dart';
 import 'lock.dart';
 import 'practice.dart';
 import 'profile.dart';
+import 'profile_facts.dart';
 import 'sleep.dart';
 import 'csv_import.dart';
 import 'widgets.dart';
@@ -30,6 +31,13 @@ final class MoreScreen extends StatelessWidget {
         SectionCard(
           child: Column(
             children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('About you'),
+                subtitle: const Text('sex, birth date, height, location'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openProfileFacts(context),
+              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Steps from Health Connect'),

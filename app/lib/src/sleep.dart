@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'profile.dart';
+import 'profile_facts.dart' show LocationFields;
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
 import 'theme.dart';
@@ -537,26 +538,7 @@ final class _LocationDialogState extends State<_LocationDialog> {
             'Decimal degrees; time zone as an IANA name such as '
             'Europe/Stockholm.',
           ),
-          TextField(
-            controller: latitude,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-              signed: true,
-            ),
-            decoration: const InputDecoration(labelText: 'Latitude'),
-          ),
-          TextField(
-            controller: longitude,
-            keyboardType: const TextInputType.numberWithOptions(
-              decimal: true,
-              signed: true,
-            ),
-            decoration: const InputDecoration(labelText: 'Longitude'),
-          ),
-          TextField(
-            controller: zone,
-            decoration: const InputDecoration(labelText: 'Time zone'),
-          ),
+          LocationFields(latitude: latitude, longitude: longitude, zone: zone),
           if (problem != null) ProblemText(problem!),
         ],
       ),

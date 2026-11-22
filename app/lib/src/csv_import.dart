@@ -96,7 +96,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
             r['measure']! as Map<String, Object?>,
       ];
       saved = mappings.cast<Map<String, Object?>>();
-      final tz = at(profile, ['location', 'timeZone']);
+      final tz = at(profile, ['profile', 'location', 'timeZone']);
       if (zone.text.isEmpty && tz is String) zone.text = tz;
     });
   }

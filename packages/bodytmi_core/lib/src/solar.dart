@@ -23,6 +23,12 @@ tz.Location timeZone(String name) {
   }
 }
 
+/// Every IANA zone name in the embedded database, sorted.
+List<String> timeZoneNames() {
+  timeZone('UTC');
+  return tz.timeZoneDatabase.locations.keys.toList()..sort();
+}
+
 /// UTC instant of local wall-clock [date] [minutes] in [zone]. In a gap
 /// (spring forward) the earlier offset applies; in an overlap (fall back)
 /// the first occurrence.

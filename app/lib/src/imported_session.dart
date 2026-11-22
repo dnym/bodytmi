@@ -103,7 +103,8 @@ final class _SetRow extends StatelessWidget {
       final count = q('reps');
       final rest = [
         for (final k in quantities.keys)
-          if (!{'load', 'mass', 'reps'}.contains(k)) f.quantity(q('$k'), digits: 3),
+          if (!{'load', 'mass', 'reps'}.contains(k))
+            f.quantity(q('$k'), digits: 3),
       ];
       return [
         if (load != null && count != null)

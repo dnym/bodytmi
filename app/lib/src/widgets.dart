@@ -161,16 +161,26 @@ final class EmptyNote extends StatelessWidget {
 
 /// A simple line chart of values (oldest first), with an optional fainter
 /// raw series behind it.
+/// A line chart scaled to its data (not to zero). With [xs] (and [rawXs])
+/// points are placed by those values, e.g. days, so gaps show as gaps;
+/// otherwise evenly. With [yLabel] the lowest and highest values are drawn
+/// as labelled guide lines, so the scale is visible.
 final class LineChart extends StatelessWidget {
   const LineChart({
     super.key,
     required this.values,
     this.raw = const [],
+    this.xs,
+    this.rawXs,
+    this.yLabel,
     this.height = 80,
   });
 
   final List<double> values;
   final List<double> raw;
+  final List<double>? xs;
+  final List<double>? rawXs;
+  final String Function(double)? yLabel;
   final double height;
 
   @override
@@ -181,19 +191,36 @@ final class LineChart extends StatelessWidget {
       painter: _LinePainter(
         values,
         raw,
+        xs,
+        rawXs,
+        yLabel,
         Theme.of(context).colorScheme.primary,
         AppColors.of(context).chartFaint,
+        AppColors.of(context).muted,
       ),
     ),
   );
 }
 
 final class _LinePainter extends CustomPainter {
-  _LinePainter(this.values, this.raw, this.color, this.faint);
+  _LinePainter(
+    this.values,
+    this.raw,
+    this.xs,
+    this.rawXs,
+    this.yLabel,
+    this.color,
+    this.faint,
+    this.muted,
+  );
   final List<double> values;
   final List<double> raw;
+  final List<double>? xs;
+  final List<double>? rawXs;
+  final String Function(double)? yLabel;
   final Color color;
   final Color faint;
+  final Color muted;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -202,19 +229,56 @@ final class _LinePainter extends CustomPainter {
     final lo = all.reduce((a, b) => a < b ? a : b);
     final hi = all.reduce((a, b) => a > b ? a : b);
     final span = hi - lo == 0 ? 1 : hi - lo;
-    Path path(List<double> v) {
+    final allX = [...?xs, ...?rawXs];
+    final x0 = allX.isEmpty ? 0.0 : allX.reduce((a, b) => a < b ? a : b);
+    final x1 = allX.isEmpty ? 0.0 : allX.reduce((a, b) => a > b ? a : b);
+    TextPainter label(double v) => TextPainter(
+      text: TextSpan(
+        text: yLabel!(v),
+        style: TextStyle(fontSize: 10, color: muted),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final labels = yLabel == null ? null : (label(hi), label(lo));
+    final right = labels == null
+        ? 0.0
+        : 6 +
+              (labels.$1.width > labels.$2.width
+                  ? labels.$1.width
+                  : labels.$2.width);
+    final width = size.width - right;
+    double y(double v) => 4 + (size.height - 8) * (1 - (v - lo) / span);
+    Path path(List<double> v, List<double>? at) {
       final p = Path();
       for (var i = 0; i < v.length; i++) {
-        final x = v.length == 1 ? 0.0 : size.width * i / (v.length - 1);
-        final y = 4 + (size.height - 8) * (1 - (v[i] - lo) / span);
-        i == 0 ? p.moveTo(x, y) : p.lineTo(x, y);
+        final x = at != null && x1 > x0
+            ? width * (at[i] - x0) / (x1 - x0)
+            : v.length == 1
+            ? 0.0
+            : width * i / (v.length - 1);
+        i == 0 ? p.moveTo(x, y(v[i])) : p.lineTo(x, y(v[i]));
       }
       return p;
     }
 
+    if (labels != null) {
+      final guide = Paint()
+        ..color = faint
+        ..strokeWidth = 1;
+      for (final (v, t) in [(hi, labels.$1), (lo, labels.$2)]) {
+        canvas.drawLine(Offset(0, y(v)), Offset(width, y(v)), guide);
+        t.paint(
+          canvas,
+          Offset(
+            width + 6,
+            (y(v) - t.height / 2).clamp(0, size.height - t.height),
+          ),
+        );
+      }
+    }
     if (raw.length > 1) {
       canvas.drawPath(
-        path(raw),
+        path(raw, rawXs),
         Paint()
           ..color = faint
           ..style = PaintingStyle.stroke
@@ -222,7 +286,7 @@ final class _LinePainter extends CustomPainter {
       );
     }
     canvas.drawPath(
-      path(values),
+      path(values, xs),
       Paint()
         ..color = color
         ..style = PaintingStyle.stroke
@@ -233,5 +297,8 @@ final class _LinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_LinePainter old) =>
-      old.values != values || old.raw != raw || old.color != color;
+      old.values != values ||
+      old.raw != raw ||
+      old.xs != xs ||
+      old.color != color;
 }
