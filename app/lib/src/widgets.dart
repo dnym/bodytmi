@@ -8,12 +8,16 @@ final class SectionCard extends StatelessWidget {
     super.key,
     this.title,
     this.trailing,
+    this.onOpen,
     required this.child,
   });
 
   final String? title;
   final Widget? trailing;
   final Widget child;
+
+  /// When set, the title is a link (with a chevron) to the area's screen.
+  final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -27,7 +31,27 @@ final class SectionCard extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 children: [
-                  if (title != null)
+                  if (title != null && onOpen != null)
+                    Expanded(
+                      child: InkWell(
+                        onTap: onOpen,
+                        borderRadius: BorderRadius.circular(6),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 6),
+                          child: Row(
+                            children: [
+                              Flexible(child: SectionLabel(title!)),
+                              Icon(
+                                Icons.chevron_right,
+                                size: 18,
+                                color: AppColors.of(context).muted,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    )
+                  else if (title != null)
                     Expanded(child: SectionLabel(title!))
                   else
                     const Spacer(),

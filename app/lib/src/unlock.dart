@@ -114,6 +114,7 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
       debugShowCheckedModeBanner: false,
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
+      builder: (context, child) => KeepAboveSystemBars(child: child!),
       home: mode == null
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
           : UnlockScreen(

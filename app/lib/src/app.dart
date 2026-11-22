@@ -30,6 +30,9 @@ final class BodyTmiApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: appTheme(Brightness.light),
       darkTheme: appTheme(Brightness.dark),
+      // Android draws apps behind the system navigation bar (edge to
+      // edge); keep every screen, sheet and dialog above it.
+      builder: (context, child) => KeepAboveSystemBars(child: child!),
       home: HomeShell(clock: clock),
     ),
   );
@@ -66,7 +69,10 @@ final class _HomeShellState extends State<HomeShell> {
   Widget build(BuildContext context) {
     final now = widget.clock ?? DateTime.now();
     final screens = [
-      TodayScreen(clock: widget.clock),
+      TodayScreen(
+        clock: widget.clock,
+        openTab: (i) => setState(() => index = i),
+      ),
       const TrainScreen(),
       FoodScreen(clock: widget.clock),
       BodyScreen(clock: widget.clock),
@@ -135,6 +141,40 @@ final class _HomeShellState extends State<HomeShell> {
           ),
           NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
         ],
+      ),
+    );
+  }
+}
+
+/// Pads the whole app above the system navigation bar (three-button or
+/// gesture), filling the strip below with the background colour. The
+/// keyboard inset is reduced by the same amount, so sheets sit on the
+/// keyboard without an extra gap.
+final class KeepAboveSystemBars extends StatelessWidget {
+  const KeepAboveSystemBars({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final bottom = media.viewPadding.bottom;
+    return ColoredBox(
+      color: Theme.of(context).colorScheme.surface,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottom),
+        child: MediaQuery(
+          data: media.copyWith(
+            padding: media.padding.copyWith(bottom: 0),
+            viewPadding: media.viewPadding.copyWith(bottom: 0),
+            viewInsets: media.viewInsets.copyWith(
+              bottom: (media.viewInsets.bottom - bottom).clamp(
+                0,
+                double.infinity,
+              ),
+            ),
+          ),
+          child: child,
+        ),
       ),
     );
   }

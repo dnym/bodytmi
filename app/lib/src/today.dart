@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'goals.dart' show openGoals;
+import 'sleep.dart' show openSleep;
 import 'profile.dart';
 import 'theme.dart';
 import 'train.dart' show openRunSession;
@@ -183,10 +185,13 @@ final class TimelineEvent {
 
 /// The Today tab: "By area" cards or "By time" timeline.
 final class TodayScreen extends StatefulWidget {
-  const TodayScreen({super.key, this.clock});
+  const TodayScreen({super.key, this.clock, this.openTab});
 
   /// Fixed time for tests and screenshots.
   final DateTime? clock;
+
+  /// Switches the home shell to tab [index] (Train 1, Food 2, Body 3).
+  final void Function(int index)? openTab;
 
   @override
   State<TodayScreen> createState() => _TodayScreenState();
@@ -231,9 +236,12 @@ final class _TodayScreenState extends State<TodayScreen> {
     final budget = at(d.diary, ['budget']) as Map<String, Object?>?;
     final energy = at(budget, ['goals', 'energy']) as Map<String, Object?>?;
     final sleep = d.mainSleep;
+    VoidCallback? tab(int i) =>
+        widget.openTab == null ? null : () => widget.openTab!(i);
     return [
       SectionCard(
         title: 'Body mass trend',
+        onOpen: tab(3),
         trailing: rate == null
             ? null
             : Pill(
@@ -274,6 +282,7 @@ final class _TodayScreenState extends State<TodayScreen> {
       ),
       SectionCard(
         title: 'Food budget',
+        onOpen: tab(2),
         trailing: budget == null
             ? null
             : Pill(
@@ -284,6 +293,7 @@ final class _TodayScreenState extends State<TodayScreen> {
       ),
       SectionCard(
         title: 'Next workout',
+        onOpen: tab(1),
         child: d.runs.isEmpty
             ? const EmptyNote('No active program.')
             : Column(
@@ -334,12 +344,14 @@ final class _TodayScreenState extends State<TodayScreen> {
       ),
       SectionCard(
         title: 'Routines',
+        onOpen: () => openGoals(context, clock: widget.clock),
         child: d.routines.isEmpty
             ? const EmptyNote('No routines.')
             : Column(children: [for (final r in d.routines) _RoutineRow(r)]),
       ),
       SectionCard(
         title: 'Last night',
+        onOpen: () => openSleep(context, clock: widget.clock),
         child: sleep == null
             ? const EmptyNote('No sleep logged for last night.')
             : Row(
