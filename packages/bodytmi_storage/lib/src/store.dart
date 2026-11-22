@@ -1500,6 +1500,11 @@ final class TrainingStore implements TrainingRepository {
         ),
       );
 
+  @override
+  Future<void> deleteDietRecord(String kind, String id) => (_db.delete(
+    _db.dietRecords,
+  )..where((t) => t.kind.equals(kind) & t.id.equals(id))).go();
+
   /// Body-mass records are observations of measure `body-mass`.
   @override
   Future<List<BodyMassRecord>> bodyMassRecords() =>

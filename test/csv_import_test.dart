@@ -277,6 +277,47 @@ void csvImportTests() {
           'weight-sheet',
         );
         equal((await cli('csv mapping-show', {'id': 'nope'})).code, 3);
+
+        // Deleting a mapping needs confirmation and the current version; the
+        // observations it imported stay and are still recognised.
+        equal(
+          (await cli('csv mapping-delete', {
+            'id': 'weight-sheet',
+            'expectedVersion': 1,
+          })).code,
+          2,
+        );
+        equal(
+          (await cli('csv mapping-delete', {
+            'id': 'weight-sheet',
+            'expectedVersion': 2,
+            'confirm': true,
+          })).code,
+          5,
+        );
+        equal(
+          (await cli('csv mapping-delete', {
+            'id': 'nope',
+            'expectedVersion': 1,
+            'confirm': true,
+          })).code,
+          3,
+        );
+        final deleted = await cli('csv mapping-delete', {
+          'id': 'weight-sheet',
+          'expectedVersion': 1,
+          'confirm': true,
+        });
+        check(deleted.code == 0, deleted.error);
+        equal(
+          ((await cli('csv mappings', {})).data!['list']! as List).length,
+          0,
+        );
+        final again = await cli('csv preview', {
+          'csv': newer,
+          'mapping': _mapping(),
+        });
+        jsonEqual((counts(again.data)! as Map)['unchanged'], 7);
       } finally {
         await dir.delete(recursive: true);
       }

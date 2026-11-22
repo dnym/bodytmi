@@ -154,6 +154,7 @@ const storedCommandNames = [
   'csv mapping-save',
   'csv mappings',
   'csv mapping-show',
+  'csv mapping-delete',
   'catalog preview',
   'catalog apply',
   'blueprint publish',
@@ -786,6 +787,7 @@ Future<Map<String, Object?>> executeStored(
     'csv mapping-save' => {'mapping', 'expectedVersion'},
     'csv mappings' => <String>{},
     'csv mapping-show' => {'id'},
+    'csv mapping-delete' => {'id', 'expectedVersion', 'confirm'},
     'catalog preview' => {'document'},
     'catalog apply' => {'document', 'onChanged', 'confirm'},
     'blueprint publish' => {'blueprint', 'expectedRevision'},
@@ -3235,6 +3237,13 @@ Future<Map<String, Object?>> executeStored(
         data = [
           for (final m in await CsvImportService(store).mappings()) m.toJson(),
         ];
+      case 'csv mapping-delete':
+        await CsvImportService(store).delete(
+          identifier(request, 'id'),
+          integer('expectedVersion'),
+          confirm: flag('confirm'),
+        );
+        data = {'deleted': request['id']};
       case 'csv mapping-show':
         data = (await CsvImportService(
           store,

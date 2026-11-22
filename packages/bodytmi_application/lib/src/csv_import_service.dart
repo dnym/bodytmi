@@ -94,6 +94,23 @@ final class CsvImportService {
         return next;
       });
 
+  /// Deletes a saved mapping. Observations it imported stay; importing
+  /// with the same namespace again still recognises them.
+  Future<void> delete(
+    String id,
+    int expectedVersion, {
+    required bool confirm,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a CSV mapping requires confirm:true.');
+    final current = await mapping(id);
+    if (current.json['version'] != expectedVersion)
+      throw BodyTmiException(
+        'conflict',
+        'The CSV mapping $id changed; read it again.',
+      );
+    await repository.deleteDietRecord(csvMappingKind, id);
+  });
+
   Future<List<CsvMapping>> mappings() async => [
     for (final r in await repository.dietRecords(kind: csvMappingKind))
       CsvMapping.fromJson(r.snapshot),

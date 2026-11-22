@@ -421,6 +421,54 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
     }
   }
 
+  /// Deletes the selected saved mapping after confirmation. Values it
+  /// imported stay in the profile.
+  Future<void> _delete() async {
+    final m = saved.firstWhere((m) => m['id'] == savedId);
+    final title = '${m['name'] ?? m['id']}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete $title?'),
+        content: const Text(
+          'Only the saved mapping is deleted. Values already imported with '
+          'it stay.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _profile.write<Object?>('csv mapping-delete', {
+        'id': savedId,
+        'expectedVersion': savedVersion,
+        'confirm': true,
+      });
+      final mappings = await _profile.call<List<Object?>>('csv mappings');
+      setState(() {
+        saved = mappings.cast<Map<String, Object?>>();
+        savedId = null;
+        savedVersion = 0;
+        error = null;
+      });
+      messenger.showSnackBar(
+        SnackBar(content: Text('Deleted mapping $title.')),
+      );
+    } on BodyTmiException catch (e) {
+      setState(() => error = e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('Import CSV')),
@@ -439,18 +487,33 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
               ),
               const SizedBox(height: 8),
               if (saved.isNotEmpty)
-                DropdownButtonFormField<String>(
-                  initialValue: savedId,
-                  decoration: const InputDecoration(labelText: 'Saved mapping'),
-                  items: [
-                    for (final m in saved)
-                      DropdownMenuItem(
-                        value: '${m['id']}',
-                        child: Text('${m['name'] ?? m['id']}'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        key: ValueKey('saved/$savedId/${saved.length}'),
+                        initialValue: savedId,
+                        decoration: const InputDecoration(
+                          labelText: 'Saved mapping',
+                        ),
+                        items: [
+                          for (final m in saved)
+                            DropdownMenuItem(
+                              value: '${m['id']}',
+                              child: Text('${m['name'] ?? m['id']}'),
+                            ),
+                        ],
+                        onChanged: (id) =>
+                            _useSaved(saved.firstWhere((m) => m['id'] == id)),
+                      ),
+                    ),
+                    if (savedId != null)
+                      IconButton(
+                        tooltip: 'Delete saved mapping',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: busy ? null : _delete,
                       ),
                   ],
-                  onChanged: (id) =>
-                      _useSaved(saved.firstWhere((m) => m['id'] == id)),
                 ),
               const SizedBox(height: 8),
               OutlinedButton.icon(

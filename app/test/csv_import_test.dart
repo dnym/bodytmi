@@ -125,6 +125,27 @@ void main() {
       await waitFor(tester, find.textContaining('5 unchanged'));
       expect(find.textContaining('0 new'), findsOneWidget);
 
+      // Deleting the saved mapping keeps the imported values.
+      await tester.tap(find.byTooltip('Delete saved mapping'));
+      await settle();
+      expect(find.text('Delete Vikt?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await waitFor(tester, find.text('Deleted mapping Vikt.'));
+      expect(find.text('Saved mapping'), findsNothing);
+      expect(
+        await pumped(tester, profile.call<List<Object?>>('csv mappings')),
+        isEmpty,
+      );
+      expect(
+        await pumped(
+          tester,
+          profile.call<List<Object?>>('observation list', {
+            'measure': 'body-mass',
+          }),
+        ),
+        hasLength(3),
+      );
+
       // The imported BIA readings show once BIA is the body-fat source.
       Navigator.of(tester.element(find.byType(CsvImportScreen))).pop();
       await settle();

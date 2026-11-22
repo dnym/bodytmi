@@ -142,6 +142,9 @@ abstract interface class TrainingRepository {
 
   /// Inserts or replaces one diet record row.
   Future<void> saveDietRecord(DietRecord record);
+
+  /// Removes every number of one generic record (kind, id).
+  Future<void> deleteDietRecord(String kind, String id);
   Future<void> insertBodyFatSourceRevision(BodyFatSourceRevision revision);
   Future<void> saveObservationRecord(ObservationRecord record);
 
