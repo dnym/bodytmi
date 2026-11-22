@@ -59,3 +59,6 @@ flutter:
     - assets/slv-food-dataset.bin
     # Copy of data/starter-catalog.json; make app-check verifies it.
     - assets/starter-catalog.json
+    # Natural Earth country outlines (public domain), from
+    # tool/package_globe.dart.
+    - assets/globe.json

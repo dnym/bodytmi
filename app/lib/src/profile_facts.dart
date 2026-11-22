@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'globe.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show DecimalField, ProblemText;
 import 'session.dart' show parseDecimal;
@@ -322,6 +323,25 @@ final class _LocationFieldsState extends State<LocationFields> {
   static final _zones = timeZoneNames();
   final _focus = FocusNode();
 
+  Future<void> _pick() async {
+    final f = Fmt.of(context);
+    double? read(TextEditingController c) {
+      final v = parseDecimal(f.locale, c.text.trim());
+      return v == null ? null : double.tryParse(v);
+    }
+
+    final lat = read(widget.latitude), lon = read(widget.longitude);
+    final picked = await pickOnGlobe(
+      context,
+      lat: lat != null && lon != null ? lat : null,
+      lon: lat != null && lon != null ? lon : null,
+    );
+    if (picked == null || !mounted) return;
+    // Four decimals are about 10 m, finer than the globe can be read.
+    widget.latitude.text = f.number(picked.lat, digits: 4, pad: true);
+    widget.longitude.text = f.number(picked.lon, digits: 4, pad: true);
+  }
+
   @override
   void dispose() {
     _focus.dispose();
@@ -344,6 +364,14 @@ final class _LocationFieldsState extends State<LocationFields> {
           ),
           decoration: InputDecoration(labelText: label),
         ),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _pick,
+          icon: const Icon(Icons.public),
+          label: const Text('Pick on globe'),
+        ),
+      ),
       RawAutocomplete<String>(
         textEditingController: widget.zone,
         focusNode: _focus,
