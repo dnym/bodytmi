@@ -6,10 +6,13 @@ import 'theme.dart';
 import 'widgets.dart';
 
 final class _BodyData {
-  _BodyData(this.report, this.trend, this.steps);
+  _BodyData(this.report, this.trend, this.steps, this.heart);
   final Map<String, Object?> report;
   final List<Map<String, Object?>> trend;
   final List<Map<String, Object?>> steps;
+
+  /// Daily heart-rate statistics: date → statistic (min/mean/max) → bpm.
+  final Map<String, Map<String, double>> heart;
 }
 
 /// The Body tab: mass trend, composition from the selected body-fat
@@ -38,6 +41,20 @@ final class _BodyScreenState extends State<BodyScreen> {
       'from': isoDate(today.subtract(const Duration(days: 6))),
       'until': isoDate(today.add(const Duration(days: 1))),
     });
+    final heart = <String, Map<String, double>>{};
+    for (final o in await p.call<List<Object?>>('observation list', {
+      'measure': 'heart-rate',
+      'from': isoDate(today.subtract(const Duration(days: 52 * 7))),
+      'until': isoDate(today.add(const Duration(days: 1))),
+    })) {
+      final row = o! as Map<String, Object?>;
+      if (row['deleted'] == true) continue;
+      final ob = row['observation']! as Map<String, Object?>;
+      final stat = at(ob, ['attributes', 'statistic']);
+      final value = double.tryParse('${at(ob, ['value', 'value'])}');
+      if (ob['date'] == null || stat == null || value == null) continue;
+      (heart['${ob['date']}'] ??= {})['$stat'] = value;
+    }
     return _BodyData(
       await p.call<Map<String, Object?>>('body report', {'asOf': asOf}),
       [
@@ -48,6 +65,7 @@ final class _BodyScreenState extends State<BodyScreen> {
         for (final o in steps.cast<Map<String, Object?>>())
           if (o['deleted'] != true) o['observation']! as Map<String, Object?>,
       ],
+      heart,
     );
   }
 
@@ -151,6 +169,7 @@ final class _BodyScreenState extends State<BodyScreen> {
                 ? const EmptyNote('No step counts yet.')
                 : _StepBars(d.steps),
           ),
+          if (d.heart.isNotEmpty) _HeartCard(d.heart, cutoff),
         ],
       );
     },
@@ -245,6 +264,48 @@ final class _StepBars extends StatelessWidget {
         const SizedBox(height: 8),
         Muted('Total ${f.number(total, digits: 0)} · today may still grow'),
       ],
+    );
+  }
+}
+
+/// Daily heart rate: the lowest reading of each day charted over the
+/// chosen period, the latest day's lowest, mean and highest.
+final class _HeartCard extends StatelessWidget {
+  const _HeartCard(this.days, this.cutoff);
+  final Map<String, Map<String, double>> days;
+  final DateTime cutoff;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Fmt.of(context);
+    final dates = days.keys.toList()..sort();
+    final shown = [
+      for (final d in dates)
+        if (!DateTime.parse(d).isBefore(cutoff) && days[d]!['min'] != null) d,
+    ];
+    final last = days[dates.last]!;
+    String bpm(String stat) =>
+        last[stat] == null ? '–' : f.number(last[stat], digits: 0);
+    return SectionCard(
+      title: 'Heart rate',
+      trailing: const Muted('daily lowest · bpm'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (last['min'] != null) BigFigure(bpm('min'), unit: 'bpm'),
+          const SizedBox(height: 8),
+          if (shown.length > 1)
+            LineChart(
+              values: [for (final d in shown) days[d]!['min']!],
+              height: 90,
+            ),
+          const SizedBox(height: 8),
+          Muted(
+            '${f.shortDate(dates.last)}: lowest ${bpm('min')} · '
+            'mean ${bpm('mean')} · highest ${bpm('max')}',
+          ),
+        ],
+      ),
     );
   }
 }

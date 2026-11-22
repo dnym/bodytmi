@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'gym_start.dart';
 import 'history.dart';
+import 'imported_session.dart';
 import 'program_start.dart';
 import 'profile.dart';
 import 'session.dart';
@@ -62,10 +63,12 @@ final class TrainScreen extends StatelessWidget {
         ),
       ));
     }
+    String when(Map<String, Object?> s) => '${s['startedAt'] ?? s['date']}';
     final history = [
       for (final s in await p.call<List<Object?>>('store history'))
         if ((s! as Map)['status'] == 'finalized') s as Map<String, Object?>,
-    ]..sort((a, b) => '${b['startedAt']}'.compareTo('${a['startedAt']}'));
+      ...await importedWorkouts(p),
+    ]..sort((a, b) => when(b).compareTo(when(a)));
     final gymNames = <String, String>{
       for (final r in await p.call<List<Object?>>('gym list'))
         '${at(r, ['gym', 'id'])}':
@@ -209,7 +212,13 @@ final class TrainScreen extends StatelessWidget {
                     children: [
                       for (final s in data.history)
                         InkWell(
-                          onTap: () => openSession(context, '${s['id']}'),
+                          onTap: () => s['imported'] == true
+                              ? openImportedSession(
+                                  context,
+                                  '${s['namespace']}',
+                                  '${s['sourceId']}',
+                                )
+                              : openSession(context, '${s['id']}'),
                           child: _HistoryRow(s),
                         ),
                     ],
@@ -239,9 +248,34 @@ final class _HistoryRow extends StatelessWidget {
   const _HistoryRow(this.s);
   final Map<String, Object?> s;
 
+  Widget _importedRow(Fmt f) {
+    final day = '${s['startedAt'] ?? s['date'] ?? ''}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${s['name'] ?? 'Imported workout'}',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Muted('${s['sets']} sets · imported from ${s['namespace']}'),
+              ],
+            ),
+          ),
+          Muted(day.length >= 10 ? f.shortDate(day.substring(0, 10)) : ''),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    if (s['imported'] == true) return _importedRow(f);
     final sets = (s['sets'] as List?) ?? const [];
     final done = sets.where((x) => (x as Map)['status'] == 'completed').length;
     final started = DateTime.tryParse('${s['startedAt']}');

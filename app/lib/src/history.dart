@@ -11,14 +11,29 @@ final class ExerciseHistory {
   final String key;
   final Map<String, Object?> context;
   final weight = <Map<String, Object?>>[]; // series of mass or load
+  final duration = <Map<String, Object?>>[];
   final reps = <Map<String, Object?>>[];
 
   String get exercise => '${context['exercise']}';
 
-  /// The newest session's top weight, or its best reps without weight.
+  /// The series charted per workout: weight, else time, else reps.
+  List<Map<String, Object?>> get main => weight.isNotEmpty
+      ? weight
+      : duration.isNotEmpty
+      ? duration
+      : reps;
+
+  /// Whether every series came from an imported history.
+  bool get imported => [
+    ...weight,
+    ...duration,
+    ...reps,
+  ].every((s) => s['imported'] == true);
+
+  /// The newest session's top weight (or time), or its best reps.
   Map<String, Object?>? get latestTop {
     final points = [
-      for (final s in weight.isNotEmpty ? weight : reps)
+      for (final s in main)
         ...((s['points'] as List?) ?? const []).cast<Map<String, Object?>>(),
     ]..sort((a, b) => '${a['startedAt']}'.compareTo('${b['startedAt']}'));
     if (points.isEmpty) return null;
@@ -31,6 +46,39 @@ final class ExerciseHistory {
   }
 }
 
+/// An imported series (bodytmi-imported-series) in the shape of a native
+/// one, marked imported. It stays its own series: the exercise is the
+/// mapped catalog id, else the name the source app used.
+Map<String, Object?> importedSeries(Map<String, Object?> s) {
+  final c = (s['context'] as Map?) ?? const {};
+  return {
+    'imported': true,
+    'metric': c['metric'],
+    'unit': c['unit'],
+    'context': importedContext(c),
+    'points': [
+      for (final p in ((s['points'] as List?) ?? const []).cast<Map>())
+        importedPoint(p),
+    ],
+  };
+}
+
+Map<String, Object?> importedContext(Map c) => {
+  'exercise': c['exerciseId'] ?? c['exerciseName'],
+  'implementation': c['implementationId'],
+  'equipment': c['equipment'],
+  'role': c['role'],
+  'namespace': c['namespace'],
+  'imported': true,
+};
+
+Map<String, Object?> importedPoint(Map p) => {
+  'sessionId': 'imported:${p['sessionSourceId']}',
+  'setId': p['setSourceId'],
+  'startedAt': p['startedAt'] ?? p['date'],
+  'actual': p['value'],
+};
+
 double _value(Map<String, Object?> point) =>
     double.parse('${at(point, ['actual', 'value'])}');
 
@@ -42,16 +90,25 @@ String _pretty(String id) {
 /// Everything with finished history, grouped per exercise as done.
 Future<List<ExerciseHistory>> exerciseHistories(ProfileClient p) async {
   final out = <String, ExerciseHistory>{};
-  for (final metric in ['mass', 'load', 'reps']) {
+  for (final metric in ['mass', 'load', 'duration', 'reps']) {
     final r = await p.call<Map<String, Object?>>('store series', {
       'metric': metric,
+      'includeImported': true,
     });
-    for (final s in (r['series'] as List?) ?? const []) {
-      final series = s as Map<String, Object?>;
+    final imported = (at(r, ['imported', 'series']) as List?) ?? const [];
+    for (final series in [
+      for (final s in (r['series'] as List?) ?? const [])
+        s as Map<String, Object?>,
+      for (final s in imported) importedSeries(s as Map<String, Object?>),
+    ]) {
       final c = (series['context'] as Map<String, Object?>?) ?? const {};
       final key = '${c['exercise']}|${c['implementation']}|${c['equipment']}';
       final h = out.putIfAbsent(key, () => ExerciseHistory(key, c));
-      (metric == 'reps' ? h.reps : h.weight).add(series);
+      (switch (metric) {
+        'reps' => h.reps,
+        'duration' => h.duration,
+        _ => h.weight,
+      }).add(series);
     }
   }
   final list = out.values.toList()
@@ -95,9 +152,11 @@ final class ProgressCard extends StatelessWidget {
                           title: Text(names[h.exercise] ?? _pretty(h.exercise)),
                           subtitle: Text(
                             [
-                              _pretty('${h.context['implementation']}'),
+                              if (h.context['implementation'] != null)
+                                _pretty('${h.context['implementation']}'),
                               if (h.context['equipment'] != null)
                                 _pretty('${h.context['equipment']}'),
+                              if (h.imported) 'imported',
                             ].join(' · '),
                           ),
                           trailing: h.latestTop == null
@@ -149,17 +208,28 @@ final class ExerciseHistoryScreen extends StatelessWidget {
 
   Future<List<Map<String, Object?>>> _records(ProfileClient p) async {
     final out = <Map<String, Object?>>[];
-    final metrics = {
-      for (final s in history.weight.isNotEmpty ? history.weight : history.reps)
-        '${s['metric']}',
-    };
+    final metrics = {for (final s in history.main) '${s['metric']}'};
     for (final metric in metrics) {
       final r = await p.call<Map<String, Object?>>('store records', {
         'metric': metric,
         'direction': 'higher',
+        'includeImported': true,
       });
       for (final g in (r['groups'] as List?) ?? const []) {
         if (_same((g as Map)['context'])) out.add(g as Map<String, Object?>);
+      }
+      for (final g in (at(r, ['imported', 'groups']) as List?) ?? const []) {
+        final c = importedContext((g as Map)['context'] as Map? ?? const {});
+        if (_same(c)) {
+          out.add({
+            ...g as Map<String, Object?>,
+            'context': c,
+            'bestSources': [
+              for (final b in (g['bestSources'] as List?) ?? const [])
+                importedPoint(b as Map),
+            ],
+          });
+        }
       }
     }
     return out;
@@ -168,7 +238,7 @@ final class ExerciseHistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
-    final main = history.weight.isNotEmpty ? history.weight : history.reps;
+    final main = history.main;
     // Reps per set, to describe a top weight set as "72.5 kg × 3".
     final repsBySet = <String, Object?>{
       for (final s in history.reps)
@@ -240,7 +310,10 @@ final class ExerciseHistoryScreen extends StatelessWidget {
     final held = (g['heldActuals'] as Map?) ?? const {};
     final reps = at(held, ['reps', 'value']);
     final role = at(g, ['context', 'role']);
-    final roleText = role == null || role == 'work' ? '' : ' ($role)';
+    final roleText = [
+      if (role != null && role != 'work') ' ($role)',
+      if (at(g, ['context', 'imported']) == true) ' · imported',
+    ].join();
     if (reps != null) return 'Best at ${f.number(reps)} reps$roleText';
     if (held.isEmpty) return 'Best$roleText';
     return 'Best at ${held.entries.map((e) => f.quantity(e.value, digits: 3)).join(', ')}$roleText';
@@ -273,8 +346,9 @@ final class ExerciseHistoryScreen extends StatelessWidget {
         ? ''
         : ' · ${c['role']}';
     return SectionCard(
-      title:
-          '${_pretty('${c['templateId']}')} · ${_pretty('${c['slotId']}')}$role',
+      title: c['imported'] == true
+          ? 'Imported · ${c['namespace']}$role'
+          : '${_pretty('${c['templateId']}')} · ${_pretty('${c['slotId']}')}$role',
       trailing: Muted('${series['unit']}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
