@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'goals.dart' show openGoals;
 import 'sleep.dart' show openSleep;
+import 'practice.dart' show openPractices;
 import 'profile.dart';
 import 'theme.dart';
 import 'train.dart' show openRunSession;
@@ -176,11 +177,20 @@ final class NextWorkout {
 
 /// One timeline row.
 final class TimelineEvent {
-  TimelineEvent(this.time, this.title, this.meta, {this.planned = false});
+  TimelineEvent(
+    this.time,
+    this.title,
+    this.meta, {
+    this.planned = false,
+    this.onOpen,
+  });
   final String time; // HH:MM
   final String title;
   final String meta;
   final bool planned;
+
+  /// Opens the area this row belongs to, when it has one.
+  final VoidCallback? onOpen;
 }
 
 /// The Today tab: "By area" cards or "By time" timeline.
@@ -372,6 +382,11 @@ final class _TodayScreenState extends State<TodayScreen> {
 
   List<Widget> _byTime(BuildContext context, TodayData d) {
     final f = Fmt.of(context);
+    VoidCallback? tab(int i) =>
+        widget.openTab == null ? null : () => widget.openTab!(i);
+    void sleepScreen() => openSleep(context, clock: widget.clock);
+    void goals() => openGoals(context, clock: widget.clock);
+    void practices() => openPractices(context, clock: widget.clock);
     final events = <TimelineEvent>[];
     final sleep = d.mainSleep;
     if (sleep != null) {
@@ -381,6 +396,7 @@ final class _TodayScreenState extends State<TodayScreen> {
           'Slept ${f.minutes(sleep['sleepPeriodMinutes'])}',
           'woke ${f.clock(sleep['wakeAt'])}'
               '${sleep['quality'] != null ? ' · quality ${sleep['quality']}/5' : ''}',
+          onOpen: sleepScreen,
         ),
       );
     }
@@ -390,6 +406,7 @@ final class _TodayScreenState extends State<TodayScreen> {
           f.clock(o['observedAt']),
           'Weighed ${f.quantity(o['value'])}',
           'body mass',
+          onOpen: tab(3),
         ),
       );
     }
@@ -415,6 +432,7 @@ final class _TodayScreenState extends State<TodayScreen> {
           '${meal[0].toUpperCase()}${meal.substring(1)} · '
           '${f.number(kcal, digits: 0)} kcal',
           value.map((e) => e['foodName'] ?? 'Quick entry').join(', '),
+          onOpen: tab(2),
         ),
       );
     }
@@ -437,22 +455,25 @@ final class _TodayScreenState extends State<TodayScreen> {
           f.clock(s['startedAt']),
           '${s['practiceId'] ?? 'Practice'}',
           '${s['status'] ?? ''}',
+          onOpen: practices,
         ),
       );
     }
-    final anytime = <String>[];
+    final anytime = <(String, VoidCallback?)>[];
     for (final r in d.routines) {
       if (r['status'] == 'done') continue;
       final name = at(r, ['routine', 'name'])! as String;
       final clock = at(r, ['due', 'clock']) as String?;
       if (clock == null) {
-        anytime.add(name);
+        anytime.add((name, goals));
       } else {
-        events.add(TimelineEvent(clock, name, 'routine', planned: true));
+        events.add(
+          TimelineEvent(clock, name, 'routine', planned: true, onOpen: goals),
+        );
       }
     }
     for (final run in d.runs) {
-      anytime.add('${run.label} · ${run.program}');
+      anytime.add(('${run.label} · ${run.program}', tab(1)));
     }
     // Sleep onset belongs to the previous evening: keep it first.
     events.sort((a, b) {
@@ -483,7 +504,25 @@ final class _TodayScreenState extends State<TodayScreen> {
         const SizedBox(height: 8),
         const SectionLabel('Any time today'),
         const SizedBox(height: 6),
-        for (final a in anytime) Muted('• $a'),
+        for (final (text, open) in anytime)
+          InkWell(
+            onTap: open,
+            borderRadius: BorderRadius.circular(6),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Row(
+                children: [
+                  Expanded(child: Muted('• $text')),
+                  if (open != null)
+                    Icon(
+                      Icons.chevron_right,
+                      size: 18,
+                      color: AppColors.of(context).muted,
+                    ),
+                ],
+              ),
+            ),
+          ),
       ],
     ];
   }
@@ -662,26 +701,40 @@ final class _TimelineRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(bottom: 10),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: e.planned ? null : scheme.surfaceContainer,
+              child: Material(
+                color: e.planned ? Colors.transparent : scheme.surfaceContainer,
+                shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: c.line),
+                  side: BorderSide(color: c.line),
                 ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        e.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      if (e.meta.isNotEmpty) Muted(e.meta),
-                    ],
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: e.onOpen,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                e.title,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (e.meta.isNotEmpty) Muted(e.meta),
+                            ],
+                          ),
+                        ),
+                        if (e.onOpen != null)
+                          Icon(Icons.chevron_right, size: 18, color: c.muted),
+                      ],
+                    ),
                   ),
                 ),
               ),

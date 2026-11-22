@@ -102,4 +102,47 @@ void main() {
       await tester.runAsync(() => dir.delete(recursive: true));
     }
   });
+
+  testWidgets('Today timeline rows open their areas', (tester) async {
+    final (dir, profile) = await open(tester);
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      NavigationBar bar() => tester.widget(find.byType(NavigationBar));
+      Future<void> byTime() async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text('Today'),
+          ),
+        );
+        await settle(tester);
+        await tester.tap(find.text('By time'));
+        await settle(tester);
+      }
+
+      await waitFor(tester, find.text('By time'));
+      await byTime();
+      await tester.tap(find.textContaining('Breakfast ·'));
+      await settle(tester);
+      expect(bar().selectedIndex, 2);
+      await byTime();
+      await tester.tap(find.textContaining('Upper A ·'));
+      await settle(tester);
+      expect(bar().selectedIndex, 1);
+      await byTime();
+      await tester.tap(find.text('Last caffeine before 13:00'));
+      await waitFor(tester, find.text('Goals & trials'));
+      await settle(tester);
+      Navigator.of(tester.element(find.text('Goals & trials').last)).pop();
+      await settle(tester);
+      await tester.tap(find.textContaining('Slept'));
+      await waitFor(tester, find.byType(SleepScreen));
+      await settle(tester);
+    } finally {
+      await pumped(tester, profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
 }
