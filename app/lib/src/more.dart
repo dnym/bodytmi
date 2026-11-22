@@ -28,74 +28,83 @@ final class MoreScreen extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
+        const Padding(
+          padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: SectionLabel('Areas'),
+        ),
+        _AreaGrid(
+          areas: [
+            (
+              Icons.bedtime_outlined,
+              'Sleep',
+              'diary, schedule, daylight',
+              () => openSleep(context),
+            ),
+            (
+              Icons.edit_note,
+              'Journal',
+              'mood, energy, symptoms',
+              () => openJournal(context),
+            ),
+            (
+              Icons.self_improvement,
+              'Practices',
+              'breathing and timed practices',
+              () => openPractices(context),
+            ),
+            (
+              Icons.flag_outlined,
+              'Goals & trials',
+              'goals, routines, reviews',
+              () => openGoals(context),
+            ),
+            (
+              Icons.pie_chart_outline,
+              'Diet plan',
+              'maintenance, programmes',
+              () => openDietPlan(context),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         SectionCard(
+          title: 'Setup & data',
           child: Column(
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('About you'),
-                subtitle: const Text('sex, birth date, height, location'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openProfileFacts(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Steps from Health Connect'),
-                subtitle: const Text('daily step totals, read only'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openHealthConnect(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Sleep'),
-                subtitle: const Text('diary, schedule, daylight'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openSleep(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Journal'),
-                subtitle: const Text('mood, energy, symptoms, pain, illness'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openJournal(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Practices'),
-                subtitle: const Text('breathing and other timed practices'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openPractices(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Goals & trials'),
-                subtitle: const Text('goals, routines, trials, reviews'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openGoals(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Diet plan'),
-                subtitle: const Text('maintenance, programmes, reviews'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openDietPlan(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Gyms & equipment'),
-                subtitle: const Text('gyms, equipment, plate calculator'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openGyms(context),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Import CSV'),
-                subtitle: const Text(
-                  'weight, body fat and more from a spreadsheet',
+              for (final (icon, title, subtitle, open) in [
+                (
+                  Icons.person_outline,
+                  'About you',
+                  'sex, birth date, height, location',
+                  () => openProfileFacts(context),
                 ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => openCsvImport(context),
-              ),
+                (
+                  Icons.fitness_center_outlined,
+                  'Gyms & equipment',
+                  'gyms, equipment, plate calculator',
+                  () => openGyms(context),
+                ),
+                (
+                  Icons.directions_walk,
+                  'Steps from Health Connect',
+                  'daily step totals, read only',
+                  () => openHealthConnect(context),
+                ),
+                (
+                  Icons.table_view_outlined,
+                  'Import CSV',
+                  'weight, body fat and more from a spreadsheet',
+                  () => openCsvImport(context),
+                ),
+              ])
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(icon),
+                  title: Text(title),
+                  subtitle: Text(subtitle),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: open,
+                ),
             ],
           ),
         ),
@@ -436,4 +445,74 @@ final class _PassphraseDialogState extends State<_PassphraseDialog> {
       FilledButton(onPressed: _done, child: const Text('Lock')),
     ],
   );
+}
+
+/// The areas of the app beyond the tabs, as tiles: places to go, not
+/// settings.
+final class _AreaGrid extends StatelessWidget {
+  const _AreaGrid({required this.areas});
+  final List<(IconData, String, String, VoidCallback)> areas;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    Widget tile((IconData, String, String, VoidCallback) a) {
+      final (icon, title, subtitle, open) = a;
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: scheme.primaryContainer,
+                  foregroundColor: scheme.onPrimaryContainer,
+                  child: Icon(icon),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Muted(subtitle),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Two per row, equally tall; an odd last tile keeps half the width.
+    return Column(
+      children: [
+        for (var i = 0; i < areas.length; i += 2)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tile(areas[i])),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: i + 1 < areas.length
+                        ? tile(areas[i + 1])
+                        : const SizedBox(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
