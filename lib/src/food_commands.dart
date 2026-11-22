@@ -22,6 +22,7 @@ const foodCommandNames = [
   'food dataset-show',
   'food adopt',
   'food share',
+  'food label-read',
   'food lookup',
   'food search-online',
   'diary add',
@@ -155,6 +156,7 @@ Future<Map<String, Object?>> executeFood(
     'food dataset-show' => {'dataset', 'number', 'nutrients'},
     'food adopt' => {'dataset', 'number', 'foodId'},
     'food lookup' => {'barcode', 'foodId', 'endpoint'},
+    'food label-read' => {'lines', 'text'},
     'food search-online' => {'query', 'limit', 'endpoint'},
     'diary add' => {'entry'},
     'diary update' => {'id', 'expectedVersion', 'entry'},
@@ -235,6 +237,10 @@ Future<Map<String, Object?>> executeFood(
             },
         ],
       });
+    case 'food label-read':
+      return ok(
+        readNutritionLabel(ocrLinesFromJson(request['lines'], request['text'])),
+      );
     case 'food lookup':
       final barcode = requiredString(request, 'barcode');
       if (!RegExp(r'^\d{4,20}$').hasMatch(barcode))

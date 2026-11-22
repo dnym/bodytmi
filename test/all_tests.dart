@@ -98,6 +98,7 @@ import 'calculation_test.dart';
 import 'observation_import_test.dart';
 import 'activity_level_test.dart';
 import 'food_share_test.dart';
+import 'nutrition_label_test.dart';
 import 'csv_import_test.dart';
 import 'series_query_test.dart';
 import 'stage1_acceptance_test.dart';
@@ -215,6 +216,7 @@ Future<void> main() async {
   csvImportTests();
   activityLevelTests();
   foodShareTests();
+  nutritionLabelTests();
   seriesQueryTests();
   stage1AcceptanceTests();
   energyTests();

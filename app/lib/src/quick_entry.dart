@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'format.dart';
+import 'label_photo.dart' show foodFromLabelPhoto;
 import 'my_foods.dart' show lookUpBarcode;
 import 'profile.dart';
 import 'session.dart' show parseDecimal;
@@ -631,6 +632,14 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
             : 'Add food · ${Fmt.of(context).longDate(widget.day!)}',
       ),
       actions: [
+        IconButton(
+          tooltip: 'Read a nutrition label',
+          icon: const Icon(Icons.document_scanner_outlined),
+          onPressed: () async {
+            await foodFromLabelPhoto(context, own);
+            if (mounted) await _loadOwn();
+          },
+        ),
         IconButton(
           tooltip: 'Look up a barcode',
           icon: const Icon(Icons.qr_code_2),

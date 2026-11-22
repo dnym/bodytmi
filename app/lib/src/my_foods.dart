@@ -12,6 +12,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'backup.dart' show fileTransfer;
 import 'format.dart';
 import 'gyms.dart' show freeId;
+import 'label_photo.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
@@ -23,12 +24,15 @@ Future<void> openMyFoods(BuildContext context) =>
         .push(MaterialPageRoute<void>(builder: (_) => const MyFoodsScreen()));
 
 /// The nutrients a food form asks for, with their label units.
+/// In the order of an EU nutrition table.
 const foodNutrients = [
   ('energy', 'Energy', 'kcal'),
-  ('protein', 'Protein', 'g'),
-  ('carbohydrate', 'Carbohydrate', 'g'),
   ('fat', 'Fat', 'g'),
+  ('saturated-fat', 'of which saturated', 'g'),
+  ('carbohydrate', 'Carbohydrate', 'g'),
+  ('sugars', 'of which sugars', 'g'),
   ('fibre', 'Fibre', 'g'),
+  ('protein', 'Protein', 'g'),
   ('salt', 'Salt', 'g'),
 ];
 
@@ -128,6 +132,12 @@ final class MyFoodsScreen extends StatelessWidget {
               onTap: () => Navigator.pop(context, 'base'),
             ),
             ListTile(
+              leading: const Icon(Icons.document_scanner_outlined),
+              title: const Text('Food from a label photo'),
+              subtitle: const Text('read on the phone; you check each value'),
+              onTap: () => Navigator.pop(context, 'photo'),
+            ),
+            ListTile(
               leading: const Icon(Icons.restaurant_menu),
               title: const Text('Recipe'),
               subtitle: const Text('made from your foods'),
@@ -138,6 +148,7 @@ final class MyFoodsScreen extends StatelessWidget {
       ),
     );
     if (kind == null || !context.mounted) return;
+    if (kind == 'photo') return foodFromLabelPhoto(context, foods);
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => kind == 'base'
@@ -281,12 +292,16 @@ final class FoodFormScreen extends StatefulWidget {
     required this.foods,
     this.existing,
     this.draft,
+    this.labelReading,
   });
   final List<Map<String, Object?>> foods;
   final Map<String, Object?>? existing; // food show response
 
   /// An unsaved food to review, e.g. from a barcode lookup.
   final Map<String, Object?>? draft;
+
+  /// The `food label-read` result a [draft] came from (a label photo).
+  final Map<String, Object?>? labelReading;
 
   @override
   State<FoodFormScreen> createState() => _FoodFormScreenState();
@@ -306,6 +321,10 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
   final nutrients = {
     for (final (id, _, _) in foodNutrients) id: TextEditingController(),
   };
+
+  /// Each field's unit: the form's default, or the unit a prefilled value
+  /// was entered in (a label or lookup may give energy in kJ).
+  final units = {for (final (id, _, unit) in foodNutrients) id: unit};
   final portions = <_PortionRow>[];
   String? problem;
   bool _filled = false;
@@ -322,6 +341,9 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
         locale,
         at(q, ['entered', 'value']) ?? at(q, ['value']),
       );
+      if ((at(q, ['entered', 'unit']) ?? at(q, ['unit'])) case final String u) {
+        units[key] = u;
+      }
       _original[key] = value.text;
     }
     for (final p in (_old['portions'] as List?) ?? const []) {
@@ -354,8 +376,18 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
       setState(() => problem = 'Give the food a name.');
       return;
     }
-    final values = <String, Object?>{};
-    for (final (id, label, unit) in foodNutrients) {
+    // Nutrients the form does not show (a database food has dozens) stay
+    // as they were entered.
+    final values = <String, Object?>{
+      for (final MapEntry(:key, :value)
+          in ((_old['nutrients'] as Map?) ?? const {}).entries)
+        if (!nutrients.containsKey(key))
+          '$key': <String, Object?>{
+            'value': at(value, ['entered', 'value']) ?? at(value, ['value']),
+            'unit': at(value, ['entered', 'unit']) ?? at(value, ['unit']),
+          },
+    };
+    for (final (id, label, _) in foodNutrients) {
       final text = nutrients[id]!.text.trim();
       if (text.isEmpty) continue;
       final v = parseDecimal(locale, text);
@@ -363,7 +395,7 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
         setState(() => problem = '$label is not a number.');
         return;
       }
-      values[id] = <String, Object?>{'value': v, 'unit': unit};
+      values[id] = <String, Object?>{'value': v, 'unit': units[id]};
     }
     if (!values.containsKey('energy')) {
       setState(() => problem = 'Enter at least the energy.');
@@ -435,7 +467,8 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
         const SizedBox(height: 10),
         // The basis is fixed once a food exists or comes from a lookup;
         // a disabled toggle would hide which one it is, so say it.
-        if (widget.existing == null && widget.draft == null)
+        if (widget.existing == null &&
+            (widget.draft == null || widget.labelReading != null))
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: '100g', label: Text('per 100 g')),
@@ -451,6 +484,8 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         const SizedBox(height: 10),
+        if (widget.labelReading case final reading?)
+          LabelReadingCard(reading: reading),
         if (at(_old, ['source', 'kind']) == 'lookup')
           Muted(
             'From Open Food Facts'
@@ -463,8 +498,12 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
           'label does not give it; it is then unknown, not zero.',
         ),
         const SizedBox(height: 8),
-        for (final (id, label, unit) in foodNutrients)
-          DecimalField(controller: nutrients[id]!, label: label, suffix: unit),
+        for (final (id, label, _) in foodNutrients)
+          DecimalField(
+            controller: nutrients[id]!,
+            label: label,
+            suffix: units[id],
+          ),
         const Text('Portions'),
         for (final (i, p) in portions.indexed)
           Row(
@@ -984,7 +1023,9 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
 
   static String _nutrition(Fmt f, Map n) {
     final parts = <String>[];
-    for (final (id, label, unit) in foodNutrients.take(4)) {
+    for (final (id, label, unit) in foodNutrients.where(
+      (n) => const {'energy', 'protein', 'carbohydrate', 'fat'}.contains(n.$1),
+    )) {
       final v = at(n, ['nutrients', id]) as Map?;
       if (v == null || v['value'] == null) continue;
       final partial = v['status'] == 'partial' ? ' (partial)' : '';
