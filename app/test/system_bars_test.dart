@@ -145,4 +145,35 @@ void main() {
       await tester.runAsync(() => dir.delete(recursive: true));
     }
   });
+
+  testWidgets('Body: period inside the mass card; steps open their screen', (
+    tester,
+  ) async {
+    final (dir, profile) = await open(tester);
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      await tester.tap(find.text('Body'));
+      await waitFor(tester, find.text('MASS'));
+      // The period buttons sit inside the Mass card.
+      expect(
+        find.descendant(
+          of: find.ancestor(of: find.text('MASS'), matching: find.byType(Card)),
+          matching: find.text('1 yr'),
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('STEPS · LAST 7 DAYS'));
+      await waitFor(tester, find.text('PER DAY'));
+      await settle(tester);
+      expect(find.text('RECENT DAYS'), findsOneWidget);
+      await tester.tap(find.text('12 wk'));
+      await waitFor(tester, find.text('DAILY AVERAGE PER WEEK'));
+      await settle(tester);
+    } finally {
+      await pumped(tester, profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
 }

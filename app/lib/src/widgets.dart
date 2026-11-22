@@ -16,51 +16,49 @@ final class SectionCard extends StatelessWidget {
   final Widget? trailing;
   final Widget child;
 
-  /// When set, the title is a link (with a chevron) to the area's screen.
+  /// When set, the whole card (title with a chevron) opens the area's
+  /// screen; buttons inside the card keep their own actions.
   final VoidCallback? onOpen;
 
   @override
   Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (title != null || trailing != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  if (title != null && onOpen != null)
-                    Expanded(
-                      child: InkWell(
-                        onTap: onOpen,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 6),
-                          child: Row(
-                            children: [
-                              Flexible(child: SectionLabel(title!)),
-                              Icon(
-                                Icons.chevron_right,
-                                size: 18,
-                                color: AppColors.of(context).muted,
-                              ),
-                            ],
-                          ),
+    clipBehavior: onOpen == null ? Clip.none : Clip.antiAlias,
+    child: InkWell(
+      onTap: onOpen,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (title != null || trailing != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    if (title != null && onOpen != null)
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(child: SectionLabel(title!)),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 18,
+                              color: AppColors.of(context).muted,
+                            ),
+                          ],
                         ),
-                      ),
-                    )
-                  else if (title != null)
-                    Expanded(child: SectionLabel(title!))
-                  else
-                    const Spacer(),
-                  ?trailing,
-                ],
+                      )
+                    else if (title != null)
+                      Expanded(child: SectionLabel(title!))
+                    else
+                      const Spacer(),
+                    ?trailing,
+                  ],
+                ),
               ),
-            ),
-          child,
-        ],
+            child,
+          ],
+        ),
       ),
     ),
   );

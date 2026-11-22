@@ -177,6 +177,14 @@ void main() {
         find.textContaining('lowest 48 · mean 67 · highest 120'),
         findsOneWidget,
       );
+
+      // The card opens Heart rate: both days with lowest, mean, highest.
+      await tester.tap(find.text('HEART RATE'));
+      await waitFor(tester, find.text('DAILY LOWEST'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('over 2 days; lowest 48'), findsOneWidget);
+      expect(find.text('131'), findsOneWidget);
+      expect(find.text('120'), findsOneWidget);
     } finally {
       await pumped(tester, profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 
+import 'body_detail.dart';
 import 'format.dart';
 import 'profile.dart';
 import 'theme.dart';
@@ -45,7 +46,7 @@ final class _BodyScreenState extends State<BodyScreen> {
     final heart = <String, Map<String, double>>{};
     for (final o in await p.call<List<Object?>>('observation list', {
       'measure': 'heart-rate',
-      'from': isoDate(today.subtract(const Duration(days: 52 * 7))),
+      'from': isoDate(today.subtract(const Duration(days: 27))),
       'until': isoDate(today.add(const Duration(days: 1))),
     })) {
       final row = o! as Map<String, Object?>;
@@ -99,55 +100,48 @@ final class _BodyScreenState extends State<BodyScreen> {
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 4, label: Text('4 wk')),
-                ButtonSegment(value: 12, label: Text('12 wk')),
-                ButtonSegment(value: 52, label: Text('1 yr')),
-              ],
-              selected: {weeks},
-              showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() => weeks = s.single),
-            ),
-          ),
           SectionCard(
             title: 'Mass',
             trailing: const Muted('trend · health'),
-            child: shown.length < 2
-                ? const EmptyNote('Weigh in on a few days to see a trend.')
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      BigFigure(
-                        f.number(value(shown.last, 'trend')),
-                        unit: 'kg',
-                      ),
-                      const SizedBox(height: 8),
-                      LineChart(
-                        values: [for (final x in shown) value(x, 'trend')],
-                        xs: [for (final x in shown) _day(x)],
-                        raw: [
-                          for (final x in shown)
-                            if (at(x, ['mass', 'value']) != null)
-                              value(x, 'mass'),
-                        ],
-                        rawXs: [
-                          for (final x in shown)
-                            if (at(x, ['mass', 'value']) != null) _day(x),
-                        ],
-                        yLabel: (v) => f.number(v),
-                        height: 110,
-                      ),
-                      const SizedBox(height: 4),
-                      Muted(
-                        '${f.shortDateYear('${shown.first['date']}')} – '
-                        '${f.shortDateYear('${shown.last['date']}')} · '
-                        '${shown.length} weigh-in days',
-                      ),
-                    ],
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: PeriodChoice(
+                    weeks: weeks,
+                    onChanged: (w) => setState(() => weeks = w),
                   ),
+                ),
+                const SizedBox(height: 12),
+                if (shown.length < 2)
+                  const EmptyNote('Weigh in on a few days to see a trend.')
+                else ...[
+                  BigFigure(f.number(value(shown.last, 'trend')), unit: 'kg'),
+                  const SizedBox(height: 8),
+                  LineChart(
+                    values: [for (final x in shown) value(x, 'trend')],
+                    xs: [for (final x in shown) _day(x)],
+                    raw: [
+                      for (final x in shown)
+                        if (at(x, ['mass', 'value']) != null) value(x, 'mass'),
+                    ],
+                    rawXs: [
+                      for (final x in shown)
+                        if (at(x, ['mass', 'value']) != null) _day(x),
+                    ],
+                    yLabel: (v) => f.number(v),
+                    height: 110,
+                  ),
+                  const SizedBox(height: 4),
+                  Muted(
+                    '${f.shortDateYear('${shown.first['date']}')} – '
+                    '${f.shortDateYear('${shown.last['date']}')} · '
+                    '${shown.length} weigh-in days',
+                  ),
+                ],
+              ],
+            ),
           ),
           SectionCard(
             title: 'Composition',
@@ -184,11 +178,19 @@ final class _BodyScreenState extends State<BodyScreen> {
           ),
           SectionCard(
             title: 'Steps · last 7 days',
+            onOpen: () => openSteps(context, clock: widget.clock),
             child: d.steps.isEmpty
                 ? const EmptyNote('No step counts yet.')
                 : _StepBars(d.steps),
           ),
-          if (d.heart.isNotEmpty) _HeartCard(d.heart, cutoff),
+          if (d.heart.isNotEmpty)
+            _HeartCard(
+              d.heart,
+              (widget.clock ?? DateTime.now()).subtract(
+                const Duration(days: 28),
+              ),
+              onOpen: () => openHeartRate(context, clock: widget.clock),
+            ),
         ],
       );
     },
@@ -290,9 +292,10 @@ final class _StepBars extends StatelessWidget {
 /// Daily heart rate: the lowest reading of each day charted over the
 /// chosen period, the latest day's lowest, mean and highest.
 final class _HeartCard extends StatelessWidget {
-  const _HeartCard(this.days, this.cutoff);
+  const _HeartCard(this.days, this.cutoff, {required this.onOpen});
   final Map<String, Map<String, double>> days;
   final DateTime cutoff;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -307,7 +310,8 @@ final class _HeartCard extends StatelessWidget {
         last[stat] == null ? '–' : f.number(last[stat], digits: 0);
     return SectionCard(
       title: 'Heart rate',
-      trailing: const Muted('daily lowest · bpm'),
+      trailing: const Muted('daily lowest · 4 weeks'),
+      onOpen: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
