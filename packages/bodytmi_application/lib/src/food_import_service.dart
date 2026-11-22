@@ -65,6 +65,13 @@ final class FoodImportService {
       String? reason;
       Food? food;
       if (current != null &&
+          current.food.origin != (namespace: ns, sourceId: item.sourceId) &&
+          _sameDatasetFood(item.json, current.food)) {
+        // A reference to a dataset food the profile already has: use the
+        // profile's own copy (its portions and density stay its own).
+        status = 'unchanged';
+        reason = 'Uses your copy of dataset food ${item.id}.';
+      } else if (current != null &&
           current.food.origin != (namespace: ns, sourceId: item.sourceId)) {
         status = 'conflict';
         reason = 'Food id ${item.id} belongs to another food.';
@@ -93,6 +100,18 @@ final class FoodImportService {
       for (final item in document.foods) planned[item.sourceId]!,
     ], [for (final r in bySource.values) r.food.origin!.sourceId]..sort());
   }
+}
+
+/// Whether [item] and [food] are copies of the same dataset food (same
+/// dataset and food number).
+bool _sameDatasetFood(Map<String, Object?> item, Food food) {
+  final a = item['source'], b = food.source?.json;
+  return a is Map &&
+      b != null &&
+      a['kind'] == 'dataset' &&
+      b['kind'] == 'dataset' &&
+      a['dataset'] == b['dataset'] &&
+      a['number'] == b['number'];
 }
 
 void _checkOnChanged(String onChanged) {

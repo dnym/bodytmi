@@ -123,9 +123,11 @@ final class DiaryService {
     required String toDate,
     required String idPrefix,
     String? meal,
+    String? toMeal,
   }) => repository.transaction(() async {
     final days = daysBetween(fromDate, toDate);
-    if (days == 0) invalid('Repeat to another date.');
+    if (days == 0 && (toMeal == null || toMeal == meal))
+      invalid('Repeat to another date or another meal.');
     final source = [
       for (final e in await _entries(fromDate))
         if (meal == null || e.meal == meal) e,
@@ -138,6 +140,7 @@ final class DiaryService {
       json['id'] = '$idPrefix-${i + 1}';
       json['date'] = toDate;
       json['at'] = _shiftDays(source[i].at, days);
+      if (toMeal != null) json['meal'] = toMeal;
       copies.add(await add(json));
     }
     return copies;

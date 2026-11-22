@@ -167,6 +167,58 @@ final class TimeRow extends StatelessWidget {
   );
 }
 
+/// The diary day an entry goes to: today by default (by the time and the
+/// day start), or a chosen day.
+final class DayRow extends StatelessWidget {
+  const DayRow({
+    super.key,
+    required this.value,
+    required this.today,
+    required this.onChanged,
+  });
+
+  /// The chosen day, or null for "today".
+  final DateTime? value;
+  final DateTime today;
+  final ValueChanged<DateTime?> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = value;
+    final isToday =
+        d == null ||
+        (d.year == today.year && d.month == today.month && d.day == today.day);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: const Text('Day'),
+      trailing: Text(
+        isToday ? 'Today' : Fmt.of(context).longDate(d),
+        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+      ),
+      onTap: () async {
+        final picked = await showDatePicker(
+          context: context,
+          initialDate: d ?? today,
+          firstDate: DateTime(2000),
+          lastDate: today,
+        );
+        if (picked == null) return;
+        onChanged(
+          picked.year == today.year &&
+                  picked.month == today.month &&
+                  picked.day == today.day
+              ? null
+              : picked,
+        );
+      },
+    );
+  }
+}
+
+/// [time]'s clock time on [day].
+DateTime onDay(DateTime day, DateTime time) =>
+    DateTime(day.year, day.month, day.day, time.hour, time.minute);
+
 final class DecimalField extends StatelessWidget {
   const DecimalField({
     super.key,
@@ -300,12 +352,15 @@ Future<void> showSleepEntry(BuildContext context, {DateTime? clock}) =>
 
 // --------------------------------------------------------------- quick kcal
 
-Future<void> showQuickEnergy(BuildContext context, {DateTime? clock}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _QuickEnergy(now: clock ?? DateTime.now()),
-    );
+Future<void> showQuickEnergy(
+  BuildContext context, {
+  DateTime? clock,
+  DateTime? day,
+}) => showModalBottomSheet<void>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _QuickEnergy(now: clock ?? DateTime.now(), day: day),
+);
 
 /// A meal label suggested from the time of day; always editable.
 String mealFor(DateTime t) {
@@ -338,8 +393,9 @@ final class MealChips extends StatelessWidget {
 }
 
 final class _QuickEnergy extends StatefulWidget {
-  const _QuickEnergy({required this.now});
+  const _QuickEnergy({required this.now, this.day});
   final DateTime now;
+  final DateTime? day;
 
   @override
   State<_QuickEnergy> createState() => _QuickEnergyState();
@@ -350,7 +406,8 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
     for (final id in ['energy', 'protein', 'carbohydrate', 'fat'])
       id: TextEditingController(),
   };
-  late DateTime at = widget.now;
+  late DateTime? day = widget.day;
+  late DateTime at = day == null ? widget.now : onDay(day!, widget.now);
   late String meal = mealFor(widget.now);
   String? problem;
 
@@ -389,6 +446,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
           'entry': {
             'id': 'food-${stamp(at)}',
             'at': isoInstant(at),
+            if (day != null) 'date': isoDate(day!),
             'meal': meal,
             'quick': quick,
           },
@@ -423,6 +481,14 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
       const Muted('Leave a macro empty if you do not know it.'),
       const SizedBox(height: 8),
       MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+      DayRow(
+        value: day,
+        today: widget.now,
+        onChanged: (d) => setState(() {
+          day = d;
+          at = onDay(d ?? widget.now, at);
+        }),
+      ),
       TimeRow(
         label: 'Time',
         value: at,
@@ -450,13 +516,20 @@ Future<String> datasetPath() async {
 /// Where the food dataset file comes from; tests point it elsewhere.
 Future<String> Function() foodDataset = datasetPath;
 
-Future<void> openFoodEntry(BuildContext context, {DateTime? clock}) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            FoodEntryScreen(now: clock ?? DateTime.now(), dataset: foodDataset),
-      ),
-    );
+/// Opens Add food; with [day] (not today) the food goes to that day.
+Future<void> openFoodEntry(
+  BuildContext context, {
+  DateTime? clock,
+  DateTime? day,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) => FoodEntryScreen(
+      now: clock ?? DateTime.now(),
+      day: day,
+      dataset: foodDataset,
+    ),
+  ),
+);
 
 /// A found food: one of the profile's own, or a dataset food to adopt.
 final class FoodChoice {
@@ -469,8 +542,16 @@ final class FoodChoice {
 }
 
 final class FoodEntryScreen extends StatefulWidget {
-  const FoodEntryScreen({super.key, required this.now, required this.dataset});
+  const FoodEntryScreen({
+    super.key,
+    required this.now,
+    this.day,
+    required this.dataset,
+  });
   final DateTime now;
+
+  /// The diary day to log to, or null for today.
+  final DateTime? day;
   final Future<String> Function() dataset;
 
   @override
@@ -544,7 +625,11 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Add food'),
+      title: Text(
+        widget.day == null
+            ? 'Add food'
+            : 'Add food · ${Fmt.of(context).longDate(widget.day!)}',
+      ),
       actions: [
         IconButton(
           tooltip: 'Look up a barcode',
@@ -634,6 +719,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
         choice: choice,
         food: food,
         now: widget.now,
+        day: widget.day,
         dataset: widget.dataset,
       ),
     );
@@ -659,11 +745,13 @@ final class _FoodAmount extends StatefulWidget {
     required this.choice,
     required this.food,
     required this.now,
+    this.day,
     required this.dataset,
   });
   final FoodChoice choice;
   final Map<String, Object?> food;
   final DateTime now;
+  final DateTime? day;
   final Future<String> Function() dataset;
 
   @override
@@ -673,7 +761,8 @@ final class _FoodAmount extends StatefulWidget {
 final class _FoodAmountState extends State<_FoodAmount> {
   final amount = TextEditingController();
   String? portion;
-  late DateTime time = widget.now;
+  late DateTime? day = widget.day;
+  late DateTime time = day == null ? widget.now : onDay(day!, widget.now);
   late String meal = mealFor(widget.now);
   String? problem;
   bool busy = false;
@@ -712,6 +801,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
         'entry': {
           'id': 'food-${stamp(time)}',
           'at': isoInstant(time),
+          if (day != null) 'date': isoDate(day!),
           'meal': meal,
           'food': {'id': foodId},
           'amount': portion == null
@@ -762,6 +852,14 @@ final class _FoodAmountState extends State<_FoodAmount> {
         ),
       const SizedBox(height: 8),
       MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+      DayRow(
+        value: day,
+        today: widget.now,
+        onChanged: (d) => setState(() {
+          day = d;
+          time = onDay(d ?? widget.now, time);
+        }),
+      ),
       TimeRow(
         label: 'Time',
         value: time,

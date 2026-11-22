@@ -51,6 +51,15 @@ final class _HomeShellState extends State<HomeShell> {
   int index = 0;
   bool _stepsRefreshed = false;
 
+  /// The day the Food tab shows, as days from today; Add food logs there.
+  final foodDay = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    foodDay.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -74,7 +83,7 @@ final class _HomeShellState extends State<HomeShell> {
         openTab: (i) => setState(() => index = i),
       ),
       const TrainScreen(),
-      FoodScreen(clock: widget.clock),
+      FoodScreen(clock: widget.clock, dayOffset: foodDay),
       BodyScreen(clock: widget.clock),
       const MoreScreen(),
     ];
@@ -110,7 +119,13 @@ final class _HomeShellState extends State<HomeShell> {
       body: IndexedStack(index: index, children: screens),
       floatingActionButton: index == 2
           ? FloatingActionButton.extended(
-              onPressed: () => openFoodEntry(context, clock: widget.clock),
+              onPressed: () => openFoodEntry(
+                context,
+                clock: widget.clock,
+                day: foodDay.value == 0
+                    ? null
+                    : DateTime(now.year, now.month, now.day + foodDay.value),
+              ),
               icon: const Icon(Icons.add),
               label: const Text('Add food'),
             )

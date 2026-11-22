@@ -83,7 +83,10 @@ void main() {
       await tester.enterText(field('Name'), 'Porridge');
       for (final (name, grams) in [('Oats', '80'), ('Egg', '110')]) {
         await tester.tap(find.text('Add ingredient'));
-        await waitFor(tester, find.text('Find one of your foods'));
+        await waitFor(
+          tester,
+          find.text('Search your foods and the food database'),
+        );
         await settle();
         await tester.tap(find.text(name).last);
         await waitFor(tester, find.widgetWithText(TextField, 'Amount'));

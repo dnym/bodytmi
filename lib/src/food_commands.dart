@@ -21,6 +21,7 @@ const foodCommandNames = [
   'food dataset-search',
   'food dataset-show',
   'food adopt',
+  'food share',
   'food lookup',
   'food search-online',
   'diary add',
@@ -139,6 +140,7 @@ Future<Map<String, Object?>> executeFood(
             'food dependents',
             'food follow',
             'food adopt',
+            'food share',
           }.contains(command));
   final fields = switch (command) {
     'food validate' => {'food'},
@@ -159,7 +161,8 @@ Future<Map<String, Object?>> executeFood(
     'diary delete' => {'id', 'expectedVersion', 'confirm'},
     'diary show' => {'id'},
     'diary water' => {'id', 'at', 'amount', 'meal'},
-    'diary repeat' => {'from', 'to', 'idPrefix', 'meal'},
+    'diary repeat' => {'from', 'to', 'idPrefix', 'meal', 'toMeal'},
+    'food share' => {'foodId', 'revision'},
     'diary mark' => {'date', 'status'},
     'diary day' => {'date', 'nutrients'},
     'diary report' => {'from', 'until', 'nutrients'},
@@ -469,9 +472,18 @@ Future<Map<String, Object?>> executeFood(
             toDate: checkDate(request['to'], 'to'),
             idPrefix: identifier(request, 'idPrefix'),
             meal: request['meal'] as String?,
+            toMeal: request['toMeal'] as String?,
           ))
             e.toJson(),
         ]);
+      case 'food share':
+        return ok(
+          await exportFoodShare(
+            store,
+            requiredString(request, 'foodId'),
+            revision: request['revision'] as int?,
+          ),
+        );
       case 'diary mark':
         return ok(
           (await diary.setMark(

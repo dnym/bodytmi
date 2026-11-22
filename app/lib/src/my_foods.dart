@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_locale/bodytmi_locale.dart';
 import 'package:flutter/foundation.dart'
@@ -5,6 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import 'backup.dart' show fileTransfer;
 import 'format.dart';
 import 'gyms.dart' show freeId;
 import 'profile.dart';
@@ -42,7 +47,16 @@ final class MyFoodsScreen extends StatelessWidget {
       ProfileLoader<List<Map<String, Object?>>>(
         load: _load,
         builder: (context, foods) => Scaffold(
-          appBar: AppBar(title: const Text('My foods & recipes')),
+          appBar: AppBar(
+            title: const Text('My foods & recipes'),
+            actions: [
+              IconButton(
+                tooltip: 'Import a shared recipe',
+                icon: const Icon(Icons.file_open_outlined),
+                onPressed: () => importSharedFoods(context),
+              ),
+            ],
+          ),
           floatingActionButton: FloatingActionButton.extended(
             onPressed: () => _add(context, foods),
             icon: const Icon(Icons.add),
@@ -148,6 +162,85 @@ final class MyFoodsScreen extends StatelessWidget {
             : FoodFormScreen(foods: foods, existing: shown),
       ),
     );
+  }
+}
+
+/// Imports a shared recipe file (`bodytmi-food-import/1`, from Share
+/// recipe): shows what it adds first, then applies it all or nothing.
+Future<void> importSharedFoods(BuildContext context) async {
+  final profile = ProfileScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    final bytes = await fileTransfer.pick();
+    if (bytes == null) return;
+    if (bytes.length > 8 * 1024 * 1024) {
+      throw const BodyTmiException('invalid', 'The file is too large.');
+    }
+    final Object? document;
+    try {
+      document = jsonDecode(utf8.decode(bytes));
+    } on FormatException {
+      throw const BodyTmiException('invalid', 'This is not a shared recipe.');
+    }
+    final preview = await profile.call<Map<String, Object?>>(
+      'food import-preview',
+      {'document': document},
+    );
+    final names = {
+      for (final f in ((document as Map)['foods'] as List).cast<Map>())
+        '${f['sourceId']}': '${f['name']}',
+    };
+    final rows = (preview['foods']! as List).cast<Map>();
+    String list(String status) => [
+      for (final r in rows)
+        if (r['status'] == status) names['${r['sourceId']}'],
+    ].join(', ');
+    final counts = preview['counts']! as Map;
+    if (!context.mounted) return;
+    final conflicts = counts['conflict'] as int;
+    final changed = counts['changed'] as int;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Import shared recipe'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (counts['new'] != 0) Text('New: ${list('new')}'),
+            if (counts['unchanged'] != 0)
+              Muted('Already in your foods: ${list('unchanged')}'),
+            if (changed != 0)
+              Text('Updated from an earlier import: ${list('changed')}'),
+            if (conflicts != 0)
+              ProblemText(
+                'Cannot import: ${list('conflict')} clash with your foods.',
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialog, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: conflicts != 0 || counts['new'] == 0 && changed == 0
+                ? null
+                : () => Navigator.pop(dialog, true),
+            child: const Text('Import'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await profile.write('food import-apply', {
+      'document': document,
+      'confirm': true,
+      'onChanged': 'update',
+    });
+    messenger.showSnackBar(const SnackBar(content: Text('Imported.')));
+  } on BodyTmiException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
 }
 
@@ -431,18 +524,29 @@ final class _Ingredient {
     this.id,
     this.revision,
     this.name,
-    this.unit, [
+    this.unit, {
     String amount = '',
-  ]) : amount = TextEditingController(text: amount);
+    this.portion,
+    this.portions = const [],
+  }) : amount = TextEditingController(text: amount);
   final String id;
   final int revision;
   final String name;
   String unit; // g or ml
+
+  /// A portion id (one of [portions]) instead of [unit], or null.
+  String? portion;
+
+  /// The ingredient's portions: declared ones and, for a recipe, `whole`
+  /// and its batch `portion`.
+  List<Map<String, Object?>> portions;
   final TextEditingController amount;
 }
 
-/// A recipe: ingredients from your foods (each pinned to the revision
-/// chosen), and optionally a batch with its cooked mass and portions.
+/// A recipe: ingredients from your foods or the food database (each pinned
+/// to the revision chosen), measured by weight or in their portions, and
+/// optionally a batch with its cooked mass, equal portions and named
+/// portions of its own.
 final class RecipeFormScreen extends StatefulWidget {
   const RecipeFormScreen({super.key, required this.foods, this.existing});
   final List<Map<String, Object?>> foods;
@@ -459,6 +563,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
   final ingredients = <_Ingredient>[];
   final finalMass = TextEditingController();
   final batchPortions = TextEditingController();
+  final portions = <_PortionRow>[];
   String? problem;
   bool _filled = false;
 
@@ -473,14 +578,19 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       final listed = widget.foods
           .where((f) => f['id'] == ref['id'])
           .firstOrNull;
-      final entered = (at(c, ['amount', 'entered']) ?? c['amount']) as Map?;
+      final amount = c['amount'] as Map?;
+      final entered = (at(c, ['amount', 'entered']) ?? amount) as Map?;
       ingredients.add(
         _Ingredient(
           '${ref['id']}',
           ref['revision']! as int,
           '${listed?['name'] ?? ref['id']}',
           '${entered?['unit'] ?? 'g'}',
-          _shown(locale, entered?['value']),
+          amount: _shown(
+            locale,
+            amount?['portion'] != null ? amount!['count'] : entered?['value'],
+          ),
+          portion: amount?['portion'] as String?,
         ),
       );
     }
@@ -492,6 +602,30 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       );
       batchPortions.text = '${batch['portions'] ?? ''}';
     }
+    for (final p in (_old['portions'] as List?) ?? const []) {
+      portions.add(
+        _PortionRow(
+          '${(p as Map)['name'] ?? p['id']}',
+          _shown(locale, at(p, ['amount', 'entered', 'value'])),
+        ),
+      );
+    }
+    _loadPortions();
+  }
+
+  /// Each ingredient's portions, from its pinned revision.
+  Future<void> _loadPortions() async {
+    final profile = ProfileScope.of(context);
+    for (final i in [...ingredients]) {
+      final shown = await profile.call<Map<String, Object?>>('food show', {
+        'foodId': i.id,
+        'revision': i.revision,
+      });
+      if (!mounted) return;
+      setState(
+        () => i.portions = foodPortions(shown['food']! as Map<String, Object?>),
+      );
+    }
   }
 
   @override
@@ -502,32 +636,53 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
     for (final i in ingredients) {
       i.amount.dispose();
     }
+    for (final p in portions) {
+      p.dispose();
+    }
     super.dispose();
   }
 
   Future<void> _addIngredient() async {
+    final profile = ProfileScope.of(context);
     final candidates = [
       for (final f in widget.foods)
         if (f['id'] != _old['id']) f,
     ];
-    final chosen = await showModalBottomSheet<Map<String, Object?>>(
+    final chosen = await showModalBottomSheet<FoodChoice>(
       context: context,
       isScrollControlled: true,
       builder: (context) => _FoodPicker(foods: candidates),
     );
     if (chosen == null || !mounted) return;
-    final shown = await ProfileScope.of(context)
-        .call<Map<String, Object?>>('food show', {'foodId': chosen['id']});
-    setState(
-      () => ingredients.add(
-        _Ingredient(
-          '${chosen['id']}',
-          shown['revision']! as int,
-          '${chosen['name']}',
-          at(shown, ['food', 'basis']) == '100ml' ? 'ml' : 'g',
+    var id = chosen.id;
+    try {
+      if (id == null) {
+        // A food database food is copied into your foods first.
+        final adopted = await profile.write<Map<String, Object?>>(
+          'food adopt',
+          {'dataset': await foodDataset(), 'number': chosen.number},
+        );
+        id = at(adopted, ['food', 'id'])! as String;
+      }
+      final shown = await profile.call<Map<String, Object?>>('food show', {
+        'foodId': id,
+      });
+      final food = shown['food']! as Map<String, Object?>;
+      if (!mounted) return;
+      setState(
+        () => ingredients.add(
+          _Ingredient(
+            id!,
+            shown['revision']! as int,
+            '${food['name']}',
+            food['basis'] == '100ml' ? 'ml' : 'g',
+            portions: foodPortions(food),
+          ),
         ),
-      ),
-    );
+      );
+    } on BodyTmiException catch (e) {
+      if (mounted) setState(() => problem = e.message);
+    }
   }
 
   Future<void> _save() async {
@@ -549,7 +704,9 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       }
       components.add(<String, Object?>{
         'food': <String, Object?>{'id': i.id, 'revision': i.revision},
-        'amount': <String, Object?>{'value': v, 'unit': i.unit},
+        'amount': i.portion == null
+            ? <String, Object?>{'value': v, 'unit': i.unit}
+            : <String, Object?>{'portion': i.portion, 'count': v},
       });
     }
     final recipe = <String, Object?>{
@@ -580,7 +737,52 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
         'portions': ?n,
       };
     }
+    final portionList = <Object?>[];
+    final ids = <String>{...reservedPortions};
+    for (final p in portions) {
+      if (p.name.text.trim().isEmpty && p.grams.text.trim().isEmpty) continue;
+      final v = parseDecimal(locale, p.grams.text.trim());
+      if (p.name.text.trim().isEmpty || v == null) {
+        setState(() => problem = 'Each portion needs a name and a weight.');
+        return;
+      }
+      final id = freeId(p.name.text, ids, fallback: 'portion');
+      ids.add(id);
+      portionList.add(<String, Object?>{
+        'id': id,
+        'name': p.name.text.trim(),
+        'amount': <String, Object?>{'value': v, 'unit': 'g'},
+      });
+    }
+    if (portionList.isNotEmpty) recipe['portions'] = portionList;
     await _publish(context, recipe, widget.existing);
+  }
+
+  Future<void> _share() async {
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final document = await profile.call<Map<String, Object?>>('food share', {
+        'foodId': _old['id'],
+      });
+      final saved = await fileTransfer.save(
+        '${freeId(name.text, const [], fallback: 'recipe')}.bodytmi-food.json',
+        Uint8List.fromList(
+          utf8.encode(const JsonEncoder.withIndent('  ').convert(document)),
+        ),
+      );
+      if (saved) {
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Saved. Send the file; the receiver imports it in My foods.',
+            ),
+          ),
+        );
+      }
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
@@ -591,6 +793,14 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.existing == null ? 'New recipe' : 'Recipe'),
+        actions: [
+          if (widget.existing != null)
+            IconButton(
+              tooltip: 'Share recipe',
+              icon: const Icon(Icons.share),
+              onPressed: _share,
+            ),
+        ],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
@@ -605,23 +815,50 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
           const SizedBox(height: 12),
           const Text('Ingredients'),
           for (final (k, i) in ingredients.indexed)
-            Row(
-              children: [
-                Expanded(flex: 3, child: Text(i.name)),
-                Expanded(
-                  flex: 2,
-                  child: DecimalField(
-                    controller: i.amount,
-                    label: 'Amount',
-                    suffix: i.unit,
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(flex: 3, child: Text(i.name)),
+                      Expanded(
+                        flex: 2,
+                        child: DecimalField(
+                          controller: i.amount,
+                          label: i.portion == null ? 'Amount' : 'Count',
+                          suffix: i.portion == null ? i.unit : null,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove ingredient',
+                        onPressed: () =>
+                            setState(() => ingredients.removeAt(k)),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
-                ),
-                IconButton(
-                  tooltip: 'Remove ingredient',
-                  onPressed: () => setState(() => ingredients.removeAt(k)),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
+                  if (i.portions.isNotEmpty)
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        ChoiceChip(
+                          label: Text(i.unit),
+                          selected: i.portion == null,
+                          onSelected: (_) => setState(() => i.portion = null),
+                        ),
+                        for (final p in i.portions)
+                          ChoiceChip(
+                            label: Text('${p['name'] ?? p['id']}'),
+                            selected: i.portion == p['id'],
+                            onSelected: (_) =>
+                                setState(() => i.portion = '${p['id']}'),
+                          ),
+                      ],
+                    ),
+                ],
+              ),
             ),
           Align(
             alignment: Alignment.centerLeft,
@@ -655,6 +892,48 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 8),
+          const Text('Named portions (optional)'),
+          const Muted(
+            'For example 1 slice = 39 g. Log the recipe, or use it in '
+            'another recipe, as a number of these. "Whole recipe" is '
+            'always available.',
+          ),
+          for (final (i, p) in portions.indexed)
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: p.name,
+                    decoration: const InputDecoration(labelText: 'Name'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: DecimalField(
+                    controller: p.grams,
+                    label: 'Weight',
+                    suffix: 'g',
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Remove portion',
+                  onPressed: () =>
+                      setState(() => portions.removeAt(i).dispose()),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => portions.add(_PortionRow())),
+              icon: const Icon(Icons.add),
+              label: const Text('Add portion'),
+            ),
           ),
           if (whole != null)
             SectionCard(
@@ -696,6 +975,8 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
   }
 }
 
+/// Picks an ingredient: one of your foods or recipes, or a food database
+/// food (copied into your foods when chosen).
 final class _FoodPicker extends StatefulWidget {
   const _FoodPicker({required this.foods});
   final List<Map<String, Object?>> foods;
@@ -706,13 +987,51 @@ final class _FoodPicker extends StatefulWidget {
 
 final class _FoodPickerState extends State<_FoodPicker> {
   String query = '';
+  List<FoodChoice> shipped = const [];
+  Timer? _debounce;
+  int _search = 0;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    super.dispose();
+  }
+
+  void _changed(String v) {
+    setState(() => query = v);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 300), _searchDataset);
+  }
+
+  Future<void> _searchDataset() async {
+    final text = query.trim();
+    final search = ++_search;
+    var found = <FoodChoice>[];
+    if (text.length >= 2) {
+      final result = await ProfileScope.of(context).pure<Map<String, Object?>>(
+        'food dataset-search',
+        {'dataset': await foodDataset(), 'query': text, 'limit': 30},
+      );
+      found = [
+        for (final r in (result['results'] as List).cast<Map>())
+          FoodChoice.dataset(
+            r['number']! as int,
+            '${r['name']}',
+            r['english'] as String?,
+          ),
+      ];
+    }
+    if (mounted && search == _search) setState(() => shipped = found);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final q = query.trim().toLowerCase();
-    final list = [
+    final q = foldDiacritics(query.trim().toLowerCase());
+    final mine = [
       for (final f in widget.foods)
-        if (q.isEmpty || '${f['name']}'.toLowerCase().contains(q)) f,
+        if (q.isEmpty ||
+            foldDiacritics('${f['name']}'.toLowerCase()).contains(q))
+          f,
     ];
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -728,30 +1047,45 @@ final class _FoodPickerState extends State<_FoodPicker> {
           TextField(
             autofocus: true,
             decoration: const InputDecoration(
-              labelText: 'Find one of your foods',
+              labelText: 'Search your foods and the food database',
               prefixIcon: Icon(Icons.search),
             ),
-            onChanged: (v) => setState(() => query = v),
+            onChanged: _changed,
           ),
-          if (widget.foods.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(12),
-              child: EmptyNote(
-                'Add or log foods first; recipes use your own foods.',
-              ),
-            ),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 360),
+            constraints: const BoxConstraints(maxHeight: 420),
             child: ListView(
               shrinkWrap: true,
               children: [
-                for (final f in list)
+                for (final f in mine)
                   ListTile(
                     title: Text('${f['name']}'),
                     subtitle: Text(
-                      f['kind'] == 'composite' ? 'recipe' : 'food',
+                      f['kind'] == 'composite' ? 'your recipe' : 'your food',
                     ),
-                    onTap: () => Navigator.pop(context, f),
+                    onTap: () => Navigator.pop(
+                      context,
+                      FoodChoice.own('${f['id']}', '${f['name']}'),
+                    ),
+                  ),
+                for (final c in shipped)
+                  ListTile(
+                    title: Text(c.name),
+                    subtitle: Text(
+                      '${c.english ?? ''}${c.english == null ? '' : ' · '}'
+                      'Livsmedelsverket #${c.number}',
+                    ),
+                    onTap: () => Navigator.pop(context, c),
+                  ),
+                if (mine.isEmpty && shipped.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Muted(
+                      query.trim().length < 2
+                          ? 'Type at least two letters to search the food '
+                                'database.'
+                          : 'No matches. Try fewer or shorter words.',
+                    ),
                   ),
               ],
             ),
