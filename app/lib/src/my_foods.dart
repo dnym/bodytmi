@@ -758,27 +758,31 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
     await _publish(context, recipe, widget.existing);
   }
 
-  Future<void> _share() async {
+  /// Sends the recipe file to another app ([save]: keeps it as a file).
+  Future<void> _share({bool save = false}) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final document = await profile.call<Map<String, Object?>>('food share', {
         'foodId': _old['id'],
       });
-      final saved = await fileTransfer.save(
-        '${freeId(name.text, const [], fallback: 'recipe')}.bodytmi-food.json',
-        Uint8List.fromList(
-          utf8.encode(const JsonEncoder.withIndent('  ').convert(document)),
-        ),
+      final file =
+          '${freeId(name.text, const [], fallback: 'recipe')}.bodytmi-food.json';
+      final bytes = Uint8List.fromList(
+        utf8.encode(const JsonEncoder.withIndent('  ').convert(document)),
       );
-      if (saved) {
-        messenger.showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Saved. Send the file; the receiver imports it in My foods.',
+      if (save) {
+        if (await fileTransfer.save(file, bytes)) {
+          messenger.showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Saved. The receiver imports it in My foods & recipes.',
+              ),
             ),
-          ),
-        );
+          );
+        }
+      } else {
+        await fileTransfer.share(file, bytes);
       }
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -794,12 +798,18 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       appBar: AppBar(
         title: Text(widget.existing == null ? 'New recipe' : 'Recipe'),
         actions: [
-          if (widget.existing != null)
+          if (widget.existing != null) ...[
             IconButton(
               tooltip: 'Share recipe',
               icon: const Icon(Icons.share),
               onPressed: _share,
             ),
+            IconButton(
+              tooltip: 'Save recipe as a file',
+              icon: const Icon(Icons.save_alt),
+              onPressed: () => _share(save: true),
+            ),
+          ],
         ],
       ),
       body: ListView(

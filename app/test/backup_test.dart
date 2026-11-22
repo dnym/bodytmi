@@ -27,6 +27,15 @@ final class FakeTransfer implements FileTransfer {
 
   @override
   Future<Uint8List?> pick() async => saved;
+
+  @override
+  Future<bool> share(String name, Uint8List bytes) async {
+    sharedName = name;
+    saved = bytes;
+    return true;
+  }
+
+  String? sharedName;
 }
 
 void main() {

@@ -225,7 +225,10 @@ void main() {
       await waitFor(tester, find.byTooltip('Share recipe'));
       await settle(tester);
       await tester.tap(find.byTooltip('Share recipe'));
-      await waitFor(tester, find.textContaining('Saved. Send the file'));
+      await settle(tester);
+      expect(transfer.sharedName, 'breakfast-bread.bodytmi-food.json');
+      await tester.tap(find.byTooltip('Save recipe as a file'));
+      await waitFor(tester, find.textContaining('Saved. The receiver'));
       expect(transfer.savedName, 'breakfast-bread.bodytmi-food.json');
       final document = jsonDecode(utf8.decode(transfer.saved!)) as Map;
       expect(

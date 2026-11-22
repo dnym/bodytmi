@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'profile.dart';
@@ -17,6 +18,10 @@ abstract interface class FileTransfer {
 
   /// A chosen file's bytes; null when cancelled.
   Future<Uint8List?> pick();
+
+  /// Offers [bytes] as file [name] to another app through the system share
+  /// menu; false when dismissed.
+  Future<bool> share(String name, Uint8List bytes);
 }
 
 /// Android's system "Save as" and file picker (Storage Access Framework):
@@ -38,6 +43,17 @@ final class SystemFileTransfer implements FileTransfer {
   Future<Uint8List?> pick() async {
     final file = await FilePicker.pickFile(dialogTitle: 'Choose an export');
     return file?.xFile.readAsBytes();
+  }
+
+  @override
+  Future<bool> share(String name, Uint8List bytes) async {
+    final result = await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'application/json')],
+        fileNameOverrides: [name],
+      ),
+    );
+    return result.status != ShareResultStatus.dismissed;
   }
 }
 
