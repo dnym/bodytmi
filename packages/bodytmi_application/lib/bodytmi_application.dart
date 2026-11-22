@@ -41,6 +41,7 @@ export 'src/blueprint_service.dart';
 export 'src/catalog_import_service.dart';
 export 'src/observation_service.dart';
 export 'src/observation_import_service.dart';
+export 'src/csv_import_service.dart';
 export 'src/diet_records.dart';
 export 'src/food_service.dart';
 export 'src/diary_service.dart';

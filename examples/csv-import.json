@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "database": "/tmp/bodytmi-example.sqlite",
+  "csv": "Datum,Vikt,Fett\r\n2026-11-15,\"84,6\",\"22,4 %\"\r\n2026-11-16,\"84,3\",\r\n2026-11-17,\"84,1\",\"22,1 %\"\r\n",
+  "mapping": {
+    "format": "bodytmi-csv-mapping/1",
+    "id": "weight-sheet",
+    "name": "Weight sheet",
+    "namespace": "weight-sheet",
+    "delimiter": ",",
+    "decimal": ",",
+    "header": true,
+    "date": {"column": "Datum", "format": "YYYY-MM-DD"},
+    "time": {"at": "07:00", "timeZone": "Europe/Stockholm"},
+    "source": "Google Sheets",
+    "columns": [
+      {"column": "Vikt", "measure": "body-mass", "unit": "kg", "attributes": {"context": "health"}},
+      {"column": 3, "measure": "body-fat", "attributes": {"method": "bio-impedance"}}
+    ]
+  }
+}

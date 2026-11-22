@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'format.dart';
 import 'profile.dart';
@@ -89,6 +90,7 @@ final class _BodyScreenState extends State<BodyScreen> {
         {'calculation': 'jackson-pollock-3'} => 'Jackson–Pollock 3',
         {'calculation': 'jackson-pollock-7'} => 'Jackson–Pollock 7',
         {'kind': 'mean'} => 'mean',
+        {'method': 'bio-impedance'} => 'BIA scale',
         {'method': final String m} => m,
         _ => 'source',
       };
@@ -137,13 +139,16 @@ final class _BodyScreenState extends State<BodyScreen> {
             title: 'Composition',
             child: Column(
               children: [
-                _Row(
-                  'Body fat',
-                  tag: sourceName,
-                  value: bodyFat?['status'] == 'resolved'
-                      ? '${f.number(double.parse(at(bodyFat, ['value', 'value'])! as String) * 100)} %'
-                      : null,
-                  note: bodyFat?['reason'] as String?,
+                InkWell(
+                  onTap: () => _chooseBodyFatSource(context),
+                  child: _Row(
+                    'Body fat',
+                    tag: '$sourceName ▾',
+                    value: bodyFat?['status'] == 'resolved'
+                        ? '${f.number(_percent(at(bodyFat, ['value'])))} %'
+                        : null,
+                    note: bodyFat?['reason'] as String?,
+                  ),
                 ),
                 for (final (key, label, unit, digits) in [
                   ('fat-free-mass', 'Fat-free mass', 'kg', 1),
@@ -307,5 +312,70 @@ final class _HeartCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// A body-fat value in percent: series values are entered in percent,
+/// calculations return a ratio.
+double _percent(Object? q) {
+  final v = double.parse('${at(q, ['value'])}');
+  return at(q, ['unit']) == 'percent' ? v : v * 100;
+}
+
+const _bodyFatSources = <(String, Map<String, Object?>)>[
+  (
+    'Navy (tape measure)',
+    {'kind': 'calculation', 'calculation': 'navy-body-fat'},
+  ),
+  (
+    'Jackson–Pollock 3',
+    {'kind': 'calculation', 'calculation': 'jackson-pollock-3'},
+  ),
+  (
+    'Jackson–Pollock 7',
+    {'kind': 'calculation', 'calculation': 'jackson-pollock-7'},
+  ),
+  ('BIA scale', {'kind': 'series', 'method': 'bio-impedance'}),
+  ('Caliper reading', {'kind': 'series', 'method': 'caliper'}),
+  ('DEXA scan', {'kind': 'series', 'method': 'dexa'}),
+];
+
+/// Chooses which body-fat source the Body screen and calculations use.
+/// The first choice applies to all history; later ones from today.
+Future<void> _chooseBodyFatSource(BuildContext context) async {
+  final profile = ProfileScope.of(context);
+  final messenger = ScaffoldMessenger.of(context);
+  final chosen = await showModalBottomSheet<Map<String, Object?>>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const ListTile(title: Text('Body fat from')),
+          for (final (label, source) in _bodyFatSources)
+            ListTile(
+              title: Text(label),
+              onTap: () => Navigator.of(context).pop(source),
+            ),
+        ],
+      ),
+    ),
+  );
+  if (chosen == null) return;
+  try {
+    final sources = await profile.call<List<Object?>>('body sources');
+    final last = sources.fold<int>(
+      0,
+      (m, s) => ((s! as Map)['revision']! as int) > m
+          ? (s as Map)['revision']! as int
+          : m,
+    );
+    await profile.write<Object?>('body source', {
+      'from': sources.isEmpty ? '2000-01-01' : isoDate(DateTime.now()),
+      'source': chosen,
+      'expectedRevision': last,
+    });
+  } on BodyTmiException catch (e) {
+    messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
 }

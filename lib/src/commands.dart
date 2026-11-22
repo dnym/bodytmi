@@ -54,6 +54,8 @@ const commandNames = [
   'catalog validate',
   'measure validate',
   'observation import-validate',
+  'csv inspect',
+  'csv convert',
   'measure builtins',
   'calc list',
   'programme list',
@@ -907,6 +909,27 @@ final class Commands {
                 ..sort()),
           'uncheckedCustomMeasures': custom.toList()..sort(),
         };
+      case 'csv inspect':
+        keys({'csv', 'delimiter', 'rows'});
+        data = inspectCsv(
+          requiredString(request, 'csv'),
+          delimiter: request['delimiter'] as String?,
+          rows: request['rows'] == null
+              ? 10
+              : (request['rows'] is int &&
+                        (request['rows'] as int) >= 1 &&
+                        (request['rows'] as int) <= 100
+                    ? request['rows'] as int
+                    : invalid('rows must be an integer 1–100.')),
+        );
+      case 'csv convert':
+        // Built-in measures only; custom ones need csv preview.
+        keys({'csv', 'mapping'});
+        final conversion = CsvMapping.fromJson(request['mapping']).convert(
+          requiredString(request, 'csv'),
+          {for (final m in builtInMeasures) m.id: m},
+        );
+        data = {...conversion.report(), 'document': conversion.document};
       case 'diet references':
         keys(<String>{});
         data = [for (final d in namedDiets) namedDietToJson(d)];

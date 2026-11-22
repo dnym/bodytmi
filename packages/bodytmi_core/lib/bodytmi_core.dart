@@ -40,6 +40,7 @@ export 'src/catalog_import.dart';
 export 'src/measure.dart';
 export 'src/observation.dart';
 export 'src/observation_import.dart';
+export 'src/csv_import.dart';
 export 'src/series_query.dart';
 export 'src/energy.dart';
 export 'src/diet_record.dart';

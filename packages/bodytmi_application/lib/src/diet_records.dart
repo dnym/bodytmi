@@ -1,4 +1,5 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'csv_import_service.dart';
 import 'diary_service.dart';
 import 'diet_service.dart';
 import 'planning_service.dart';
@@ -53,6 +54,7 @@ final Map<String, _Decoder> _decoders = {
   },
   sleepScheduleKind: (s) =>
       ('schedule', SleepScheduleRevision.fromJson(s).number),
+  csvMappingKind: decodeCsvMapping,
   'maintenance-method': (s) {
     final r = MaintenanceMethodRevision.fromJson(s);
     return ('maintenance', r.number);

@@ -149,6 +149,11 @@ const storedCommandNames = [
   'series compare',
   'series slope',
   'observation import-apply',
+  'csv preview',
+  'csv apply',
+  'csv mapping-save',
+  'csv mappings',
+  'csv mapping-show',
   'catalog preview',
   'catalog apply',
   'blueprint publish',
@@ -769,6 +774,18 @@ Future<Map<String, Object?>> executeStored(
     'series compare' => {'measure', 'attributes', 'a', 'b', 'summary'},
     'series slope' => {'measure', 'attributes', 'from', 'until', 'per'},
     'observation import-apply' => {'document', 'onChanged', 'confirm'},
+    'csv preview' => {'csv', 'mapping', 'mappingId'},
+    'csv apply' => {
+      'csv',
+      'mapping',
+      'mappingId',
+      'onChanged',
+      'skipInvalidRows',
+      'confirm',
+    },
+    'csv mapping-save' => {'mapping', 'expectedVersion'},
+    'csv mappings' => <String>{},
+    'csv mapping-show' => {'id'},
     'catalog preview' => {'document'},
     'catalog apply' => {'document', 'onChanged', 'confirm'},
     'blueprint publish' => {'blueprint', 'expectedRevision'},
@@ -3190,6 +3207,38 @@ Future<Map<String, Object?>> executeStored(
               : 'reject',
           confirm: flag('confirm'),
         );
+      case 'csv preview' || 'csv apply':
+        final service = CsvImportService(store);
+        if (request.containsKey('mapping') == request.containsKey('mappingId'))
+          invalid('Give exactly one of mapping or mappingId.');
+        final mapping = request.containsKey('mapping')
+            ? CsvMapping.fromJson(request['mapping'])
+            : await service.mapping(identifier(request, 'mappingId'));
+        final csv = requiredString(request, 'csv');
+        data = command == 'csv preview'
+            ? await service.preview(csv, mapping)
+            : await service.apply(
+                csv,
+                mapping,
+                confirm: flag('confirm'),
+                onChanged: request.containsKey('onChanged')
+                    ? requiredString(request, 'onChanged')
+                    : 'reject',
+                skipInvalidRows: flag('skipInvalidRows'),
+              );
+      case 'csv mapping-save':
+        data = (await CsvImportService(store).save(
+          jsonObject(request['mapping'], 'mapping'),
+          integer('expectedVersion', min: 0),
+        )).toJson();
+      case 'csv mappings':
+        data = [
+          for (final m in await CsvImportService(store).mappings()) m.toJson(),
+        ];
+      case 'csv mapping-show':
+        data = (await CsvImportService(
+          store,
+        ).mapping(identifier(request, 'id'))).toJson();
       case 'observation resolve':
         data = (await ObservationService(store).resolve(
           identifier(request, 'measure'),

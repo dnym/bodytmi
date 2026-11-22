@@ -14,6 +14,7 @@ import 'lock.dart';
 import 'practice.dart';
 import 'profile.dart';
 import 'sleep.dart';
+import 'csv_import.dart';
 import 'widgets.dart';
 
 /// The More tab: the other areas, the lock choice and profile tools.
@@ -77,6 +78,15 @@ final class MoreScreen extends StatelessWidget {
                 subtitle: const Text('gyms, equipment, plate calculator'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => openGyms(context),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Import CSV'),
+                subtitle: const Text(
+                  'weight, body fat and more from a spreadsheet',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openCsvImport(context),
               ),
             ],
           ),

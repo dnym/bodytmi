@@ -96,6 +96,7 @@ import 'observation_commands_test.dart';
 import 'resolution_test.dart';
 import 'calculation_test.dart';
 import 'observation_import_test.dart';
+import 'csv_import_test.dart';
 import 'series_query_test.dart';
 import 'stage1_acceptance_test.dart';
 import 'energy_test.dart';
@@ -209,6 +210,7 @@ Future<void> main() async {
   resolutionTests();
   calculationTests();
   observationImportTests();
+  csvImportTests();
   seriesQueryTests();
   stage1AcceptanceTests();
   energyTests();
