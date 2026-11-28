@@ -12,6 +12,7 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'backup.dart' show fileTransfer;
 import 'format.dart';
 import 'gyms.dart' show freeId;
+import 'l10n/strings.dart';
 import 'label_photo.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
@@ -23,17 +24,17 @@ Future<void> openMyFoods(BuildContext context) =>
     Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => const MyFoodsScreen()));
 
-/// The nutrients a food form asks for, with their label units.
-/// In the order of an EU nutrition table.
+/// The nutrients a food form asks for, with their default units, in the
+/// order of an EU nutrition table (labels: `S.nutrient`).
 const foodNutrients = [
-  ('energy', 'Energy', 'kcal'),
-  ('fat', 'Fat', 'g'),
-  ('saturated-fat', 'of which saturated', 'g'),
-  ('carbohydrate', 'Carbohydrate', 'g'),
-  ('sugars', 'of which sugars', 'g'),
-  ('fibre', 'Fibre', 'g'),
-  ('protein', 'Protein', 'g'),
-  ('salt', 'Salt', 'g'),
+  ('energy', 'kcal'),
+  ('fat', 'g'),
+  ('saturated-fat', 'g'),
+  ('carbohydrate', 'g'),
+  ('sugars', 'g'),
+  ('fibre', 'g'),
+  ('protein', 'g'),
+  ('salt', 'g'),
 ];
 
 /// Your foods (typed in, adopted from the dataset, looked up) and your
@@ -50,75 +51,72 @@ final class MyFoodsScreen extends StatelessWidget {
   Widget build(BuildContext context) =>
       ProfileLoader<List<Map<String, Object?>>>(
         load: _load,
-        builder: (context, foods) => Scaffold(
-          appBar: AppBar(
-            title: const Text('My foods & recipes'),
-            actions: [
-              IconButton(
-                tooltip: 'Import a shared recipe',
-                icon: const Icon(Icons.file_open_outlined),
-                onPressed: () => importSharedFoods(context),
-              ),
-            ],
-          ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => _add(context, foods),
-            icon: const Icon(Icons.add),
-            label: const Text('Add'),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-            children: [
-              for (final (title, kind) in [
-                ('Recipes', 'composite'),
-                ('Foods', 'base'),
-              ])
-                SectionCard(
-                  title: title,
-                  child: () {
-                    final list = foods.where((f) => f['kind'] == kind).toList();
-                    if (list.isEmpty) {
-                      return EmptyNote(
-                        kind == 'composite'
-                            ? 'No recipes yet. A recipe combines your foods, '
-                                  'optionally as a batch split into portions.'
-                            : 'No foods yet. Add one from a label, or log a '
-                                  'dataset food to keep a copy here.',
-                      );
-                    }
-                    return Column(
-                      children: [
-                        for (final f in list)
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text('${f['name']}'),
-                            subtitle: Text(_source(f)),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => _edit(context, f, foods),
-                          ),
-                      ],
-                    );
-                  }(),
+        builder: (context, foods) {
+          final s = S.of(context);
+          return Scaffold(
+            appBar: AppBar(
+              title: Text(s.myFoods),
+              actions: [
+                IconButton(
+                  tooltip: s.importSharedRecipe,
+                  icon: const Icon(Icons.file_open_outlined),
+                  onPressed: () => importSharedFoods(context),
                 ),
-            ],
-          ),
-        ),
+              ],
+            ),
+            floatingActionButton: FloatingActionButton.extended(
+              onPressed: () => _add(context, foods),
+              icon: const Icon(Icons.add),
+              label: Text(s.add),
+            ),
+            body: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+              children: [
+                for (final (title, kind) in [
+                  (s.recipes, 'composite'),
+                  (s.foods, 'base'),
+                ])
+                  SectionCard(
+                    title: title,
+                    child: () {
+                      final list = foods
+                          .where((f) => f['kind'] == kind)
+                          .toList();
+                      if (list.isEmpty) {
+                        return EmptyNote(
+                          kind == 'composite' ? s.noRecipesYet : s.noFoodsYet,
+                        );
+                      }
+                      return Column(
+                        children: [
+                          for (final f in list)
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text('${f['name']}'),
+                              subtitle: Text(_source(s, f)),
+                              trailing: const Icon(Icons.chevron_right),
+                              onTap: () => _edit(context, f, foods),
+                            ),
+                        ],
+                      );
+                    }(),
+                  ),
+              ],
+            ),
+          );
+        },
       );
 
-  static String _source(Map<String, Object?> f) => [
-    'revision ${f['revision']}',
-    switch (at(f, ['source', 'kind'])) {
-      'label' => 'from a label',
-      'dataset' => 'from the food database',
-      'lookup' => 'looked up',
-      _ => null,
-    },
-  ].whereType<String>().join(' · ');
+  static String _source(S s, Map<String, Object?> f) => [
+    s.revisionLower(f['revision'] ?? ''),
+    if (at(f, ['source', 'kind']) case final String kind) s.foodSource(kind),
+  ].join(' · ');
 
   Future<void> _add(
     BuildContext context,
     List<Map<String, Object?>> foods,
   ) async {
+    final s = S.of(context);
     final kind = await showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
@@ -127,20 +125,20 @@ final class MyFoodsScreen extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.label_outline),
-              title: const Text('Food'),
-              subtitle: const Text('nutrients from a label, per 100 g or ml'),
+              title: Text(s.food),
+              subtitle: Text(s.foodHint),
               onTap: () => Navigator.pop(context, 'base'),
             ),
             ListTile(
               leading: const Icon(Icons.document_scanner_outlined),
-              title: const Text('Food from a label photo'),
-              subtitle: const Text('read on the phone; you check each value'),
+              title: Text(s.foodFromPhoto),
+              subtitle: Text(s.foodFromPhotoHint),
               onTap: () => Navigator.pop(context, 'photo'),
             ),
             ListTile(
               leading: const Icon(Icons.restaurant_menu),
-              title: const Text('Recipe'),
-              subtitle: const Text('made from your foods'),
+              title: Text(s.recipe),
+              subtitle: Text(s.recipeHint),
               onTap: () => Navigator.pop(context, 'composite'),
             ),
           ],
@@ -188,21 +186,19 @@ Future<void> importSharedFoods(BuildContext context) async {
 Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
   final profile = ProfileScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final s = S.of(context);
   try {
     if (bytes.length > 8 * 1024 * 1024) {
-      throw const BodyTmiException('invalid', 'The file is too large.');
+      throw BodyTmiException('invalid', s.fileTooLarge);
     }
     final Object? document;
     try {
       document = jsonDecode(utf8.decode(bytes));
     } on FormatException {
-      throw const BodyTmiException('invalid', 'This is not a shared recipe.');
+      throw BodyTmiException('invalid', s.notASharedRecipe);
     }
     if (document is! Map || document['format'] != 'bodytmi-food-import/1') {
-      throw const BodyTmiException(
-        'invalid',
-        'BodyTMI opens shared recipes here; restore backups in More.',
-      );
+      throw BodyTmiException('invalid', s.openRecipesHere);
     }
     final preview = await profile.call<Map<String, Object?>>(
       'food import-preview',
@@ -224,32 +220,28 @@ Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
-        title: const Text('Import shared recipe'),
+        title: Text(s.importSharedRecipeTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (counts['new'] != 0) Text('New: ${list('new')}'),
+            if (counts['new'] != 0) Text(s.importNew(list('new'))),
             if (counts['unchanged'] != 0)
-              Muted('Already in your foods: ${list('unchanged')}'),
-            if (changed != 0)
-              Text('Updated from an earlier import: ${list('changed')}'),
-            if (conflicts != 0)
-              ProblemText(
-                'Cannot import: ${list('conflict')} clash with your foods.',
-              ),
+              Muted(s.importUnchanged(list('unchanged'))),
+            if (changed != 0) Text(s.importChanged(list('changed'))),
+            if (conflicts != 0) ProblemText(s.importConflict(list('conflict'))),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialog, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: conflicts != 0 || counts['new'] == 0 && changed == 0
                 ? null
                 : () => Navigator.pop(dialog, true),
-            child: const Text('Import'),
+            child: Text(s.import),
           ),
         ],
       ),
@@ -260,9 +252,7 @@ Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
       'confirm': true,
       'onChanged': 'update',
     });
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Imported into My foods & recipes.')),
-    );
+    messenger.showSnackBar(SnackBar(content: Text(s.importedIntoMyFoods)));
   } on BodyTmiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
@@ -319,12 +309,12 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
   /// while its value is unchanged.
   final _original = <String, String>{};
   final nutrients = {
-    for (final (id, _, _) in foodNutrients) id: TextEditingController(),
+    for (final (id, _) in foodNutrients) id: TextEditingController(),
   };
 
   /// Each field's unit: the form's default, or the unit a prefilled value
   /// was entered in (a label or lookup may give energy in kJ).
-  final units = {for (final (id, _, unit) in foodNutrients) id: unit};
+  final units = {for (final (id, unit) in foodNutrients) id: unit};
   final portions = <_PortionRow>[];
   String? problem;
   bool _filled = false;
@@ -372,8 +362,9 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
 
   Future<void> _save() async {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     if (name.text.trim().isEmpty) {
-      setState(() => problem = 'Give the food a name.');
+      setState(() => problem = s.nameFood);
       return;
     }
     // Nutrients the form does not show (a database food has dozens) stay
@@ -387,18 +378,18 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
             'unit': at(value, ['entered', 'unit']) ?? at(value, ['unit']),
           },
     };
-    for (final (id, label, _) in foodNutrients) {
+    for (final (id, _) in foodNutrients) {
       final text = nutrients[id]!.text.trim();
       if (text.isEmpty) continue;
       final v = parseDecimal(locale, text);
       if (v == null) {
-        setState(() => problem = '$label is not a number.');
+        setState(() => problem = s.notANumber(s.nutrient(id)));
         return;
       }
       values[id] = <String, Object?>{'value': v, 'unit': units[id]};
     }
     if (!values.containsKey('energy')) {
-      setState(() => problem = 'Enter at least the energy.');
+      setState(() => problem = s.enterAtLeastEnergy);
       return;
     }
     final portionList = <Object?>[];
@@ -407,7 +398,7 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
       if (p.name.text.trim().isEmpty && p.grams.text.trim().isEmpty) continue;
       final v = parseDecimal(locale, p.grams.text.trim());
       if (p.name.text.trim().isEmpty || v == null) {
-        setState(() => problem = 'Each portion needs a name and an amount.');
+        setState(() => problem = s.portionNeedsAmount);
         return;
       }
       final id = freeId(p.name.text, ids, fallback: 'portion');
@@ -444,112 +435,111 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.existing != null
-            ? 'Food'
-            : widget.draft != null
-            ? 'Review food'
-            : 'New food',
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.existing != null
+              ? s.food
+              : widget.draft != null
+              ? s.reviewFood
+              : s.newFood,
+        ),
       ),
-    ),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-      children: [
-        TextField(
-          controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Name',
-            border: OutlineInputBorder(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+        children: [
+          TextField(
+            controller: name,
+            decoration: InputDecoration(
+              labelText: s.name,
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        // The basis is fixed once a food exists or comes from a lookup;
-        // a disabled toggle would hide which one it is, so say it.
-        if (widget.existing == null &&
-            (widget.draft == null || widget.labelReading != null))
-          SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: '100g', label: Text('per 100 g')),
-              ButtonSegment(value: '100ml', label: Text('per 100 ml')),
-            ],
-            selected: {basis},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => basis = s.single),
-          )
-        else
-          Text(
-            basis == '100ml' ? 'Values per 100 ml' : 'Values per 100 g',
-            style: const TextStyle(fontWeight: FontWeight.w600),
-          ),
-        const SizedBox(height: 10),
-        if (widget.labelReading case final reading?)
-          LabelReadingCard(reading: reading),
-        if (at(_old, ['source', 'kind']) == 'lookup')
-          Muted(
-            'From Open Food Facts'
-            '${at(_old, ['source', 'url']) == null ? '' : ' (${at(_old, ['source', 'url'])})'}. '
-            'Check it against the package before saving. '
-            '${at(_old, ['source', 'notes']) ?? ''}',
-          ),
-        const Muted(
-          'As printed on the label. Leave a value blank if the '
-          'label does not give it; it is then unknown, not zero.',
-        ),
-        const SizedBox(height: 8),
-        for (final (id, label, _) in foodNutrients)
-          DecimalField(
-            controller: nutrients[id]!,
-            label: label,
-            suffix: units[id],
-          ),
-        const Text('Portions'),
-        for (final (i, p) in portions.indexed)
-          Row(
-            children: [
-              Expanded(
-                flex: 3,
-                child: TextField(
-                  controller: p.name,
-                  decoration: const InputDecoration(labelText: 'Name'),
+          const SizedBox(height: 10),
+          // The basis is fixed once a food exists or comes from a lookup;
+          // a disabled toggle would hide which one it is, so say it.
+          if (widget.existing == null &&
+              (widget.draft == null || widget.labelReading != null))
+            SegmentedButton<String>(
+              segments: [
+                ButtonSegment(value: '100g', label: Text(s.per100g)),
+                ButtonSegment(value: '100ml', label: Text(s.per100ml)),
+              ],
+              selected: {basis},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() => basis = s.single),
+            )
+          else
+            Text(
+              basis == '100ml' ? s.valuesPer100ml : s.valuesPer100g,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          const SizedBox(height: 10),
+          if (widget.labelReading case final reading?)
+            LabelReadingCard(reading: reading),
+          if (at(_old, ['source', 'kind']) == 'lookup')
+            Muted(
+              s.fromOpenFoodFacts(
+                at(_old, ['source', 'url']) == null
+                    ? ''
+                    : ' (${at(_old, ['source', 'url'])})',
+                '${at(_old, ['source', 'notes']) ?? ''}',
+              ),
+            ),
+          Muted(s.asPrinted),
+          const SizedBox(height: 8),
+          for (final (id, _) in foodNutrients)
+            DecimalField(
+              controller: nutrients[id]!,
+              label: s.nutrient(id),
+              suffix: units[id],
+            ),
+          Text(s.portions),
+          for (final (i, p) in portions.indexed)
+            Row(
+              children: [
+                Expanded(
+                  flex: 3,
+                  child: TextField(
+                    controller: p.name,
+                    decoration: InputDecoration(labelText: s.name),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                flex: 2,
-                child: DecimalField(
-                  controller: p.grams,
-                  label: 'Amount',
-                  suffix: _unit,
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: DecimalField(
+                    controller: p.grams,
+                    label: s.amount,
+                    suffix: _unit,
+                  ),
                 ),
-              ),
-              IconButton(
-                tooltip: 'Remove portion',
-                onPressed: () => setState(() => portions.removeAt(i).dispose()),
-                icon: const Icon(Icons.close),
-              ),
-            ],
+                IconButton(
+                  tooltip: s.removePortion,
+                  onPressed: () =>
+                      setState(() => portions.removeAt(i).dispose()),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => portions.add(_PortionRow())),
+              icon: const Icon(Icons.add),
+              label: Text(s.addPortion),
+            ),
           ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => setState(() => portions.add(_PortionRow())),
-            icon: const Icon(Icons.add),
-            label: const Text('Add portion'),
-          ),
-        ),
-        if (problem != null) ProblemText(problem!),
-        const SizedBox(height: 8),
-        FilledButton(onPressed: _save, child: const Text('Save')),
-        if (widget.existing != null)
-          const Muted(
-            'Saving makes a new revision; logged entries keep the '
-            'one they used.',
-          ),
-      ],
-    ),
-  );
+          if (problem != null) ProblemText(problem!),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _save, child: Text(s.save)),
+          if (widget.existing != null) Muted(s.newRevisionNote),
+        ],
+      ),
+    );
+  }
 }
 
 Future<void> _publish(
@@ -559,13 +549,16 @@ Future<void> _publish(
 ) async {
   final navigator = Navigator.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final s = S.of(context);
   try {
     await ProfileScope.of(context).write('food publish', {
       'food': food,
       'expectedRevision': existing?['revision'] ?? 0,
     });
     navigator.pop();
-    messenger.showSnackBar(SnackBar(content: Text('${food['name']} saved')));
+    messenger.showSnackBar(
+      SnackBar(content: Text(s.savedName('${food['name']}'))),
+    );
   } on BodyTmiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));
   }
@@ -675,7 +668,10 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       });
       if (!mounted) return;
       setState(
-        () => i.portions = foodPortions(shown['food']! as Map<String, Object?>),
+        () => i.portions = foodPortions(
+          S.of(context),
+          shown['food']! as Map<String, Object?>,
+        ),
       );
     }
   }
@@ -728,7 +724,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
             shown['revision']! as int,
             '${food['name']}',
             food['basis'] == '100ml' ? 'ml' : 'g',
-            portions: foodPortions(food),
+            portions: foodPortions(S.of(context), food),
           ),
         ),
       );
@@ -739,19 +735,20 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
 
   Future<void> _save() async {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     if (name.text.trim().isEmpty) {
-      setState(() => problem = 'Give the recipe a name.');
+      setState(() => problem = s.nameRecipe);
       return;
     }
     if (ingredients.isEmpty) {
-      setState(() => problem = 'Add at least one ingredient.');
+      setState(() => problem = s.addOneIngredient);
       return;
     }
     final components = <Object?>[];
     for (final i in ingredients) {
       final v = parseDecimal(locale, i.amount.text.trim());
       if (v == null) {
-        setState(() => problem = 'Enter how much ${i.name} goes in.');
+        setState(() => problem = s.howMuchGoesIn(i.name));
         return;
       }
       components.add(<String, Object?>{
@@ -777,11 +774,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       final m = parseDecimal(locale, mass);
       final n = count.isEmpty ? null : int.tryParse(count);
       if (m == null || (count.isNotEmpty && n == null)) {
-        setState(
-          () => problem =
-              'The batch needs its cooked weight, and portions '
-              'as a whole number.',
-        );
+        setState(() => problem = s.batchNeeds);
         return;
       }
       recipe['batch'] = <String, Object?>{
@@ -795,7 +788,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       if (p.name.text.trim().isEmpty && p.grams.text.trim().isEmpty) continue;
       final v = parseDecimal(locale, p.grams.text.trim());
       if (p.name.text.trim().isEmpty || v == null) {
-        setState(() => problem = 'Each portion needs a name and a weight.');
+        setState(() => problem = s.portionNeedsWeight);
         return;
       }
       final id = freeId(p.name.text, ids, fallback: 'portion');
@@ -814,6 +807,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
   Future<void> _share({bool save = false}) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final saved = S.of(context).savedRecipeFile;
     try {
       final document = await profile.call<Map<String, Object?>>('food share', {
         'foodId': _old['id'],
@@ -825,13 +819,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
       );
       if (save) {
         if (await fileTransfer.save(file, bytes)) {
-          messenger.showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Saved. The receiver imports it in My foods & recipes.',
-              ),
-            ),
-          );
+          messenger.showSnackBar(SnackBar(content: Text(saved)));
         }
       } else {
         await fileTransfer.share(file, bytes);
@@ -844,20 +832,21 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     final whole = widget.existing?['whole'] as Map?;
     final portion = widget.existing?['perPortion'] as Map?;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.existing == null ? 'New recipe' : 'Recipe'),
+        title: Text(widget.existing == null ? s.newRecipe : s.recipe),
         actions: [
           if (widget.existing != null) ...[
             IconButton(
-              tooltip: 'Share recipe',
+              tooltip: s.shareRecipe,
               icon: const Icon(Icons.share),
               onPressed: _share,
             ),
             IconButton(
-              tooltip: 'Save recipe as a file',
+              tooltip: s.saveRecipeFile,
               icon: const Icon(Icons.save_alt),
               onPressed: () => _share(save: true),
             ),
@@ -869,13 +858,13 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
         children: [
           TextField(
             controller: name,
-            decoration: const InputDecoration(
-              labelText: 'Name',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: s.name,
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Ingredients'),
+          Text(s.ingredients),
           for (final (k, i) in ingredients.indexed)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -889,12 +878,12 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
                         flex: 2,
                         child: DecimalField(
                           controller: i.amount,
-                          label: i.portion == null ? 'Amount' : 'Count',
+                          label: i.portion == null ? s.amount : s.count,
                           suffix: i.portion == null ? i.unit : null,
                         ),
                       ),
                       IconButton(
-                        tooltip: 'Remove ingredient',
+                        tooltip: s.removeIngredient,
                         onPressed: () =>
                             setState(() => ingredients.removeAt(k)),
                         icon: const Icon(Icons.close),
@@ -927,21 +916,18 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
             child: TextButton.icon(
               onPressed: _addIngredient,
               icon: const Icon(Icons.add),
-              label: const Text('Add ingredient'),
+              label: Text(s.addIngredient),
             ),
           ),
           const SizedBox(height: 8),
-          const Text('Batch (optional)'),
-          const Muted(
-            'Weigh the cooked dish to log it by weight, or split it '
-            'into equal portions.',
-          ),
+          Text(s.batchOptional),
+          Muted(s.batchNote),
           Row(
             children: [
               Expanded(
                 child: DecimalField(
                   controller: finalMass,
-                  label: 'Cooked weight',
+                  label: s.cookedWeight,
                   suffix: 'g',
                 ),
               ),
@@ -950,18 +936,14 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
                 child: TextField(
                   controller: batchPortions,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Portions'),
+                  decoration: InputDecoration(labelText: s.portions),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          const Text('Named portions (optional)'),
-          const Muted(
-            'For example 1 slice = 39 g. Log the recipe, or use it in '
-            'another recipe, as a number of these. "Whole recipe" is '
-            'always available.',
-          ),
+          Text(s.namedPortionsOptional),
+          Muted(s.namedPortionsNote),
           for (final (i, p) in portions.indexed)
             Row(
               children: [
@@ -969,7 +951,7 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
                   flex: 3,
                   child: TextField(
                     controller: p.name,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: InputDecoration(labelText: s.name),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -977,12 +959,12 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
                   flex: 2,
                   child: DecimalField(
                     controller: p.grams,
-                    label: 'Weight',
+                    label: s.weight,
                     suffix: 'g',
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Remove portion',
+                  tooltip: s.removePortion,
                   onPressed: () =>
                       setState(() => portions.removeAt(i).dispose()),
                   icon: const Icon(Icons.close),
@@ -994,28 +976,25 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
             child: TextButton.icon(
               onPressed: () => setState(() => portions.add(_PortionRow())),
               icon: const Icon(Icons.add),
-              label: const Text('Add portion'),
+              label: Text(s.addPortion),
             ),
           ),
           if (whole != null)
             SectionCard(
-              title: 'Nutrition',
+              title: s.nutrition,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Whole: ${_nutrition(f, whole)}'),
+                  Text(s.wholeNutrition(_nutrition(f, whole))),
                   if (portion != null)
-                    Text('Portion: ${_nutrition(f, portion)}'),
-                  const Muted(
-                    'From the saved revision; partial values '
-                    'leave out ingredients that do not declare them.',
-                  ),
+                    Text(s.portionNutrition(_nutrition(f, portion))),
+                  Muted(s.nutritionNote),
                 ],
               ),
             ),
           if (problem != null) ProblemText(problem!),
           const SizedBox(height: 8),
-          FilledButton(onPressed: _save, child: const Text('Save')),
+          FilledButton(onPressed: _save, child: Text(s.save)),
         ],
       ),
     );
@@ -1023,19 +1002,20 @@ final class _RecipeFormScreenState extends State<RecipeFormScreen> {
 
   static String _nutrition(Fmt f, Map n) {
     final parts = <String>[];
-    for (final (id, label, unit) in foodNutrients.where(
+    for (final (id, unit) in foodNutrients.where(
       (n) => const {'energy', 'protein', 'carbohydrate', 'fat'}.contains(n.$1),
     )) {
       final v = at(n, ['nutrients', id]) as Map?;
       if (v == null || v['value'] == null) continue;
-      final partial = v['status'] == 'partial' ? ' (partial)' : '';
+      final partial = v['status'] == 'partial' ? f.s.partialSuffix : '';
       parts.add(
         id == 'energy'
             ? '${f.number(v['value'], digits: 0)} kcal$partial'
-            : '${label.toLowerCase()} ${f.number(v['value'])} $unit$partial',
+            : '${f.s.nutrientInText(id)} '
+                  '${f.number(v['value'])} $unit$partial',
       );
     }
-    return parts.isEmpty ? 'unknown' : parts.join(' · ');
+    return parts.isEmpty ? f.s.unknown : parts.join(' · ');
   }
 }
 
@@ -1091,6 +1071,7 @@ final class _FoodPickerState extends State<_FoodPicker> {
   @override
   Widget build(BuildContext context) {
     final q = foldDiacritics(query.trim().toLowerCase());
+    final s = S.of(context);
     final mine = [
       for (final f in widget.foods)
         if (q.isEmpty ||
@@ -1110,9 +1091,9 @@ final class _FoodPickerState extends State<_FoodPicker> {
         children: [
           TextField(
             autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'Search your foods and the food database',
-              prefixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              labelText: s.searchFoods,
+              prefixIcon: const Icon(Icons.search),
             ),
             onChanged: _changed,
           ),
@@ -1125,7 +1106,9 @@ final class _FoodPickerState extends State<_FoodPicker> {
                   ListTile(
                     title: Text('${f['name']}'),
                     subtitle: Text(
-                      f['kind'] == 'composite' ? 'your recipe' : 'your food',
+                      f['kind'] == 'composite'
+                          ? s.yourRecipeLower
+                          : s.yourFoodLower,
                     ),
                     onTap: () => Navigator.pop(
                       context,
@@ -1135,10 +1118,7 @@ final class _FoodPickerState extends State<_FoodPicker> {
                 for (final c in shipped)
                   ListTile(
                     title: Text(c.name),
-                    subtitle: Text(
-                      '${c.english ?? ''}${c.english == null ? '' : ' · '}'
-                      'Livsmedelsverket #${c.number}',
-                    ),
+                    subtitle: Text(datasetSubtitle(s, c)),
                     onTap: () => Navigator.pop(context, c),
                   ),
                 if (mine.isEmpty && shipped.isEmpty)
@@ -1146,9 +1126,8 @@ final class _FoodPickerState extends State<_FoodPicker> {
                     padding: const EdgeInsets.all(12),
                     child: Muted(
                       query.trim().length < 2
-                          ? 'Type at least two letters to search the food '
-                                'database.'
-                          : 'No matches. Try fewer or shorter words.',
+                          ? s.typeTwoLettersDatabase
+                          : s.noMatches,
                     ),
                   ),
               ],
@@ -1171,6 +1150,7 @@ Future<void> lookUpBarcode(
   List<Map<String, Object?>> foods,
 ) async {
   final profile = ProfileScope.of(context);
+  final unreachable = S.of(context).openFoodFactsUnreachable;
   final code = await showDialog<String>(
     context: context,
     builder: (_) => const _BarcodeDialog(),
@@ -1207,9 +1187,7 @@ Future<void> lookUpBarcode(
     messenger.showSnackBar(
       SnackBar(
         content: Text(
-          e.code == 'io' || e.code == 'storage'
-              ? 'Open Food Facts could not be reached.'
-              : e.message,
+          e.code == 'io' || e.code == 'storage' ? unreachable : e.message,
         ),
       ),
     );
@@ -1236,61 +1214,61 @@ final class _BarcodeDialogState extends State<_BarcodeDialog> {
   void _done() {
     final digits = code.text.replaceAll(RegExp(r'\s'), '');
     if (!RegExp(r'^[0-9]{6,14}$').hasMatch(digits)) {
-      setState(() => problem = 'A barcode is 6 to 14 digits.');
+      setState(() => problem = S.of(context).barcodeDigits);
       return;
     }
     Navigator.pop(context, digits);
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Look up a barcode'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: code,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(labelText: 'Barcode'),
-          onSubmitted: (_) => _done(),
-        ),
-        if (defaultTargetPlatform == TargetPlatform.android ||
-            defaultTargetPlatform == TargetPlatform.iOS)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () async {
-                final scanned = await Navigator.of(context).push<String>(
-                  MaterialPageRoute(builder: (_) => const BarcodeScanScreen()),
-                );
-                if (scanned == null || !mounted) return;
-                code.text = scanned;
-                _done();
-              },
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: const Text('Scan with the camera'),
-            ),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.lookUpBarcode),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: code,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(labelText: s.barcode),
+            onSubmitted: (_) => _done(),
           ),
-        const SizedBox(height: 8),
-        const Muted(
-          'Sends only this number to Open Food Facts (openfoodfacts.org). '
-          'Nothing is saved until you review the result. Scanning reads '
-          'the code on the phone (Google ML Kit, on-device); typing it '
-          'needs no camera.',
-        ),
-        if (problem != null) ProblemText(problem!),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+          if (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final scanned = await Navigator.of(context).push<String>(
+                    MaterialPageRoute(
+                      builder: (_) => const BarcodeScanScreen(),
+                    ),
+                  );
+                  if (scanned == null || !mounted) return;
+                  code.text = scanned;
+                  _done();
+                },
+                icon: const Icon(Icons.photo_camera_outlined),
+                label: Text(s.scanWithCamera),
+              ),
+            ),
+          const SizedBox(height: 8),
+          Muted(s.barcodePrivacy),
+          if (problem != null) ProblemText(problem!),
+        ],
       ),
-      FilledButton(onPressed: _done, child: const Text('Look up')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(onPressed: _done, child: Text(s.lookUp)),
+      ],
+    );
+  }
 }
 
 /// Reads one product barcode with the camera and returns its digits. The
@@ -1320,47 +1298,49 @@ final class _BarcodeScanScreenState extends State<BarcodeScanScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Scan a barcode')),
-    body: Stack(
-      children: [
-        MobileScanner(
-          controller: controller,
-          onDetect: (capture) {
-            if (done) return;
-            for (final b in capture.barcodes) {
-              final v = b.rawValue;
-              if (v != null && RegExp(r'^[0-9]{6,14}$').hasMatch(v)) {
-                done = true;
-                Navigator.pop(context, v);
-                return;
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s.scanBarcode)),
+      body: Stack(
+        children: [
+          MobileScanner(
+            controller: controller,
+            onDetect: (capture) {
+              if (done) return;
+              for (final b in capture.barcodes) {
+                final v = b.rawValue;
+                if (v != null && RegExp(r'^[0-9]{6,14}$').hasMatch(v)) {
+                  done = true;
+                  Navigator.pop(context, v);
+                  return;
+                }
               }
-            }
-          },
-          errorBuilder: (context, error) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                error.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? 'Camera access was not allowed. Type the barcode '
-                          'instead, or allow the camera in settings.'
-                    : 'The camera could not start. Type the barcode instead.',
-                textAlign: TextAlign.center,
+            },
+            errorBuilder: (context, error) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  error.errorCode == MobileScannerErrorCode.permissionDenied
+                      ? s.cameraDenied
+                      : s.cameraFailed,
+                  textAlign: TextAlign.center,
+                ),
               ),
             ),
           ),
-        ),
-        const Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Point the camera at the barcode.',
-              style: TextStyle(color: Colors.white, fontSize: 16),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                s.pointCamera,
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }

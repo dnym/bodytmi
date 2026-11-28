@@ -7,6 +7,7 @@ import 'package:bodytmi_app/src/gym_start.dart';
 import 'package:bodytmi_app/src/language.dart';
 import 'package:bodytmi_app/src/lock.dart';
 import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/quick_entry.dart' show foodDataset;
 import 'package:bodytmi_app/src/unlock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -92,6 +93,59 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('Swedish food: the day, a dataset food, a recipe form', (
+    tester,
+  ) async {
+    foodDataset = () async => File('../data/food/slv.json.gz').absolute.path;
+    late ProfileClient profile;
+    await tester.runAsync(() async => profile = await ProfileClient.open(path));
+    appLanguage.value = AppLanguage.swedish;
+    try {
+      await tester.binding.setSurfaceSize(const Size(360, 2600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      await tester.tap(find.text('Mat'));
+      await settle(tester);
+      expect(find.textContaining('FRUKOST · '), findsOneWidget);
+      expect(find.text('Mina livsmedel och recept'), findsOneWidget);
+
+      await tester.tap(find.text('Lägg till mat'));
+      await settle(tester);
+      expect(
+        find.text('Sök bland dina livsmedel och i livsmedelsdatabasen'),
+        findsOneWidget,
+      );
+      await tester.enterText(find.byType(TextField), 'mjölk fett 3');
+      await waitFor(tester, find.text('Mjölk fett 3% berikad'));
+      // Swedish shows the database number, not the English name.
+      expect(find.textContaining('Milk'), findsNothing);
+      await tester.tap(find.text('Mjölk fett 3% berikad'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Mängd'), '200');
+      await tester.tap(find.text('Lägg till'));
+      await waitFor(tester, find.text('Mjölk fett 3% berikad tillagt'));
+      await settle(tester);
+
+      await tester.tap(find.text('Mina livsmedel och recept'));
+      await settle(tester);
+      expect(find.text('RECEPT'), findsOneWidget);
+      await tester.tap(find.text('Lägg till'));
+      await settle(tester);
+      await tester.tap(find.text('Recept'));
+      await settle(tester);
+      expect(find.text('Nytt recept'), findsOneWidget);
+      expect(find.text('Sats (valfritt)'), findsOneWidget);
+      await tester.tap(find.text('Spara'));
+      await settle(tester);
+      expect(find.text('Ge receptet ett namn.'), findsOneWidget);
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+        await profile.close();
+      });
+    }
   });
 
   testWidgets('Swedish training: catalog names, Train tab and a workout', (

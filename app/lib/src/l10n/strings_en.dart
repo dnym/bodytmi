@@ -425,4 +425,232 @@ final class StringsEn extends S {
   String bestAt(String held) => 'Best at $held';
   String get best => 'Best';
   String get oneWorkoutSoFar => 'One workout so far; a chart needs two.';
+
+  // Food tab (food.dart).
+  String items(int count) => plural(count, '$count item', '$count items');
+  String copyMeal(String meal) => 'Copy $meal';
+  String pasteIntoMeal(String meal) => 'Paste into $meal';
+  String get pasteInto => 'Paste into';
+  String get paste => 'Paste';
+  String pasted(int count, String meal) => 'Pasted ${items(count)} into $meal.';
+  String get previousDay => 'Previous day';
+  String get nextDay => 'Next day';
+  String get myFoods => 'My foods & recipes';
+  String get totals => 'Totals';
+  String diaryStatus(String status) => switch (status) {
+    'complete' => 'complete',
+    'partial' => 'partial',
+    'empty' => 'empty',
+    _ => status,
+  };
+  String copied(String what) => 'Copied: $what';
+  String get pasteHint => 'Paste it into a meal of this day.';
+  String get forgetCopied => 'Forget the copied meal';
+  String get nothingLogged => 'Nothing logged.';
+  String copyOrPaste(String meal) => 'Copy or paste $meal';
+
+  // Quick entry and food logging (quick_entry.dart, diary_edit.dart).
+  String get weighIn => 'Weigh in';
+  String get quickKcal => 'Quick kcal';
+  String get day => 'Day';
+  String get weight => 'Weight';
+  String get time => 'Time';
+  String get enterWeight => 'Enter your weight.';
+  String get weighInSaved => 'Weigh-in saved';
+  String get healthMassNote =>
+      'Body mass for health; training mass is kept separately.';
+  String get add => 'Add';
+  String get enterEnergy => 'Enter the energy.';
+  String get addedToDiary => 'Added to the diary';
+  String get energy => 'Energy';
+  String get macroHint => 'Leave a macro empty if you do not know it.';
+  String nutrient(String id) => switch (id) {
+    'energy' => 'Energy',
+    'fat' => 'Fat',
+    'saturated-fat' => 'of which saturated',
+    'carbohydrate' => 'Carbohydrate',
+    'sugars' => 'of which sugars',
+    'fibre' => 'Fibre',
+    'protein' => 'Protein',
+    'salt' => 'Salt',
+    _ => prettyId(id),
+  };
+  String get carbsShort => 'Carbs';
+  String addFoodOn(String day) => 'Add food · $day';
+  String get readLabel => 'Read a nutrition label';
+  String get lookUpBarcode => 'Look up a barcode';
+  String get searchFoods => 'Search your foods and the food database';
+  String get typeTwoLetters => 'Type at least two letters to search.';
+  String get noMatches => 'No matches. Try fewer or shorter words.';
+  String get yourFood => 'Your food';
+  String get yourRecipeLower => 'your recipe';
+  String get yourFoodLower => 'your food';
+  bool get showEnglishFoodNames => true;
+  String get datasetCredit =>
+      'Food database: Livsmedelsverket (Swedish Food Agency), CC BY 4.0.';
+  String batchPortion(Object count) => 'Portion (1/$count)';
+  String get wholeRecipe => 'Whole recipe';
+  String get enterAmount => 'Enter an amount.';
+  String foodAdded(String name) => '$name added';
+  String get amount => 'Amount';
+  String get portions => 'Portions';
+  String get entryUpdated => 'Entry updated';
+  String get deleteEntryTitle => 'Delete this entry?';
+  String removedFromDiary(String name) => '$name is removed from the diary.';
+  String get entryDeleted => 'Entry deleted';
+  String get entryChangedElsewhere =>
+      'This entry changed elsewhere; close and open it again.';
+  String get deleteEntry => 'Delete entry';
+
+  // My foods and recipes (my_foods.dart).
+  String get importSharedRecipe => 'Import a shared recipe';
+  String get recipes => 'Recipes';
+  String get foods => 'Foods';
+  String get noRecipesYet =>
+      'No recipes yet. A recipe combines your foods, optionally as a batch '
+      'split into portions.';
+  String get noFoodsYet =>
+      'No foods yet. Add one from a label, or log a dataset food to keep a '
+      'copy here.';
+  String revisionLower(Object number) => 'revision $number';
+  String foodSource(String kind) => switch (kind) {
+    'label' => 'from a label',
+    'dataset' => 'from the food database',
+    'lookup' => 'looked up',
+    _ => kind,
+  };
+  String get food => 'Food';
+  String get foodHint => 'nutrients from a label, per 100 g or ml';
+  String get foodFromPhoto => 'Food from a label photo';
+  String get foodFromPhotoHint => 'read on the phone; you check each value';
+  String get recipe => 'Recipe';
+  String get recipeHint => 'made from your foods';
+  String get fileTooLarge => 'The file is too large.';
+  String get notASharedRecipe => 'This is not a shared recipe.';
+  String get openRecipesHere =>
+      'BodyTMI opens shared recipes here; restore backups in More.';
+  String get importSharedRecipeTitle => 'Import shared recipe';
+  String importNew(String names) => 'New: $names';
+  String importUnchanged(String names) => 'Already in your foods: $names';
+  String importChanged(String names) =>
+      'Updated from an earlier import: $names';
+  String importConflict(String names) =>
+      'Cannot import: $names clash with your foods.';
+  String get import => 'Import';
+  String get importedIntoMyFoods => 'Imported into My foods & recipes.';
+  String get nameFood => 'Give the food a name.';
+  String get enterAtLeastEnergy => 'Enter at least the energy.';
+  String get portionNeedsAmount => 'Each portion needs a name and an amount.';
+  String get reviewFood => 'Review food';
+  String get newFood => 'New food';
+  String get name => 'Name';
+  String get per100g => 'per 100 g';
+  String get per100ml => 'per 100 ml';
+  String get valuesPer100g => 'Values per 100 g';
+  String get valuesPer100ml => 'Values per 100 ml';
+  String fromOpenFoodFacts(String url, String notes) =>
+      'From Open Food Facts$url. Check it against the package before '
+      'saving. $notes';
+  String get asPrinted =>
+      'As printed on the label. Leave a value blank if the label does not '
+      'give it; it is then unknown, not zero.';
+  String get removePortion => 'Remove portion';
+  String get addPortion => 'Add portion';
+  String get newRevisionNote =>
+      'Saving makes a new revision; logged entries keep the one they '
+      'used.';
+  String savedName(String name) => '$name saved';
+  String get nameRecipe => 'Give the recipe a name.';
+  String get addOneIngredient => 'Add at least one ingredient.';
+  String howMuchGoesIn(String name) => 'Enter how much $name goes in.';
+  String get batchNeeds =>
+      'The batch needs its cooked weight, and portions as a whole '
+      'number.';
+  String get portionNeedsWeight => 'Each portion needs a name and a weight.';
+  String get savedRecipeFile =>
+      'Saved. The receiver imports it in My foods & recipes.';
+  String get newRecipe => 'New recipe';
+  String get shareRecipe => 'Share recipe';
+  String get saveRecipeFile => 'Save recipe as a file';
+  String get ingredients => 'Ingredients';
+  String get count => 'Count';
+  String get removeIngredient => 'Remove ingredient';
+  String get addIngredient => 'Add ingredient';
+  String get batchOptional => 'Batch (optional)';
+  String get batchNote =>
+      'Weigh the cooked dish to log it by weight, or split it into equal '
+      'portions.';
+  String get cookedWeight => 'Cooked weight';
+  String get namedPortionsOptional => 'Named portions (optional)';
+  String get namedPortionsNote =>
+      'For example 1 slice = 39 g. Log the recipe, or use it in another '
+      'recipe, as a number of these. "Whole recipe" is always available.';
+  String get nutrition => 'Nutrition';
+  String wholeNutrition(String text) => 'Whole: $text';
+  String portionNutrition(String text) => 'Portion: $text';
+  String get nutritionNote =>
+      'From the saved revision; partial values leave out ingredients that '
+      'do not declare them.';
+  String get partialSuffix => ' (partial)';
+  String get unknown => 'unknown';
+  String get typeTwoLettersDatabase =>
+      'Type at least two letters to search the food database.';
+  String get openFoodFactsUnreachable =>
+      'Open Food Facts could not be reached.';
+  String get barcodeDigits => 'A barcode is 6 to 14 digits.';
+  String get barcode => 'Barcode';
+  String get scanWithCamera => 'Scan with the camera';
+  String get barcodePrivacy =>
+      'Sends only this number to Open Food Facts (openfoodfacts.org). '
+      'Nothing is saved until you review the result. Scanning reads the '
+      'code on the phone (Google ML Kit, on-device); typing it needs no '
+      'camera.';
+  String get lookUp => 'Look up';
+  String get scanBarcode => 'Scan a barcode';
+  String get cameraDenied =>
+      'Camera access was not allowed. Type the barcode instead, or allow '
+      'the camera in settings.';
+  String get cameraFailed =>
+      'The camera could not start. Type the barcode instead.';
+  String get pointCamera => 'Point the camera at the barcode.';
+
+  // Label photos (label_photo.dart).
+  String get takePhoto => 'Take a photo';
+  String get takePhotoHint => 'of the nutrition table, straight on';
+  String get choosePicture => 'Choose a picture';
+  String get choosePictureHint => 'a photo or screenshot you already have';
+  String get noTableFound =>
+      'No nutrition table found. Try a sharper photo, straight on, with '
+      'only the table in view.';
+  String labelCheck(String id) => switch (id) {
+    'energy-units' => 'kJ and kcal agree',
+    'energy-macros' => 'Energy matches fat, carbohydrate and protein',
+    'saturated-fat-within-fat' => 'Saturated fat within fat',
+    'sugars-within-carbohydrate' => 'Sugars within carbohydrate',
+    'total-mass' => 'Amounts add up to at most 100 g',
+    _ => id,
+  };
+  String get readFromPhoto => 'Read from a photo';
+  String get labelMismatch =>
+      'Some numbers do not fit together: a digit was probably misread. '
+      'Compare every value with the label.';
+  String get labelConsistent =>
+      'Compare every value with the label before saving; the numbers fit '
+      'together.';
+  String get labelNoBasis =>
+      'The photo did not show "per 100 g" or "per 100 ml"; choose which '
+      'below.';
+  String labelMissing(String nutrients) =>
+      'Not found: $nutrients. Fill in what the label gives; leave the rest '
+      'blank.';
+
+  // Food additions.
+  String get portion => 'Portion';
+
+  // Nutrient names inside a sentence.
+  String nutrientInText(String id) => switch (id) {
+    'saturated-fat' => 'saturated fat',
+    'sugars' => 'sugars',
+    _ => nutrient(id).toLowerCase(),
+  };
 }

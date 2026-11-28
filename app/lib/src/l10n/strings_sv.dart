@@ -428,4 +428,237 @@ final class StringsSv extends S {
   String bestAt(String held) => 'Bäst vid $held';
   String get best => 'Bäst';
   String get oneWorkoutSoFar => 'Ett pass hittills; ett diagram behöver två.';
+
+  // Food tab (food.dart).
+  String items(int count) => plural(count, '$count sak', '$count saker');
+  String copyMeal(String meal) => 'Kopiera $meal';
+  String pasteIntoMeal(String meal) => 'Klistra in i $meal';
+  String get pasteInto => 'Klistra in i';
+  String get paste => 'Klistra in';
+  String pasted(int count, String meal) =>
+      'Klistrade in ${items(count)} i $meal.';
+  String get previousDay => 'Föregående dag';
+  String get nextDay => 'Nästa dag';
+  String get myFoods => 'Mina livsmedel och recept';
+  String get totals => 'Summa';
+  String diaryStatus(String status) => switch (status) {
+    'complete' => 'komplett',
+    'partial' => 'ofullständig',
+    'empty' => 'tom',
+    _ => status,
+  };
+  String copied(String what) => 'Kopierat: $what';
+  String get pasteHint => 'Klistra in det i en måltid den här dagen.';
+  String get forgetCopied => 'Glöm den kopierade måltiden';
+  String get nothingLogged => 'Inget loggat.';
+  String copyOrPaste(String meal) => 'Kopiera eller klistra in $meal';
+
+  // Quick entry and food logging (quick_entry.dart, diary_edit.dart).
+  String get weighIn => 'Vägning';
+  String get quickKcal => 'Snabba kcal';
+  String get day => 'Dag';
+  String get weight => 'Vikt';
+  String get time => 'Tid';
+  String get enterWeight => 'Ange din vikt.';
+  String get weighInSaved => 'Vägningen sparad';
+  String get healthMassNote =>
+      'Kroppsvikt för hälsa; träningsvikten hålls separat.';
+  String get add => 'Lägg till';
+  String get enterEnergy => 'Ange energin.';
+  String get addedToDiary => 'Tillagt i dagboken';
+  String get energy => 'Energi';
+  String get macroHint => 'Lämna ett makro tomt om du inte vet det.';
+  String nutrient(String id) => switch (id) {
+    'energy' => 'Energi',
+    'fat' => 'Fett',
+    'saturated-fat' => 'varav mättat fett',
+    'carbohydrate' => 'Kolhydrat',
+    'sugars' => 'varav sockerarter',
+    'fibre' => 'Fiber',
+    'protein' => 'Protein',
+    'salt' => 'Salt',
+    _ => prettyId(id),
+  };
+  String get carbsShort => 'Kolhydr.';
+  String addFoodOn(String day) => 'Lägg till mat · $day';
+  String get readLabel => 'Läs av en näringsdeklaration';
+  String get lookUpBarcode => 'Slå upp en streckkod';
+  String get searchFoods =>
+      'Sök bland dina livsmedel och i livsmedelsdatabasen';
+  String get typeTwoLetters => 'Skriv minst två bokstäver för att söka.';
+  String get noMatches => 'Inga träffar. Prova färre eller kortare ord.';
+  String get yourFood => 'Ditt livsmedel';
+  String get yourRecipeLower => 'ditt recept';
+  String get yourFoodLower => 'ditt livsmedel';
+  bool get showEnglishFoodNames => false;
+  String get datasetCredit => 'Livsmedelsdatabas: Livsmedelsverket, CC BY 4.0.';
+  String batchPortion(Object count) => 'Portion (1/$count)';
+  String get wholeRecipe => 'Hela receptet';
+  String get enterAmount => 'Ange en mängd.';
+  String foodAdded(String name) => '$name tillagt';
+  String get amount => 'Mängd';
+  String get portions => 'Portioner';
+  String get entryUpdated => 'Posten uppdaterad';
+  String get deleteEntryTitle => 'Ta bort posten?';
+  String removedFromDiary(String name) => '$name tas bort ur dagboken.';
+  String get entryDeleted => 'Posten borttagen';
+  String get entryChangedElsewhere =>
+      'Posten ändrades någon annanstans; stäng och öppna den igen.';
+  String get deleteEntry => 'Ta bort posten';
+
+  // My foods and recipes (my_foods.dart).
+  String get importSharedRecipe => 'Importera ett delat recept';
+  String get recipes => 'Recept';
+  String get foods => 'Livsmedel';
+  String get noRecipesYet =>
+      'Inga recept än. Ett recept kombinerar dina livsmedel, gärna som en '
+      'sats delad i portioner.';
+  String get noFoodsYet =>
+      'Inga livsmedel än. Lägg till ett från en förpackning, eller logga ett '
+      'från databasen för att spara en kopia här.';
+  String revisionLower(Object number) => 'version $number';
+  String foodSource(String kind) => switch (kind) {
+    'label' => 'från en förpackning',
+    'dataset' => 'från livsmedelsdatabasen',
+    'lookup' => 'uppslaget',
+    _ => kind,
+  };
+  String get food => 'Livsmedel';
+  String get foodHint => 'näringsvärden från förpackningen, per 100 g eller ml';
+  String get foodFromPhoto => 'Livsmedel från ett foto av förpackningen';
+  String get foodFromPhotoHint =>
+      'läses av på telefonen; du kontrollerar varje värde';
+  String get recipe => 'Recept';
+  String get recipeHint => 'gjort av dina livsmedel';
+  String get fileTooLarge => 'Filen är för stor.';
+  String get notASharedRecipe => 'Det här är inget delat recept.';
+  String get openRecipesHere =>
+      'BodyTMI öppnar delade recept här; återställ säkerhetskopior under Mer.';
+  String get importSharedRecipeTitle => 'Importera delat recept';
+  String importNew(String names) => 'Nytt: $names';
+  String importUnchanged(String names) =>
+      'Finns redan bland dina livsmedel: $names';
+  String importChanged(String names) =>
+      'Uppdateras från en tidigare import: $names';
+  String importConflict(String names) =>
+      'Kan inte importera: $names krockar med dina livsmedel.';
+  String get import => 'Importera';
+  String get importedIntoMyFoods =>
+      'Importerat till Mina livsmedel och recept.';
+  String get nameFood => 'Ge livsmedlet ett namn.';
+  String get enterAtLeastEnergy => 'Ange åtminstone energin.';
+  String get portionNeedsAmount =>
+      'Varje portion behöver ett namn och en mängd.';
+  String get reviewFood => 'Granska livsmedel';
+  String get newFood => 'Nytt livsmedel';
+  String get name => 'Namn';
+  String get per100g => 'per 100 g';
+  String get per100ml => 'per 100 ml';
+  String get valuesPer100g => 'Värden per 100 g';
+  String get valuesPer100ml => 'Värden per 100 ml';
+  String fromOpenFoodFacts(String url, String notes) =>
+      'Från Open Food Facts$url. Jämför med förpackningen innan du '
+      'sparar. $notes';
+  String get asPrinted =>
+      'Som det står på förpackningen. Lämna ett värde tomt om det inte '
+      'anges; det är då okänt, inte noll.';
+  String get removePortion => 'Ta bort portion';
+  String get addPortion => 'Lägg till portion';
+  String get newRevisionNote =>
+      'Att spara skapar en ny version; loggade poster behåller den de '
+      'använde.';
+  String savedName(String name) => '$name sparat';
+  String get nameRecipe => 'Ge receptet ett namn.';
+  String get addOneIngredient => 'Lägg till minst en ingrediens.';
+  String howMuchGoesIn(String name) => 'Ange hur mycket $name som ingår.';
+  String get batchNeeds =>
+      'Satsen behöver sin tillagade vikt, och portionerna som ett '
+      'heltal.';
+  String get portionNeedsWeight =>
+      'Varje portion behöver ett namn och en vikt.';
+  String get savedRecipeFile =>
+      'Sparat. Mottagaren importerar det under Mina livsmedel och recept.';
+  String get newRecipe => 'Nytt recept';
+  String get shareRecipe => 'Dela recept';
+  String get saveRecipeFile => 'Spara receptet som en fil';
+  String get ingredients => 'Ingredienser';
+  String get count => 'Antal';
+  String get removeIngredient => 'Ta bort ingrediens';
+  String get addIngredient => 'Lägg till ingrediens';
+  String get batchOptional => 'Sats (valfritt)';
+  String get batchNote =>
+      'Väg den tillagade rätten för att logga efter vikt, eller dela den i '
+      'lika stora portioner.';
+  String get cookedWeight => 'Tillagad vikt';
+  String get namedPortionsOptional => 'Namngivna portioner (valfritt)';
+  String get namedPortionsNote =>
+      'Till exempel 1 skiva = 39 g. Logga receptet, eller använd det i ett '
+      'annat recept, som ett antal av dessa. ”Hela receptet” finns alltid.';
+  String get nutrition => 'Näringsvärde';
+  String wholeNutrition(String text) => 'Hela: $text';
+  String portionNutrition(String text) => 'Portion: $text';
+  String get nutritionNote =>
+      'Från den sparade versionen; ofullständiga värden utelämnar '
+      'ingredienser som saknar dem.';
+  String get partialSuffix => ' (ofullständigt)';
+  String get unknown => 'okänt';
+  String get typeTwoLettersDatabase =>
+      'Skriv minst två bokstäver för att söka i livsmedelsdatabasen.';
+  String get openFoodFactsUnreachable =>
+      'Det gick inte att nå Open Food Facts.';
+  String get barcodeDigits => 'En streckkod har 6 till 14 siffror.';
+  String get barcode => 'Streckkod';
+  String get scanWithCamera => 'Skanna med kameran';
+  String get barcodePrivacy =>
+      'Skickar bara det här numret till Open Food Facts (openfoodfacts.org). '
+      'Inget sparas förrän du har granskat resultatet. Skanning läser koden '
+      'på telefonen (Google ML Kit, på enheten); att skriva den kräver ingen '
+      'kamera.';
+  String get lookUp => 'Slå upp';
+  String get scanBarcode => 'Skanna en streckkod';
+  String get cameraDenied =>
+      'Kameran fick inte användas. Skriv streckkoden i stället, eller '
+      'tillåt kameran i inställningarna.';
+  String get cameraFailed =>
+      'Kameran kunde inte starta. Skriv streckkoden i stället.';
+  String get pointCamera => 'Rikta kameran mot streckkoden.';
+
+  // Label photos (label_photo.dart).
+  String get takePhoto => 'Ta ett foto';
+  String get takePhotoHint => 'av näringstabellen, rakt framifrån';
+  String get choosePicture => 'Välj en bild';
+  String get choosePictureHint => 'ett foto eller en skärmbild du redan har';
+  String get noTableFound =>
+      'Ingen näringstabell hittades. Prova ett skarpare foto, rakt '
+      'framifrån, med bara tabellen i bild.';
+  String labelCheck(String id) => switch (id) {
+    'energy-units' => 'kJ och kcal stämmer överens',
+    'energy-macros' => 'Energin stämmer med fett, kolhydrat och protein',
+    'saturated-fat-within-fat' => 'Mättat fett ryms i fettet',
+    'sugars-within-carbohydrate' => 'Sockerarter ryms i kolhydraten',
+    'total-mass' => 'Mängderna blir högst 100 g',
+    _ => id,
+  };
+  String get readFromPhoto => 'Avläst från ett foto';
+  String get labelMismatch =>
+      'Några siffror stämmer inte ihop: en siffra lästes troligen fel. '
+      'Jämför varje värde med förpackningen.';
+  String get labelConsistent =>
+      'Jämför varje värde med förpackningen innan du sparar; siffrorna '
+      'stämmer ihop.';
+  String get labelNoBasis =>
+      'Fotot visade inte ”per 100 g” eller ”per 100 ml”; välj nedan.';
+  String labelMissing(String nutrients) =>
+      'Hittades inte: $nutrients. Fyll i det förpackningen anger; lämna '
+      'resten tomt.';
+
+  // Food additions.
+  String get portion => 'Portion';
+
+  // Nutrient names inside a sentence.
+  String nutrientInText(String id) => switch (id) {
+    'saturated-fat' => 'mättat fett',
+    'sugars' => 'sockerarter',
+    _ => nutrient(id).toLowerCase(),
+  };
 }

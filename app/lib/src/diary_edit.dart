@@ -3,6 +3,7 @@ import 'package:bodytmi_locale/bodytmi_locale.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
@@ -28,7 +29,7 @@ Future<void> editDiaryEntry(
     isScrollControlled: true,
     builder: (_) => DiaryEntryEditor(
       entry: entry,
-      name: '${listed['foodName'] ?? 'Quick entry'}',
+      name: '${listed['foodName'] ?? S.of(context).quickEntry}',
       food: food,
     ),
   );
@@ -54,16 +55,16 @@ final class DiaryEntryEditor extends StatefulWidget {
 }
 
 const _quickNutrients = [
-  ('energy', 'Energy', 'kcal'),
-  ('protein', 'Protein', 'g'),
-  ('carbohydrate', 'Carbs', 'g'),
-  ('fat', 'Fat', 'g'),
+  ('energy', 'kcal'),
+  ('protein', 'g'),
+  ('carbohydrate', 'g'),
+  ('fat', 'g'),
 ];
 
 final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
   final amount = TextEditingController();
   final quick = {
-    for (final (id, _, _) in _quickNutrients) id: TextEditingController(),
+    for (final (id, _) in _quickNutrients) id: TextEditingController(),
   };
   String? portion;
   late DateTime time;
@@ -76,8 +77,9 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
 
   String get _unit => widget.food?['basis'] == '100ml' ? 'ml' : 'g';
 
-  List<Map<String, Object?>> get _portions =>
-      widget.food == null ? const [] : foodPortions(widget.food!);
+  List<Map<String, Object?>> get _portions => widget.food == null
+      ? const []
+      : foodPortions(S.of(context), widget.food!);
 
   @override
   void initState() {
@@ -131,7 +133,7 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
     if (_isFood) {
       final value = parseDecimal(locale, amount.text.trim());
       if (value == null) {
-        setState(() => problem = 'Enter an amount.');
+        setState(() => problem = S.of(context).enterAmount);
         return;
       }
       entry['food'] = widget.entry['food'];
@@ -140,23 +142,26 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
           : {'portion': portion, 'count': value};
     } else {
       final nutrients = <String, Object?>{};
-      for (final (id, label, unit) in _quickNutrients) {
+      for (final (id, unit) in _quickNutrients) {
         final text = quick[id]!.text.trim();
         if (text.isEmpty) continue;
         final value = parseDecimal(locale, text);
         if (value == null) {
-          setState(() => problem = '$label is not a number.');
+          setState(
+            () =>
+                problem = S.of(context).notANumber(S.of(context).nutrient(id)),
+          );
           return;
         }
         nutrients[id] = {'value': value, 'unit': unit};
       }
       if (!nutrients.containsKey('energy')) {
-        setState(() => problem = 'Enter the energy.');
+        setState(() => problem = S.of(context).enterEnergy);
         return;
       }
       entry['quick'] = nutrients;
     }
-    await _run('Entry updated', (p) {
+    await _run(S.of(context).entryUpdated, (p) {
       return p.write('diary update', {
         'id': widget.entry['id'],
         'expectedVersion': widget.entry['version'],
@@ -169,22 +174,22 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this entry?'),
-        content: Text('${widget.name} is removed from the diary.'),
+        title: Text(S.of(context).deleteEntryTitle),
+        content: Text(S.of(context).removedFromDiary(widget.name)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(S.of(context).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(S.of(context).delete),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _run('Entry deleted', (p) {
+    await _run(S.of(context).entryDeleted, (p) {
       return p.write('diary delete', {
         'id': widget.entry['id'],
         'expectedVersion': widget.entry['version'],
@@ -199,6 +204,7 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
   ) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final changedElsewhere = S.of(context).entryChangedElsewhere;
     setState(() {
       busy = true;
       problem = null;
@@ -211,83 +217,84 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
       if (mounted) {
         setState(() {
           busy = false;
-          problem = e.code == 'conflict'
-              ? 'This entry changed elsewhere; close and open it again.'
-              : e.message;
+          problem = e.code == 'conflict' ? changedElsewhere : e.message;
         });
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: widget.name,
-    action: 'Save',
-    onAction: busy ? null : _save,
-    children: [
-      if (_isFood) ...[
-        DecimalField(
-          controller: amount,
-          label: portion == null ? 'Amount' : 'Portions',
-          suffix: portion == null ? _unit : null,
-        ),
-        if (_portions.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: Text(_unit),
-                selected: portion == null,
-                onSelected: (_) => setState(() => portion = null),
-              ),
-              for (final p in _portions)
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: widget.name,
+      action: s.save,
+      onAction: busy ? null : _save,
+      children: [
+        if (_isFood) ...[
+          DecimalField(
+            controller: amount,
+            label: portion == null ? s.amount : s.portions,
+            suffix: portion == null ? _unit : null,
+          ),
+          if (_portions.isNotEmpty)
+            Wrap(
+              spacing: 8,
+              children: [
                 ChoiceChip(
-                  label: Text('${p['name'] ?? p['id']}'),
-                  selected: portion == p['id'],
-                  onSelected: (_) => setState(() => portion = '${p['id']}'),
+                  label: Text(_unit),
+                  selected: portion == null,
+                  onSelected: (_) => setState(() => portion = null),
                 ),
+                for (final p in _portions)
+                  ChoiceChip(
+                    label: Text('${p['name'] ?? p['id']}'),
+                    selected: portion == p['id'],
+                    onSelected: (_) => setState(() => portion = '${p['id']}'),
+                  ),
+              ],
+            ),
+        ] else ...[
+          DecimalField(
+            controller: quick['energy']!,
+            label: s.energy,
+            suffix: 'kcal',
+          ),
+          Row(
+            children: [
+              for (final (id, unit) in _quickNutrients.skip(1)) ...[
+                Expanded(
+                  child: DecimalField(
+                    controller: quick[id]!,
+                    label: id == 'carbohydrate' ? s.carbsShort : s.nutrient(id),
+                    suffix: unit,
+                  ),
+                ),
+                if (id != 'fat') const SizedBox(width: 8),
+              ],
             ],
           ),
-      ] else ...[
-        DecimalField(
-          controller: quick['energy']!,
-          label: 'Energy',
-          suffix: 'kcal',
+        ],
+        const SizedBox(height: 8),
+        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        TimeRow(
+          label: s.time,
+          value: time,
+          onChanged: (t) => setState(() => time = t),
         ),
-        Row(
-          children: [
-            for (final (id, label, unit) in _quickNutrients.skip(1)) ...[
-              Expanded(
-                child: DecimalField(
-                  controller: quick[id]!,
-                  label: label,
-                  suffix: unit,
-                ),
-              ),
-              if (id != 'fat') const SizedBox(width: 8),
-            ],
-          ],
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: busy ? null : _delete,
+            icon: const Icon(Icons.delete_outline),
+            label: Text(s.deleteEntry),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).colorScheme.error,
+            ),
+          ),
         ),
+        if (problem != null) ProblemText(problem!),
       ],
-      const SizedBox(height: 8),
-      MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
-      TimeRow(
-        label: 'Time',
-        value: time,
-        onChanged: (t) => setState(() => time = t),
-      ),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: busy ? null : _delete,
-          icon: const Icon(Icons.delete_outline),
-          label: const Text('Delete entry'),
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(context).colorScheme.error,
-          ),
-        ),
-      ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+    );
+  }
 }

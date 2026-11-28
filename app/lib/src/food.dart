@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_edit.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'my_foods.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show MealChips, stamp;
@@ -14,9 +15,6 @@ import 'widgets.dart';
 final copiedMeal = ValueNotifier<CopiedMeal?>(null);
 
 typedef CopiedMeal = ({String date, String meal, int count});
-
-String _mealName(String meal) =>
-    meal.isEmpty ? meal : '${meal[0].toUpperCase()}${meal.substring(1)}';
 
 /// The Food tab: one diary day with its budget, entries by meal.
 final class FoodScreen extends StatefulWidget {
@@ -49,12 +47,12 @@ final class _FoodScreenState extends State<FoodScreen> {
   }
 
   String _copiedLabel(Fmt f, CopiedMeal c) =>
-      '${_mealName(c.meal)}, ${f.shortDate(c.date)} '
-      '(${c.count} item${c.count == 1 ? '' : 's'})';
+      '${f.s.meal(c.meal)}, ${f.shortDate(c.date)} (${f.s.items(c.count)})';
 
   /// Copy this meal, or paste the copied one into it.
   Future<void> _mealMenu(String meal, int count) async {
     final f = Fmt.of(context);
+    final s = f.s;
     final copied = copiedMeal.value;
     final date = isoDate(_day);
     final canPaste =
@@ -67,14 +65,14 @@ final class _FoodScreenState extends State<FoodScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.copy),
-              title: Text('Copy ${_mealName(meal)}'),
-              subtitle: Text('$count item${count == 1 ? '' : 's'}'),
+              title: Text(s.copyMeal(s.meal(meal))),
+              subtitle: Text(s.items(count)),
               onTap: () => Navigator.pop(sheet, 'copy'),
             ),
             if (canPaste)
               ListTile(
                 leading: const Icon(Icons.content_paste),
-                title: Text('Paste into ${_mealName(meal)}'),
+                title: Text(s.pasteIntoMeal(s.meal(meal))),
                 subtitle: Text(_copiedLabel(f, copied)),
                 onTap: () => Navigator.pop(sheet, 'paste'),
               ),
@@ -94,11 +92,12 @@ final class _FoodScreenState extends State<FoodScreen> {
     final copied = copiedMeal.value;
     if (copied == null) return;
     var meal = copied.meal;
+    final s = S.of(context);
     final chosen = await showDialog<String>(
       context: context,
       builder: (dialog) => StatefulBuilder(
         builder: (dialog, set) => AlertDialog(
-          title: const Text('Paste into'),
+          title: Text(s.pasteInto),
           content: MealChips(
             value: meal,
             onChanged: (m) => set(() => meal = m),
@@ -106,11 +105,11 @@ final class _FoodScreenState extends State<FoodScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialog),
-              child: const Text('Cancel'),
+              child: Text(s.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(dialog, meal),
-              child: const Text('Paste'),
+              child: Text(s.paste),
             ),
           ],
         ),
@@ -123,6 +122,7 @@ final class _FoodScreenState extends State<FoodScreen> {
     final copied = copiedMeal.value!;
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     try {
       final added = await profile.write<List<Object?>>('diary repeat', {
         'from': copied.date,
@@ -132,12 +132,7 @@ final class _FoodScreenState extends State<FoodScreen> {
         'idPrefix': 'food-${stamp(DateTime.now())}',
       });
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Pasted ${added.length} item${added.length == 1 ? '' : 's'} '
-            'into ${_mealName(meal)}.',
-          ),
-        ),
+        SnackBar(content: Text(s.pasted(added.length, s.meal(meal)))),
       );
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -154,6 +149,7 @@ final class _FoodScreenState extends State<FoodScreen> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     return Column(
       children: [
         Padding(
@@ -161,19 +157,19 @@ final class _FoodScreenState extends State<FoodScreen> {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Previous day',
+                tooltip: s.previousDay,
                 onPressed: () => setState(() => dayOffset--),
                 icon: const Icon(Icons.chevron_left),
               ),
               Expanded(
                 child: Text(
-                  dayOffset == 0 ? 'Today' : f.longDate(_day),
+                  dayOffset == 0 ? s.tabToday : f.longDate(_day),
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
               IconButton(
-                tooltip: 'Next day',
+                tooltip: s.nextDay,
                 onPressed: dayOffset >= 0
                     ? null
                     : () => setState(() => dayOffset++),
@@ -182,7 +178,7 @@ final class _FoodScreenState extends State<FoodScreen> {
               if (dayOffset != 0)
                 TextButton(
                   onPressed: () => setState(() => dayOffset = 0),
-                  child: const Text('Today'),
+                  child: Text(s.tabToday),
                 ),
             ],
           ),
@@ -194,7 +190,8 @@ final class _FoodScreenState extends State<FoodScreen> {
             builder: (context, diary) {
               final meals = <String, List<Map<String, Object?>>>{};
               for (final e in (diary['entries'] as List?) ?? const []) {
-                final meal = '${at(e, ['entry', 'meal']) ?? 'Other'}';
+                // '' collects entries without a meal.
+                final meal = '${at(e, ['entry', 'meal']) ?? ''}';
                 meals
                     .putIfAbsent(meal, () => [])
                     .add(e as Map<String, Object?>);
@@ -207,15 +204,15 @@ final class _FoodScreenState extends State<FoodScreen> {
                     child: TextButton.icon(
                       onPressed: () => openMyFoods(context),
                       icon: const Icon(Icons.menu_book_outlined),
-                      label: const Text('My foods & recipes'),
+                      label: Text(s.myFoods),
                     ),
                   ),
                   SectionCard(
                     title:
                         at(diary, ['budget', 'dayType', 'name']) as String? ??
-                        'Totals',
+                        s.totals,
                     trailing: Pill(
-                      '${diary['status']}',
+                      s.diaryStatus('${diary['status']}'),
                       warn: diary['status'] != 'complete',
                     ),
                     child: FoodSummary(
@@ -231,13 +228,11 @@ final class _FoodScreenState extends State<FoodScreen> {
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.content_paste),
-                        title: Text('Copied: ${_copiedLabel(f, copied)}'),
-                        subtitle: const Text(
-                          'Paste it into a meal of this day.',
-                        ),
+                        title: Text(s.copied(_copiedLabel(f, copied))),
+                        subtitle: Text(s.pasteHint),
                         onTap: _pasteInto,
                         trailing: IconButton(
-                          tooltip: 'Forget the copied meal',
+                          tooltip: s.forgetCopied,
                           icon: const Icon(Icons.close),
                           onPressed: () => copiedMeal.value = null,
                         ),
@@ -246,28 +241,29 @@ final class _FoodScreenState extends State<FoodScreen> {
                   if (meals.isEmpty)
                     GestureDetector(
                       onLongPress: _pasteInto,
-                      child: const SectionCard(
-                        child: EmptyNote('Nothing logged.'),
-                      ),
+                      child: SectionCard(child: EmptyNote(s.nothingLogged)),
                     ),
                   for (final MapEntry(key: meal, value: entries)
                       in meals.entries)
                     GestureDetector(
-                      onLongPress: meal == 'Other'
+                      onLongPress: meal.isEmpty
                           ? null
                           : () => _mealMenu(meal, entries.length),
                       child: SectionCard(
                         title:
-                            '$meal · ${f.clock(at(entries.first, ['entry', 'at']))}',
+                            '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
+                            '${f.clock(at(entries.first, ['entry', 'at']))}',
                         trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Muted(
                               '${f.number(entries.fold<double>(0, (a, e) => a + (double.tryParse('${at(e, ['nutrition', 'nutrients', 'energy', 'value'])}') ?? 0)), digits: 0)} kcal',
                             ),
-                            if (meal != 'Other')
+                            if (meal.isNotEmpty)
                               IconButton(
-                                tooltip: 'Copy or paste $meal',
+                                tooltip: s.copyOrPaste(
+                                  s.meal(meal).toLowerCase(),
+                                ),
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () =>
                                     _mealMenu(meal, entries.length),
@@ -293,7 +289,7 @@ final class _FoodScreenState extends State<FoodScreen> {
                                               CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              '${e['foodName'] ?? 'Quick entry'}',
+                                              '${e['foodName'] ?? s.quickEntry}',
                                             ),
                                             Muted(_amount(f, at(e, ['entry']))),
                                           ],
@@ -331,7 +327,12 @@ final class _FoodScreenState extends State<FoodScreen> {
     final amount = at(entry, ['amount']);
     if (amount is! Map) return '';
     if (amount['portion'] != null) {
-      return '${f.number(amount['count'])} × ${amount['portion']}';
+      final portion = switch (amount['portion']) {
+        'whole' => f.s.wholeRecipe,
+        'portion' => f.s.portion,
+        final p => '$p',
+      };
+      return '${f.number(amount['count'])} × $portion';
     }
     final entered = amount['entered'] ?? amount;
     return f.quantity(entered, digits: 2);

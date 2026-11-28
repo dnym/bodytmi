@@ -5,6 +5,7 @@ import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
 import 'my_foods.dart' show FoodFormScreen;
 import 'profile.dart';
 import 'theme.dart';
@@ -19,6 +20,7 @@ readLabelPhoto = _readWithMlKit;
 /// (the bundled Latin-script model; nothing is sent anywhere). A photo
 /// taken for this is deleted after reading.
 Future<List<Map<String, Object?>>?> _readWithMlKit(BuildContext context) async {
+  final s = S.of(context);
   final source = await showModalBottomSheet<ImageSource>(
     context: context,
     builder: (sheet) => SafeArea(
@@ -27,14 +29,14 @@ Future<List<Map<String, Object?>>?> _readWithMlKit(BuildContext context) async {
         children: [
           ListTile(
             leading: const Icon(Icons.photo_camera_outlined),
-            title: const Text('Take a photo'),
-            subtitle: const Text('of the nutrition table, straight on'),
+            title: Text(s.takePhoto),
+            subtitle: Text(s.takePhotoHint),
             onTap: () => Navigator.pop(sheet, ImageSource.camera),
           ),
           ListTile(
             leading: const Icon(Icons.photo_library_outlined),
-            title: const Text('Choose a picture'),
-            subtitle: const Text('a photo or screenshot you already have'),
+            title: Text(s.choosePicture),
+            subtitle: Text(s.choosePictureHint),
             onTap: () => Navigator.pop(sheet, ImageSource.gallery),
           ),
         ],
@@ -83,6 +85,7 @@ Future<void> foodFromLabelPhoto(
   final profile = ProfileScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
+  final s = S.of(context);
   try {
     final lines = await readLabelPhoto(context);
     if (lines == null) return;
@@ -91,14 +94,7 @@ Future<void> foodFromLabelPhoto(
       {'lines': lines},
     );
     if ((reading['nutrients']! as Map).isEmpty) {
-      messenger.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'No nutrition table found. Try a sharper photo, straight on, '
-            'with only the table in view.',
-          ),
-        ),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(s.noTableFound)));
       return;
     }
     await navigator.push(
@@ -128,48 +124,20 @@ final class LabelReadingCard extends StatelessWidget {
   const LabelReadingCard({super.key, required this.reading});
   final Map<String, Object?> reading;
 
-  static const _names = {
-    'energy': 'energy',
-    'fat': 'fat',
-    'saturated-fat': 'saturated fat',
-    'carbohydrate': 'carbohydrate',
-    'sugars': 'sugars',
-    'fibre': 'fibre',
-    'protein': 'protein',
-    'salt': 'salt',
-  };
-
-  static const _checks = {
-    'energy-units': 'kJ and kcal agree',
-    'energy-macros': 'Energy matches fat, carbohydrate and protein',
-    'saturated-fat-within-fat': 'Saturated fat within fat',
-    'sugars-within-carbohydrate': 'Sugars within carbohydrate',
-    'total-mass': 'Amounts add up to at most 100 g',
-  };
-
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     final checks = (reading['checks']! as List).cast<Map>();
     final missing = (reading['missing']! as List).cast<String>();
     final mismatch = checks.any((k) => k['status'] != 'ok');
+    final s = S.of(context);
     return SectionCard(
-      title: 'Read from a photo',
+      title: s.readFromPhoto,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            mismatch
-                ? 'Some numbers do not fit together: a digit was probably '
-                      'misread. Compare every value with the label.'
-                : 'Compare every value with the label before saving; '
-                      'the numbers fit together.',
-          ),
-          if (reading['basis'] == null)
-            const Muted(
-              'The photo did not show "per 100 g" or "per 100 ml"; '
-              'choose which below.',
-            ),
+          Text(mismatch ? s.labelMismatch : s.labelConsistent),
+          if (reading['basis'] == null) Muted(s.labelNoBasis),
           const SizedBox(height: 6),
           for (final k in checks)
             Padding(
@@ -191,7 +159,7 @@ final class LabelReadingCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${_checks[k['check']] ?? k['check']}'),
+                        Text(s.labelCheck('${k['check']}')),
                         if (k['status'] != 'ok') Muted('${k['detail']}'),
                       ],
                     ),
@@ -203,8 +171,7 @@ final class LabelReadingCard extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Muted(
-                'Not found: ${missing.map((m) => _names[m] ?? m).join(', ')}. '
-                'Fill in what the label gives; leave the rest blank.',
+                s.labelMissing(missing.map(s.nutrientInText).join(', ')),
               ),
             ),
         ],

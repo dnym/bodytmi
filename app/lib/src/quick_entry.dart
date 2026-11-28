@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'label_photo.dart' show foodFromLabelPhoto;
 import 'my_foods.dart' show lookUpBarcode;
 import 'profile.dart';
@@ -15,50 +16,52 @@ import 'sleep.dart' show SleepSheet;
 import 'widgets.dart';
 
 /// Opens the quick-add menu (design A's "+" on Today).
-Future<void> showQuickAdd(BuildContext context, {DateTime? clock}) =>
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheet) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final (icon, label, open) in [
-                (
-                  Icons.monitor_weight_outlined,
-                  'Weigh in',
-                  () => showWeighIn(context, clock: clock),
-                ),
-                (
-                  Icons.restaurant_outlined,
-                  'Food',
-                  () => openFoodEntry(context, clock: clock),
-                ),
-                (
-                  Icons.bolt_outlined,
-                  'Quick kcal',
-                  () => showQuickEnergy(context, clock: clock),
-                ),
-                (
-                  Icons.bedtime_outlined,
-                  'Sleep',
-                  () => showSleepEntry(context, clock: clock),
-                ),
-              ])
-                ListTile(
-                  leading: Icon(icon),
-                  title: Text(label),
-                  onTap: () {
-                    Navigator.pop(sheet);
-                    open();
-                  },
-                ),
-            ],
-          ),
+Future<void> showQuickAdd(BuildContext context, {DateTime? clock}) {
+  final s = S.of(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 8, 8, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (icon, label, open) in [
+              (
+                Icons.monitor_weight_outlined,
+                s.weighIn,
+                () => showWeighIn(context, clock: clock),
+              ),
+              (
+                Icons.restaurant_outlined,
+                s.tabFood,
+                () => openFoodEntry(context, clock: clock),
+              ),
+              (
+                Icons.bolt_outlined,
+                s.quickKcal,
+                () => showQuickEnergy(context, clock: clock),
+              ),
+              (
+                Icons.bedtime_outlined,
+                s.areaSleep,
+                () => showSleepEntry(context, clock: clock),
+              ),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(label),
+                onTap: () {
+                  Navigator.pop(sheet);
+                  open();
+                },
+              ),
+          ],
         ),
       ),
-    );
+    ),
+  );
+}
 
 /// `yyyymmdd-hhmmss` for record ids.
 String stamp(DateTime t) =>
@@ -191,9 +194,9 @@ final class DayRow extends StatelessWidget {
         (d.year == today.year && d.month == today.month && d.day == today.day);
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Day'),
+      title: Text(S.of(context).day),
       trailing: Text(
-        isToday ? 'Today' : Fmt.of(context).longDate(d),
+        isToday ? S.of(context).tabToday : Fmt.of(context).longDate(d),
         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
       ),
       onTap: () async {
@@ -279,53 +282,56 @@ final class _WeighInState extends State<_WeighIn> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: 'Weigh in',
-    action: 'Save',
-    onAction: () {
-      final value = parseDecimal(Fmt.of(context).locale, mass.text.trim());
-      if (value == null) {
-        setState(() => problem = 'Enter your weight.');
-        return;
-      }
-      saveAndClose(
-        context,
-        'Weigh-in saved',
-        (p) => p.write('mass record', {
-          'measurement': {
-            'id': 'mass-${stamp(at)}',
-            'context': 'health',
-            'observedAt': isoInstant(at),
-            'mass': {'value': value, 'unit': unit},
-          },
-        }),
-      );
-    },
-    children: [
-      DecimalField(
-        controller: mass,
-        label: 'Weight',
-        suffix: unit,
-        autofocus: true,
-      ),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'kg', label: Text('kg')),
-          ButtonSegment(value: 'lb', label: Text('lb')),
-        ],
-        selected: {unit},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) => setState(() => unit = s.single),
-      ),
-      TimeRow(
-        label: 'Time',
-        value: at,
-        onChanged: (t) => setState(() => at = t),
-      ),
-      const Muted('Body mass for health; training mass is kept separately.'),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.weighIn,
+      action: s.save,
+      onAction: () {
+        final value = parseDecimal(Fmt.of(context).locale, mass.text.trim());
+        if (value == null) {
+          setState(() => problem = s.enterWeight);
+          return;
+        }
+        saveAndClose(
+          context,
+          s.weighInSaved,
+          (p) => p.write('mass record', {
+            'measurement': {
+              'id': 'mass-${stamp(at)}',
+              'context': 'health',
+              'observedAt': isoInstant(at),
+              'mass': {'value': value, 'unit': unit},
+            },
+          }),
+        );
+      },
+      children: [
+        DecimalField(
+          controller: mass,
+          label: s.weight,
+          suffix: unit,
+          autofocus: true,
+        ),
+        SegmentedButton<String>(
+          segments: const [
+            ButtonSegment(value: 'kg', label: Text('kg')),
+            ButtonSegment(value: 'lb', label: Text('lb')),
+          ],
+          selected: {unit},
+          showSelectedIcon: false,
+          onSelectionChanged: (s) => setState(() => unit = s.single),
+        ),
+        TimeRow(
+          label: s.time,
+          value: at,
+          onChanged: (t) => setState(() => at = t),
+        ),
+        Muted(s.healthMassNote),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }
 
 final class ProblemText extends StatelessWidget {
@@ -385,7 +391,7 @@ final class MealChips extends StatelessWidget {
     children: [
       for (final m in _meals)
         ChoiceChip(
-          label: Text('${m[0].toUpperCase()}${m.substring(1)}'),
+          label: Text(S.of(context).meal(m)),
           selected: value == m,
           onSelected: (_) => onChanged(m),
         ),
@@ -421,83 +427,89 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: 'Quick kcal',
-    action: 'Add',
-    onAction: () {
-      final locale = Fmt.of(context).locale;
-      final quick = <String, Object?>{};
-      for (final MapEntry(:key, :value) in fields.entries) {
-        if (value.text.trim().isEmpty) continue;
-        final parsed = parseDecimal(locale, value.text.trim());
-        if (parsed == null) {
-          setState(() => problem = '$key is not a number.');
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.quickKcal,
+      action: s.add,
+      onAction: () {
+        final locale = Fmt.of(context).locale;
+        final quick = <String, Object?>{};
+        for (final MapEntry(:key, :value) in fields.entries) {
+          if (value.text.trim().isEmpty) continue;
+          final parsed = parseDecimal(locale, value.text.trim());
+          if (parsed == null) {
+            setState(() => problem = s.notANumber(s.nutrient(key)));
+            return;
+          }
+          quick[key] = {
+            'value': parsed,
+            'unit': key == 'energy' ? 'kcal' : 'g',
+          };
+        }
+        if (!quick.containsKey('energy')) {
+          setState(() => problem = s.enterEnergy);
           return;
         }
-        quick[key] = {'value': parsed, 'unit': key == 'energy' ? 'kcal' : 'g'};
-      }
-      if (!quick.containsKey('energy')) {
-        setState(() => problem = 'Enter the energy.');
-        return;
-      }
-      saveAndClose(
-        context,
-        'Added to the diary',
-        (p) => p.write('diary add', {
-          'entry': {
-            'id': 'food-${stamp(at)}',
-            'at': isoInstant(at),
-            if (day != null) 'date': isoDate(day!),
-            'meal': meal,
-            'quick': quick,
-          },
-        }),
-      );
-    },
-    children: [
-      DecimalField(
-        controller: fields['energy']!,
-        label: 'Energy',
-        suffix: 'kcal',
-        autofocus: true,
-      ),
-      Row(
-        children: [
-          for (final (id, label) in [
-            ('protein', 'Protein'),
-            ('carbohydrate', 'Carbs'),
-            ('fat', 'Fat'),
-          ]) ...[
-            Expanded(
-              child: DecimalField(
-                controller: fields[id]!,
-                label: label,
-                suffix: 'g',
+        saveAndClose(
+          context,
+          s.addedToDiary,
+          (p) => p.write('diary add', {
+            'entry': {
+              'id': 'food-${stamp(at)}',
+              'at': isoInstant(at),
+              if (day != null) 'date': isoDate(day!),
+              'meal': meal,
+              'quick': quick,
+            },
+          }),
+        );
+      },
+      children: [
+        DecimalField(
+          controller: fields['energy']!,
+          label: s.energy,
+          suffix: 'kcal',
+          autofocus: true,
+        ),
+        Row(
+          children: [
+            for (final (id, label) in [
+              ('protein', s.nutrient('protein')),
+              ('carbohydrate', s.carbsShort),
+              ('fat', s.nutrient('fat')),
+            ]) ...[
+              Expanded(
+                child: DecimalField(
+                  controller: fields[id]!,
+                  label: label,
+                  suffix: 'g',
+                ),
               ),
-            ),
-            if (id != 'fat') const SizedBox(width: 8),
+              if (id != 'fat') const SizedBox(width: 8),
+            ],
           ],
-        ],
-      ),
-      const Muted('Leave a macro empty if you do not know it.'),
-      const SizedBox(height: 8),
-      MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
-      DayRow(
-        value: day,
-        today: widget.now,
-        onChanged: (d) => setState(() {
-          day = d;
-          at = onDay(d ?? widget.now, at);
-        }),
-      ),
-      TimeRow(
-        label: 'Time',
-        value: at,
-        onChanged: (t) => setState(() => at = t),
-      ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+        ),
+        Muted(s.macroHint),
+        const SizedBox(height: 8),
+        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        DayRow(
+          value: day,
+          today: widget.now,
+          onChanged: (d) => setState(() {
+            day = d;
+            at = onDay(d ?? widget.now, at);
+          }),
+        ),
+        TimeRow(
+          label: s.time,
+          value: at,
+          onChanged: (t) => setState(() => at = t),
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }
 
 // --------------------------------------------------------------------- food
@@ -624,84 +636,81 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.day == null
-            ? 'Add food'
-            : 'Add food · ${Fmt.of(context).longDate(widget.day!)}',
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.day == null
+              ? s.addFood
+              : s.addFoodOn(Fmt.of(context).longDate(widget.day!)),
+        ),
+        actions: [
+          IconButton(
+            tooltip: s.readLabel,
+            icon: const Icon(Icons.document_scanner_outlined),
+            onPressed: () async {
+              await foodFromLabelPhoto(context, own);
+              if (mounted) await _loadOwn();
+            },
+          ),
+          IconButton(
+            tooltip: s.lookUpBarcode,
+            icon: const Icon(Icons.qr_code_2),
+            onPressed: () async {
+              await lookUpBarcode(context, own);
+              if (mounted) await _loadOwn();
+            },
+          ),
+        ],
       ),
-      actions: [
-        IconButton(
-          tooltip: 'Read a nutrition label',
-          icon: const Icon(Icons.document_scanner_outlined),
-          onPressed: () async {
-            await foodFromLabelPhoto(context, own);
-            if (mounted) await _loadOwn();
-          },
-        ),
-        IconButton(
-          tooltip: 'Look up a barcode',
-          icon: const Icon(Icons.qr_code_2),
-          onPressed: () async {
-            await lookUpBarcode(context, own);
-            if (mounted) await _loadOwn();
-          },
-        ),
-      ],
-    ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          child: TextField(
-            controller: query,
-            autofocus: true,
-            onChanged: _changed,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              hintText: 'Search your foods and the food database',
-              border: OutlineInputBorder(),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: TextField(
+              controller: query,
+              autofocus: true,
+              onChanged: _changed,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: s.searchFoods,
+                border: const OutlineInputBorder(),
+              ),
             ),
           ),
-        ),
-        Expanded(
-          child: found.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Muted(
-                    query.text.trim().length < 2
-                        ? 'Type at least two letters to search.'
-                        : 'No matches. Try fewer or shorter words.',
+          Expanded(
+            child: found.isEmpty
+                ? Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Muted(
+                      query.text.trim().length < 2
+                          ? s.typeTwoLetters
+                          : s.noMatches,
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: found.length,
+                    itemBuilder: (context, i) {
+                      final f = found[i];
+                      return ListTile(
+                        title: Text(f.name),
+                        subtitle: Text(
+                          f.id != null ? s.yourFood : datasetSubtitle(s, f),
+                        ),
+                        onTap: () => _choose(f),
+                      );
+                    },
                   ),
-                )
-              : ListView.builder(
-                  itemCount: found.length,
-                  itemBuilder: (context, i) {
-                    final f = found[i];
-                    return ListTile(
-                      title: Text(f.name),
-                      subtitle: Text(
-                        f.id != null
-                            ? 'Your food'
-                            : '${f.english ?? ''}${f.english == null ? '' : ' · '}'
-                                  'Livsmedelsverket #${f.number}',
-                      ),
-                      onTap: () => _choose(f),
-                    );
-                  },
-                ),
-        ),
-        const Padding(
-          padding: EdgeInsets.all(8),
-          child: Muted(
-            'Food database: Livsmedelsverket (Swedish Food Agency), CC BY 4.0.',
-            align: TextAlign.center,
           ),
-        ),
-      ],
-    ),
-  );
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Muted(s.datasetCredit, align: TextAlign.center),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _choose(FoodChoice choice) async {
     final profile = ProfileScope.of(context);
@@ -739,15 +748,21 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
 /// The portions a food can be logged in: its declared portions and, for a
 /// recipe, one equal batch portion (`portion`) and the whole recipe
 /// (`whole`).
-List<Map<String, Object?>> foodPortions(Map<String, Object?> food) => [
+List<Map<String, Object?>> foodPortions(S s, Map<String, Object?> food) => [
   for (final p in (food['portions'] as List?) ?? const [])
     p as Map<String, Object?>,
   if (food['kind'] == 'composite') ...[
     if (at(food, ['batch', 'portions']) case final int n)
-      {'id': 'portion', 'name': 'Portion (1/$n)'},
-    {'id': 'whole', 'name': 'Whole recipe'},
+      {'id': 'portion', 'name': s.batchPortion(n)},
+    {'id': 'whole', 'name': s.wholeRecipe},
   ],
 ];
+
+/// A food database hit: its English name (English only) and number.
+String datasetSubtitle(S s, FoodChoice f) => [
+  if (s.showEnglishFoodNames && f.english != null) f.english,
+  'Livsmedelsverket #${f.number}',
+].join(' · ');
 
 final class _FoodAmount extends StatefulWidget {
   const _FoodAmount({
@@ -778,7 +793,8 @@ final class _FoodAmountState extends State<_FoodAmount> {
 
   String get _unit => widget.food['basis'] == '100ml' ? 'ml' : 'g';
 
-  List<Map<String, Object?>> get _portions => foodPortions(widget.food);
+  List<Map<String, Object?>> get _portions =>
+      foodPortions(S.of(context), widget.food);
 
   @override
   void dispose() {
@@ -788,8 +804,9 @@ final class _FoodAmountState extends State<_FoodAmount> {
 
   Future<void> _add() async {
     final value = parseDecimal(Fmt.of(context).locale, amount.text.trim());
+    final s = S.of(context);
     if (value == null) {
-      setState(() => problem = 'Enter an amount.');
+      setState(() => problem = s.enterAmount);
       return;
     }
     setState(() => busy = true);
@@ -820,7 +837,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
       });
       if (mounted) Navigator.pop(context, true);
       messenger.showSnackBar(
-        SnackBar(content: Text('${widget.choice.name} added')),
+        SnackBar(content: Text(s.foodAdded(widget.choice.name))),
       );
     } on BodyTmiException catch (e) {
       setState(() {
@@ -831,50 +848,53 @@ final class _FoodAmountState extends State<_FoodAmount> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: widget.choice.name,
-    action: 'Add',
-    onAction: busy ? null : _add,
-    children: [
-      DecimalField(
-        controller: amount,
-        label: portion == null ? 'Amount' : 'Portions',
-        suffix: portion == null ? _unit : null,
-        autofocus: true,
-      ),
-      if (_portions.isNotEmpty)
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              label: Text(_unit),
-              selected: portion == null,
-              onSelected: (_) => setState(() => portion = null),
-            ),
-            for (final p in _portions)
-              ChoiceChip(
-                label: Text('${p['name'] ?? p['id']}'),
-                selected: portion == p['id'],
-                onSelected: (_) => setState(() => portion = '${p['id']}'),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: widget.choice.name,
+      action: s.add,
+      onAction: busy ? null : _add,
+      children: [
+        DecimalField(
+          controller: amount,
+          label: portion == null ? s.amount : s.portions,
+          suffix: portion == null ? _unit : null,
+          autofocus: true,
         ),
-      const SizedBox(height: 8),
-      MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
-      DayRow(
-        value: day,
-        today: widget.now,
-        onChanged: (d) => setState(() {
-          day = d;
-          time = onDay(d ?? widget.now, time);
-        }),
-      ),
-      TimeRow(
-        label: 'Time',
-        value: time,
-        onChanged: (t) => setState(() => time = t),
-      ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+        if (_portions.isNotEmpty)
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: Text(_unit),
+                selected: portion == null,
+                onSelected: (_) => setState(() => portion = null),
+              ),
+              for (final p in _portions)
+                ChoiceChip(
+                  label: Text('${p['name'] ?? p['id']}'),
+                  selected: portion == p['id'],
+                  onSelected: (_) => setState(() => portion = '${p['id']}'),
+                ),
+            ],
+          ),
+        const SizedBox(height: 8),
+        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        DayRow(
+          value: day,
+          today: widget.now,
+          onChanged: (d) => setState(() {
+            day = d;
+            time = onDay(d ?? widget.now, time);
+          }),
+        ),
+        TimeRow(
+          label: s.time,
+          value: time,
+          onChanged: (t) => setState(() => time = t),
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }

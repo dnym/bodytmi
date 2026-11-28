@@ -320,6 +320,159 @@ abstract class S {
   String bestAt(String held);
   String get best;
   String get oneWorkoutSoFar;
+
+  // Food tab (food.dart).
+  String items(int count);
+  String copyMeal(String meal);
+  String pasteIntoMeal(String meal);
+  String get pasteInto;
+  String get paste;
+  String pasted(int count, String meal);
+  String get previousDay;
+  String get nextDay;
+  String get myFoods;
+  String get totals;
+  String diaryStatus(String status);
+  String copied(String what);
+  String get pasteHint;
+  String get forgetCopied;
+  String get nothingLogged;
+  String copyOrPaste(String meal);
+
+  // Quick entry and food logging (quick_entry.dart, diary_edit.dart).
+  String get weighIn;
+  String get quickKcal;
+  String get day;
+  String get weight;
+  String get time;
+  String get enterWeight;
+  String get weighInSaved;
+  String get healthMassNote;
+  String get add;
+  String get enterEnergy;
+  String get addedToDiary;
+  String get energy;
+  String get macroHint;
+  String nutrient(String id);
+  String get carbsShort;
+  String addFoodOn(String day);
+  String get readLabel;
+  String get lookUpBarcode;
+  String get searchFoods;
+  String get typeTwoLetters;
+  String get noMatches;
+  String get yourFood;
+  String get yourRecipeLower;
+  String get yourFoodLower;
+  bool get showEnglishFoodNames;
+  String get datasetCredit;
+  String batchPortion(Object count);
+  String get wholeRecipe;
+  String get enterAmount;
+  String foodAdded(String name);
+  String get amount;
+  String get portions;
+  String get entryUpdated;
+  String get deleteEntryTitle;
+  String removedFromDiary(String name);
+  String get entryDeleted;
+  String get entryChangedElsewhere;
+  String get deleteEntry;
+
+  // My foods and recipes (my_foods.dart).
+  String get importSharedRecipe;
+  String get recipes;
+  String get foods;
+  String get noRecipesYet;
+  String get noFoodsYet;
+  String revisionLower(Object number);
+  String foodSource(String kind);
+  String get food;
+  String get foodHint;
+  String get foodFromPhoto;
+  String get foodFromPhotoHint;
+  String get recipe;
+  String get recipeHint;
+  String get fileTooLarge;
+  String get notASharedRecipe;
+  String get openRecipesHere;
+  String get importSharedRecipeTitle;
+  String importNew(String names);
+  String importUnchanged(String names);
+  String importChanged(String names);
+  String importConflict(String names);
+  String get import;
+  String get importedIntoMyFoods;
+  String get nameFood;
+  String get enterAtLeastEnergy;
+  String get portionNeedsAmount;
+  String get reviewFood;
+  String get newFood;
+  String get name;
+  String get per100g;
+  String get per100ml;
+  String get valuesPer100g;
+  String get valuesPer100ml;
+  String fromOpenFoodFacts(String url, String notes);
+  String get asPrinted;
+  String get removePortion;
+  String get addPortion;
+  String get newRevisionNote;
+  String savedName(String name);
+  String get nameRecipe;
+  String get addOneIngredient;
+  String howMuchGoesIn(String name);
+  String get batchNeeds;
+  String get portionNeedsWeight;
+  String get savedRecipeFile;
+  String get newRecipe;
+  String get shareRecipe;
+  String get saveRecipeFile;
+  String get ingredients;
+  String get count;
+  String get removeIngredient;
+  String get addIngredient;
+  String get batchOptional;
+  String get batchNote;
+  String get cookedWeight;
+  String get namedPortionsOptional;
+  String get namedPortionsNote;
+  String get nutrition;
+  String wholeNutrition(String text);
+  String portionNutrition(String text);
+  String get nutritionNote;
+  String get partialSuffix;
+  String get unknown;
+  String get typeTwoLettersDatabase;
+  String get openFoodFactsUnreachable;
+  String get barcodeDigits;
+  String get barcode;
+  String get scanWithCamera;
+  String get barcodePrivacy;
+  String get lookUp;
+  String get scanBarcode;
+  String get cameraDenied;
+  String get cameraFailed;
+  String get pointCamera;
+
+  // Label photos (label_photo.dart).
+  String get takePhoto;
+  String get takePhotoHint;
+  String get choosePicture;
+  String get choosePictureHint;
+  String get noTableFound;
+  String labelCheck(String id);
+  String get readFromPhoto;
+  String get labelMismatch;
+  String get labelConsistent;
+  String get labelNoBasis;
+  String labelMissing(String nutrients);
+
+  // Food additions.
+  String get portion;
+
+  // Nutrient names inside a sentence.
+  String nutrientInText(String id);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
