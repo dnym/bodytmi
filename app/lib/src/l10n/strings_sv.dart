@@ -715,4 +715,113 @@ final class StringsSv extends S {
   String get meanLower => 'medel';
   String get highest => 'högst';
   String get noDaysYet => 'Inga dagar än.';
+
+  // Sleep (sleep.dart).
+  String get logSleep => 'Logga sömn';
+  String get last14Nights => 'Senaste 14 nätterna';
+  String planTimes(String sleep, String wake) => 'plan $sleep–$wake';
+  String get averages4Weeks => 'Snitt · 4 veckor';
+  String nightsOf(Object logged, Object total) => '$logged av $total nätter';
+  String get noNights4Weeks => 'Inga nätter loggade de senaste fyra veckorna.';
+  String get asleepToAwake =>
+      'från insomning till uppvaknande, bara loggade nätter';
+  String get fellAsleep => 'Somnade';
+  String get wokeUp => 'Vaknade';
+  String get midpoint => 'Mittpunkt';
+  String get quality => 'Kvalitet';
+  String get regularity => 'Regelbundenhet';
+  String get markDaysBelow => 'Markera dagar i följd som kompletta nedan.';
+  String get nights => 'Nätter';
+  String get noSleep2Weeks => 'Ingen sömn loggad de senaste två veckorna.';
+  String get napPrefix => 'Tupplur · ';
+  String get daylightToday => 'Dagsljus idag';
+  String get setLocation => 'Ange plats';
+  String get change => 'Ändra';
+  String get setLocationHint =>
+      'Ange din plats för att se soluppgång, solnedgång och skymning.';
+  String get sunriseSunset => 'Soluppgång → solnedgång';
+  String get civilTwilight => 'Borgerlig skymning';
+  String get sunAbove => 'Solen över horisonten';
+  String get enterLocation => 'Ange latitud, longitud och tidszon.';
+  String get location => 'Plats';
+  String get locationNote =>
+      'Används bara på telefonen för dagsljus och sömnens regelbundenhet. '
+      'Decimala grader; tidszon som ett IANA-namn, till exempel '
+      'Europe/Stockholm.';
+  String get schedule => 'Schema';
+  String get set => 'Ange';
+  String get noSchedule => 'Inga planerade sömn- och vakentider än.';
+  String get sleepToWake => 'Sömn → vaken';
+  String get plannedSleepTime => 'Planerad sovtid';
+  String get plannedWakeTime => 'Planerad vakentid';
+  String scheduleFromToday(String sleep, String wake) =>
+      'Schema $sleep–$wake från idag';
+  String get deleteSleepTitle => 'Ta bort sömnen?';
+  String get sleepDeleted => 'Sömnen borttagen';
+  String get nap => 'Tupplur';
+  String get night => 'Natt';
+  String get sleepUpdated => 'Sömnen uppdaterad';
+  String get sleepSaved => 'Sömnen sparad';
+  String get completeDays => 'Kompletta dagar';
+  String get completeDaysNote =>
+      'Markera en dag när all sömn och alla tupplurar som berör den är '
+      'loggade; tiden utanför räknas då som vaken. Omarkerade dagar förblir '
+      'okända.';
+  String markDaysBothNights(int count) => plural(
+    count,
+    'Markera dagen där båda nätterna är loggade',
+    'Markera de $count dagarna där båda nätterna är loggade',
+  );
+
+  // Journal (journal.dart).
+  String journalMeasure(String id) => switch (id) {
+    'mood' => 'Humör',
+    'energy-level' => 'Energi',
+    'symptom' => 'Symtom',
+    'pain' => 'Smärta',
+    'illness' => 'Sjukdom',
+    _ => id,
+  };
+  (String, String) journalAnchors(String id) => switch (id) {
+    'mood' => ('mycket dåligt', 'mycket bra'),
+    'energy-level' => ('utmattad', 'full av energi'),
+    'symptom' => ('inga', 'värsta tänkbara'),
+    'pain' => ('ingen smärta', 'värsta tänkbara'),
+    _ => ('lågt', 'högt'),
+  };
+  String painChoice(String id) => switch (id) {
+    'left' => 'vänster',
+    'right' => 'höger',
+    'both' => 'båda',
+    'none' => 'inte alls',
+    'minor' => 'lite',
+    'limits-activity' => 'begränsar aktivitet',
+    'prevents-activity' => 'hindrar aktivitet',
+    _ => id.replaceAll('-', ' '),
+  };
+  String get last14Days => 'Senaste 14 dagarna';
+  String get dailyMean010 => 'dagsmedel, 0–10';
+  String get logTwoDays => 'Logga två dagar för att se en linje.';
+  String get entries => 'Poster';
+  String get nothingInJournal => 'Inget i dagboken på två veckor.';
+  String illnessUntil(String name, String day) => 'Sjukdom · $name till $day';
+  String get savedToJournal => 'Sparat i dagboken';
+  String get rightNow => 'Just nu';
+  String get notSet => 'inte angivet';
+  String get chooseRating => 'Välj ett värde.';
+  String get nameSite => 'Ange var, t.ex. ländrygg.';
+  String get nameIt => 'Ge det ett namn, t.ex. huvudvärk.';
+  String get endAfterStart => 'Slutet ska vara efter början.';
+  String get where => 'Var';
+  String get what => 'Vad';
+  String get painHint => 'ländrygg, vänster knä…';
+  String get illnessHint => 'förkylning, influensa…';
+  String get symptomHint => 'huvudvärk, illamående…';
+  String get howBad => 'Hur ont';
+  String get rating => 'Värde';
+  String get side => 'Sida';
+  String get howMuchLimits => 'Hur mycket det begränsar dig';
+  String get started => 'Började';
+  String get ended => 'Slutade';
+  String get stillIll => 'Fortfarande sjuk? Ange idag och förläng senare.';
 }

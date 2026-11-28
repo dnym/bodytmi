@@ -512,6 +512,80 @@ abstract class S {
   String get meanLower;
   String get highest;
   String get noDaysYet;
+
+  // Sleep (sleep.dart).
+  String get logSleep;
+  String get last14Nights;
+  String planTimes(String sleep, String wake);
+  String get averages4Weeks;
+  String nightsOf(Object logged, Object total);
+  String get noNights4Weeks;
+  String get asleepToAwake;
+  String get fellAsleep;
+  String get wokeUp;
+  String get midpoint;
+  String get quality;
+  String get regularity;
+  String get markDaysBelow;
+  String get nights;
+  String get noSleep2Weeks;
+  String get napPrefix;
+  String get daylightToday;
+  String get setLocation;
+  String get change;
+  String get setLocationHint;
+  String get sunriseSunset;
+  String get civilTwilight;
+  String get sunAbove;
+  String get enterLocation;
+  String get location;
+  String get locationNote;
+  String get schedule;
+  String get set;
+  String get noSchedule;
+  String get sleepToWake;
+  String get plannedSleepTime;
+  String get plannedWakeTime;
+  String scheduleFromToday(String sleep, String wake);
+  String get deleteSleepTitle;
+  String get sleepDeleted;
+  String get nap;
+  String get night;
+  String get sleepUpdated;
+  String get sleepSaved;
+  String get completeDays;
+  String get completeDaysNote;
+  String markDaysBothNights(int count);
+
+  // Journal (journal.dart).
+  String journalMeasure(String id);
+  (String, String) journalAnchors(String id);
+  String painChoice(String id);
+  String get last14Days;
+  String get dailyMean010;
+  String get logTwoDays;
+  String get entries;
+  String get nothingInJournal;
+  String illnessUntil(String name, String day);
+  String get savedToJournal;
+  String get rightNow;
+  String get notSet;
+  String get chooseRating;
+  String get nameSite;
+  String get nameIt;
+  String get endAfterStart;
+  String get where;
+  String get what;
+  String get painHint;
+  String get illnessHint;
+  String get symptomHint;
+  String get howBad;
+  String get rating;
+  String get side;
+  String get howMuchLimits;
+  String get started;
+  String get ended;
+  String get stillIll;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'profile_facts.dart' show LocationFields;
 import 'quick_entry.dart';
@@ -85,16 +86,17 @@ final class SleepScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Sleep')),
+    appBar: AppBar(title: Text(S.of(context).areaSleep)),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => showSleepEntry(context, clock: clock),
       icon: const Icon(Icons.add),
-      label: const Text('Log sleep'),
+      label: Text(S.of(context).logSleep),
     ),
     body: ProfileLoader<_SleepData>(
       load: _load,
       builder: (context, d) {
         final f = Fmt.of(context);
+        final s = f.s;
         final today = DateTime(_now.year, _now.month, _now.day);
         final main = at(d.stats, ['main']) as Map?;
         final regularity = at(d.stats, ['regularity']) as Map?;
@@ -102,11 +104,14 @@ final class SleepScreen extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
           children: [
             SectionCard(
-              title: 'Last 14 nights',
+              title: s.last14Nights,
               trailing: d.schedule == null
                   ? null
                   : Muted(
-                      'plan ${d.schedule!['sleepAt']}–${d.schedule!['wakeAt']}',
+                      s.planTimes(
+                        '${d.schedule!['sleepAt']}',
+                        '${d.schedule!['wakeAt']}',
+                      ),
                     ),
               child: _NightChart(
                 today: today,
@@ -115,12 +120,15 @@ final class SleepScreen extends StatelessWidget {
               ),
             ),
             SectionCard(
-              title: 'Averages · 4 weeks',
+              title: s.averages4Weeks,
               trailing: Muted(
-                '${d.stats['nightsLogged']} of ${d.stats['nights']} nights',
+                s.nightsOf(
+                  d.stats['nightsLogged'] ?? 0,
+                  d.stats['nights'] ?? 0,
+                ),
               ),
               child: main == null || d.stats['nightsLogged'] == 0
-                  ? const EmptyNote('No nights logged in the last four weeks.')
+                  ? EmptyNote(s.noNights4Weeks)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -131,12 +139,12 @@ final class SleepScreen extends StatelessWidget {
                             )?.round(),
                           ),
                         ),
-                        const Muted('asleep to awake, logged nights only'),
+                        Muted(s.asleepToAwake),
                         const SizedBox(height: 8),
                         for (final (key, label) in [
-                          ('onset', 'Fell asleep'),
-                          ('wake', 'Woke up'),
-                          ('midpoint', 'Midpoint'),
+                          ('onset', s.fellAsleep),
+                          ('wake', s.wokeUp),
+                          ('midpoint', s.midpoint),
                         ])
                           if (main[key] case final Map m)
                             _StatRow(
@@ -144,16 +152,16 @@ final class SleepScreen extends StatelessWidget {
                               '${m['mean']}  ±${m['spreadMinutes']} min',
                             ),
                         if (at(main, ['quality', 'value']) case final Object q)
-                          _StatRow('Quality', '${f.number(q)} / 5'),
+                          _StatRow(s.quality, '${f.number(q)} / 5'),
                         _StatRow(
-                          'Regularity',
+                          s.regularity,
                           regularity?['status'] == 'resolved'
                               ? f.number(regularity!['value'], digits: 0)
-                              : 'unavailable',
+                              : s.unavailable,
                           note: regularity?['status'] == 'resolved'
                               ? null
-                              : '${regularity?['reason'] ?? ''} Mark consecutive '
-                                    'days complete below.',
+                              : '${regularity?['reason'] ?? ''} '
+                                    '${s.markDaysBelow}',
                         ),
                       ],
                     ),
@@ -166,9 +174,9 @@ final class SleepScreen extends StatelessWidget {
             _DaylightCard(sun: d.sun, location: d.location),
             _ScheduleCard(schedule: d.schedule, today: today),
             SectionCard(
-              title: 'Nights',
+              title: s.nights,
               child: d.nights.isEmpty
-                  ? const EmptyNote('No sleep logged in the last two weeks.')
+                  ? EmptyNote(s.noSleep2Weeks)
                   : Column(
                       children: [
                         for (final n in d.nights.reversed)
@@ -190,12 +198,12 @@ final class SleepScreen extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          '${n['kind'] == 'nap' ? 'Nap · ' : ''}'
+                                          '${n['kind'] == 'nap' ? s.napPrefix : ''}'
                                           '${f.longDate(DateTime.parse('${n['date']}'))}',
                                         ),
                                         Muted(
                                           '${f.clock(n['onset'])} → ${f.clock(n['wakeAt'])}'
-                                          '${n['quality'] == null ? '' : ' · quality ${n['quality']}/5'}',
+                                          '${n['quality'] == null ? '' : ' · ${s.sleepQuality(n['quality']!)}'}',
                                         ),
                                       ],
                                     ),
@@ -437,31 +445,30 @@ final class _DaylightCard extends StatelessWidget {
       return '—';
     }
 
+    final s = f.s;
     return SectionCard(
-      title: 'Daylight today',
+      title: s.daylightToday,
       trailing: TextButton(
         onPressed: () => showDialog<void>(
           context: context,
           builder: (_) => _LocationDialog(location: location),
         ),
-        child: Text(location == null ? 'Set location' : 'Change'),
+        child: Text(location == null ? s.setLocation : s.change),
       ),
       child: sun == null
-          ? const EmptyNote(
-              'Set your location to see sunrise, sunset and twilight.',
-            )
+          ? EmptyNote(s.setLocationHint)
           : Column(
               children: [
                 _StatRow(
-                  'Sunrise → sunset',
+                  s.sunriseSunset,
                   '${event('sun', 'rise')} → ${event('sun', 'set')}',
                 ),
                 _StatRow(
-                  'Civil twilight',
+                  s.civilTwilight,
                   '${event('civil', 'rise')} → ${event('civil', 'set')}',
                 ),
                 _StatRow(
-                  'Sun above the horizon',
+                  s.sunAbove,
                   f.minutes(at(sun, ['thresholds', 'sun', 'minutesAbove'])),
                 ),
               ],
@@ -503,7 +510,7 @@ final class _LocationDialogState extends State<_LocationDialog> {
     final lat = parseDecimal(locale, latitude.text.trim());
     final lon = parseDecimal(locale, longitude.text.trim());
     if (lat == null || lon == null || zone.text.trim().isEmpty) {
-      setState(() => problem = 'Enter latitude, longitude and time zone.');
+      setState(() => problem = S.of(context).enterLocation);
       return;
     }
     final profile = ProfileScope.of(context);
@@ -527,30 +534,33 @@ final class _LocationDialogState extends State<_LocationDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Location'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Muted(
-            'Used only on this phone for daylight and sleep regularity. '
-            'Decimal degrees; time zone as an IANA name such as '
-            'Europe/Stockholm.',
-          ),
-          LocationFields(latitude: latitude, longitude: longitude, zone: zone),
-          if (problem != null) ProblemText(problem!),
-        ],
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.location),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Muted(s.locationNote),
+            LocationFields(
+              latitude: latitude,
+              longitude: longitude,
+              zone: zone,
+            ),
+            if (problem != null) ProblemText(problem!),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(s.save)),
+      ],
+    );
+  }
 }
 
 final class _ScheduleCard extends StatelessWidget {
@@ -560,15 +570,15 @@ final class _ScheduleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-    title: 'Schedule',
+    title: S.of(context).schedule,
     trailing: TextButton(
       onPressed: () => _edit(context),
-      child: Text(schedule == null ? 'Set' : 'Change'),
+      child: Text(schedule == null ? S.of(context).set : S.of(context).change),
     ),
     child: schedule == null
-        ? const EmptyNote('No planned sleep and wake times yet.')
+        ? EmptyNote(S.of(context).noSchedule)
         : _StatRow(
-            'Sleep → wake',
+            S.of(context).sleepToWake,
             '${schedule!['sleepAt']} → ${schedule!['wakeAt']}',
           ),
   );
@@ -580,15 +590,16 @@ final class _ScheduleCard extends StatelessWidget {
             minute: int.parse(v.substring(3)),
           )
         : TimeOfDay(hour: h, minute: 0);
+    final s = S.of(context);
     final sleep = await showTimePicker(
       context: context,
-      helpText: 'Planned sleep time',
+      helpText: s.plannedSleepTime,
       initialTime: parse(schedule?['sleepAt'], 23),
     );
     if (sleep == null || !context.mounted) return;
     final wake = await showTimePicker(
       context: context,
-      helpText: 'Planned wake time',
+      helpText: s.plannedWakeTime,
       initialTime: parse(schedule?['wakeAt'], 7),
     );
     if (wake == null || !context.mounted) return;
@@ -607,7 +618,7 @@ final class _ScheduleCard extends StatelessWidget {
         'expectedRevision': revisions.length,
       });
       messenger.showSnackBar(
-        SnackBar(content: Text('Schedule ${hm(sleep)}–${hm(wake)} from today')),
+        SnackBar(content: Text(s.scheduleFromToday(hm(sleep), hm(wake)))),
       );
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -697,18 +708,19 @@ final class _SleepSheetState extends State<SleepSheet> {
   }
 
   Future<void> _delete() async {
+    final s = S.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this sleep?'),
+        title: Text(s.deleteSleepTitle),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -716,7 +728,7 @@ final class _SleepSheetState extends State<SleepSheet> {
     if (confirmed != true || !mounted) return;
     await saveAndClose(
       context,
-      'Sleep deleted',
+      s.sleepDeleted,
       (p) => p.write('sleep delete', {
         'id': widget.existing!['id'],
         'expectedVersion': widget.existing!['version'],
@@ -729,12 +741,17 @@ final class _SleepSheetState extends State<SleepSheet> {
   Widget build(BuildContext context) {
     final minutes = wake.difference(onset).inMinutes;
     final editing = widget.existing != null;
+    final s = S.of(context);
     return EntrySheet(
-      title: editing ? (nap ? 'Nap' : 'Night') : (nap ? 'Nap' : 'Last night'),
-      action: 'Save',
+      title: nap
+          ? s.nap
+          : editing
+          ? s.night
+          : s.lastNight,
+      action: s.save,
       onAction: () => saveAndClose(
         context,
-        editing ? 'Sleep updated' : 'Sleep saved',
+        editing ? s.sleepUpdated : s.sleepSaved,
         (p) => editing
             ? p.write('sleep update', {
                 'id': widget.existing!['id'],
@@ -746,23 +763,23 @@ final class _SleepSheetState extends State<SleepSheet> {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Nap'),
+          title: Text(s.nap),
           value: nap,
           onChanged: (v) => setState(() => nap = v),
         ),
         TimeRow(
-          label: 'Fell asleep',
+          label: s.fellAsleep,
           value: asleep,
           onChanged: (t) => setState(() => asleep = t),
         ),
         TimeRow(
-          label: 'Woke up',
+          label: s.wokeUp,
           value: wake,
           onChanged: (t) => setState(() => wake = t),
         ),
         Muted(Fmt.of(context).minutes(minutes)),
         const SizedBox(height: 12),
-        const Text('Quality'),
+        Text(s.quality),
         const SizedBox(height: 6),
         Wrap(
           spacing: 8,
@@ -781,7 +798,7 @@ final class _SleepSheetState extends State<SleepSheet> {
             child: TextButton.icon(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete'),
+              label: Text(s.delete),
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
@@ -850,14 +867,11 @@ final class _CompleteDaysCardState extends State<CompleteDaysCard> {
           isoDate(d),
     ];
     return SectionCard(
-      title: 'Complete days',
+      title: f.s.completeDays,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Muted(
-            'Mark a day when every sleep and nap touching it is logged; time '
-            'outside them then counts as awake. Unmarked days stay unknown.',
-          ),
+          Muted(f.s.completeDaysNote),
           const SizedBox(height: 8),
           Wrap(
             spacing: 6,
@@ -876,10 +890,7 @@ final class _CompleteDaysCardState extends State<CompleteDaysCard> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: busy ? null : () => _mark(unmarkedLogged, true),
-                child: Text(
-                  'Mark the ${unmarkedLogged.length} '
-                  'day${unmarkedLogged.length == 1 ? '' : 's'} with both nights logged',
-                ),
+                child: Text(f.s.markDaysBothNights(unmarkedLogged.length)),
               ),
             ),
         ],

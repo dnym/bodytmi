@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'widgets.dart';
@@ -15,21 +16,6 @@ Future<void> openJournal(BuildContext context, {DateTime? clock}) =>
 /// The built-in journal measures (plain 0–10 self-ratings, not validated
 /// questionnaires) and illness periods.
 const journalMeasures = ['mood', 'energy-level', 'symptom', 'pain', 'illness'];
-
-const _labels = {
-  'mood': 'Mood',
-  'energy-level': 'Energy',
-  'symptom': 'Symptom',
-  'pain': 'Pain',
-  'illness': 'Illness',
-};
-
-const _anchors = {
-  'mood': ('very bad', 'very good'),
-  'energy-level': ('exhausted', 'full of energy'),
-  'symptom': ('none', 'worst imaginable'),
-  'pain': ('no pain', 'worst imaginable'),
-};
 
 /// Typed text as an attribute value: lowercase letters, digits and hyphens.
 String journalSlug(String text) =>
@@ -67,11 +53,12 @@ final class JournalScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Journal')),
+    appBar: AppBar(title: Text(S.of(context).areaJournal)),
     body: ProfileLoader<List<Map<String, Object?>>>(
       load: _load,
       builder: (context, entries) {
         final f = Fmt.of(context);
+        final s = f.s;
         final today = DateTime(_now.year, _now.month, _now.day);
         List<double> daily(String measure) {
           final out = <double>[];
@@ -95,8 +82,8 @@ final class JournalScreen extends StatelessWidget {
           children: [
             _RightNow(now: _now),
             SectionCard(
-              title: 'Last 14 days',
-              trailing: const Muted('daily mean, 0–10'),
+              title: s.last14Days,
+              trailing: Muted(s.dailyMean010),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -105,10 +92,13 @@ final class JournalScreen extends StatelessWidget {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: Row(
                         children: [
-                          SizedBox(width: 64, child: Text(_labels[measure]!)),
+                          SizedBox(
+                            width: 64,
+                            child: Text(s.journalMeasure(measure)),
+                          ),
                           Expanded(
                             child: daily(measure).length < 2
-                                ? const Muted('Log on two days to see a line.')
+                                ? Muted(s.logTwoDays)
                                 : LineChart(values: daily(measure), height: 36),
                           ),
                         ],
@@ -118,7 +108,7 @@ final class JournalScreen extends StatelessWidget {
               ),
             ),
             SectionCard(
-              title: 'Add',
+              title: s.add,
               child: Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -127,15 +117,15 @@ final class JournalScreen extends StatelessWidget {
                     OutlinedButton.icon(
                       onPressed: () => _edit(context, measure, null),
                       icon: const Icon(Icons.add),
-                      label: Text(_labels[measure]!),
+                      label: Text(s.journalMeasure(measure)),
                     ),
                 ],
               ),
             ),
             SectionCard(
-              title: 'Entries',
+              title: s.entries,
               child: entries.isEmpty
-                  ? const EmptyNote('Nothing in the journal in two weeks.')
+                  ? EmptyNote(s.nothingInJournal)
                   : Column(
                       children: [
                         for (final e in entries)
@@ -151,7 +141,7 @@ final class JournalScreen extends StatelessWidget {
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
-                                        Text(describe(e)),
+                                        Text(describe(s, e)),
                                         Muted(
                                           '${f.shortDate('${e['observedAt']}'.substring(0, 10))}'
                                           ' · ${f.clock(e['observedAt'])}',
@@ -192,20 +182,21 @@ final class JournalScreen extends StatelessWidget {
   );
 
   /// One line describing an entry.
-  static String describe(Map<String, Object?> e) {
+  static String describe(S s, Map<String, Object?> e) {
     final a = (e['attributes'] as Map?) ?? const {};
     return switch (e['measure']) {
       'pain' => [
-        'Pain',
+        s.journalMeasure('pain'),
         _words(a['site']),
-        if (a['side'] != null) _words(a['side']),
-        if (a['impact'] != null) _words(a['impact']),
+        if (a['side'] != null) s.painChoice('${a['side']}'),
+        if (a['impact'] != null) s.painChoice('${a['impact']}'),
       ].join(' · '),
-      'symptom' => 'Symptom · ${_words(a['name'])}',
-      'illness' =>
-        'Illness · ${_words(a['name'])} until '
-            '${'${(e['value'] as Map?)?['end']}'.substring(0, 10)}',
-      final m => _labels[m] ?? '$m',
+      'symptom' => '${s.journalMeasure('symptom')} · ${_words(a['name'])}',
+      'illness' => s.illnessUntil(
+        _words(a['name']),
+        '${(e['value'] as Map?)?['end']}'.substring(0, 10),
+      ),
+      final m => s.journalMeasure('$m'),
     };
   }
 }
@@ -226,6 +217,7 @@ final class _RightNowState extends State<_RightNow> {
   Future<void> _save() async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final saved = S.of(context).savedToJournal;
     final at = DateTime.now().isBefore(widget.now)
         ? widget.now
         : DateTime.now();
@@ -243,9 +235,7 @@ final class _RightNowState extends State<_RightNow> {
         });
       }
       setState(() => values.updateAll((_, _) => null));
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Saved to the journal')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(saved)));
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     } finally {
@@ -255,14 +245,14 @@ final class _RightNowState extends State<_RightNow> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-    title: 'Right now',
+    title: S.of(context).rightNow,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final measure in ['mood', 'energy-level'])
           RatingField(
-            label: _labels[measure]!,
-            anchors: _anchors[measure]!,
+            label: S.of(context).journalMeasure(measure),
+            anchors: S.of(context).journalAnchors(measure),
             value: values[measure],
             onChanged: (v) => setState(() => values[measure] = v),
           ),
@@ -272,7 +262,7 @@ final class _RightNowState extends State<_RightNow> {
             onPressed: busy || values.values.every((v) => v == null)
                 ? null
                 : _save,
-            child: const Text('Save'),
+            child: Text(S.of(context).save),
           ),
         ),
       ],
@@ -303,7 +293,7 @@ final class RatingField extends StatelessWidget {
         children: [
           Expanded(child: Text(label)),
           Text(
-            value == null ? 'not set' : '$value',
+            value == null ? S.of(context).notSet : '$value',
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ],
@@ -439,21 +429,20 @@ final class _JournalSheetState extends State<JournalSheet> {
   }
 
   void _save() {
+    final s = S.of(context);
     if (_rated && rating == null) {
-      setState(() => problem = 'Choose a rating.');
+      setState(() => problem = s.chooseRating);
       return;
     }
     final slug = journalSlug(name.text);
     if (_named && (slug.isEmpty || slug.length > 100)) {
       setState(
-        () => problem = widget.measure == 'pain'
-            ? 'Name the site, e.g. lower back.'
-            : 'Give it a name, e.g. headache.',
+        () => problem = widget.measure == 'pain' ? s.nameSite : s.nameIt,
       );
       return;
     }
     if (widget.measure == 'illness' && !end.isAfter(at)) {
-      setState(() => problem = 'The end is after the start.');
+      setState(() => problem = s.endAfterStart);
       return;
     }
     final observation = <String, Object?>{
@@ -476,7 +465,7 @@ final class _JournalSheetState extends State<JournalSheet> {
     final e = widget.existing;
     saveAndClose(
       context,
-      e == null ? 'Saved to the journal' : 'Entry updated',
+      e == null ? s.savedToJournal : s.entryUpdated,
       (p) => e == null
           ? p.write('observation record', {'observation': observation})
           : p.write('observation update', {
@@ -487,18 +476,19 @@ final class _JournalSheetState extends State<JournalSheet> {
   }
 
   Future<void> _delete() async {
+    final s = S.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this entry?'),
+        title: Text(s.deleteEntryTitle),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete'),
+            child: Text(s.delete),
           ),
         ],
       ),
@@ -506,7 +496,7 @@ final class _JournalSheetState extends State<JournalSheet> {
     if (confirmed != true || !mounted) return;
     await saveAndClose(
       context,
-      'Entry deleted',
+      s.entryDeleted,
       (p) => p.write('observation delete', {
         'id': widget.existing!['id'],
         'expectedVersion': widget.existing!['contentVersion'],
@@ -518,6 +508,7 @@ final class _JournalSheetState extends State<JournalSheet> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     Widget chips(
       List<String> options,
       String? selected,
@@ -527,7 +518,7 @@ final class _JournalSheetState extends State<JournalSheet> {
       children: [
         for (final o in options)
           ChoiceChip(
-            label: Text(_words(o)),
+            label: Text(s.painChoice(o)),
             selected: selected == o,
             onSelected: (on) => pick(on ? o : null),
           ),
@@ -535,8 +526,8 @@ final class _JournalSheetState extends State<JournalSheet> {
     );
 
     return EntrySheet(
-      title: _labels[widget.measure] ?? widget.measure,
-      action: 'Save',
+      title: s.journalMeasure(widget.measure),
+      action: s.save,
       onAction: _save,
       children: [
         if (_named)
@@ -545,33 +536,33 @@ final class _JournalSheetState extends State<JournalSheet> {
             child: TextField(
               controller: name,
               decoration: InputDecoration(
-                labelText: widget.measure == 'pain' ? 'Where' : 'What',
+                labelText: widget.measure == 'pain' ? s.where : s.what,
                 hintText: widget.measure == 'pain'
-                    ? 'lower back, left knee…'
+                    ? s.painHint
                     : widget.measure == 'illness'
-                    ? 'cold, flu…'
-                    : 'headache, nausea…',
+                    ? s.illnessHint
+                    : s.symptomHint,
                 border: const OutlineInputBorder(),
               ),
             ),
           ),
         if (_rated)
           RatingField(
-            label: widget.measure == 'pain' ? 'How bad' : 'Rating',
-            anchors: _anchors[widget.measure] ?? ('low', 'high'),
+            label: widget.measure == 'pain' ? s.howBad : s.rating,
+            anchors: s.journalAnchors(widget.measure),
             value: rating,
             onChanged: (v) => setState(() => rating = v),
           ),
         if (widget.measure == 'pain') ...[
           const SizedBox(height: 8),
-          const Text('Side'),
+          Text(s.side),
           chips(
             ['left', 'right', 'both'],
             side,
             (v) => setState(() => side = v),
           ),
           const SizedBox(height: 8),
-          const Text('How much it limits you'),
+          Text(s.howMuchLimits),
           chips(
             ['none', 'minor', 'limits-activity', 'prevents-activity'],
             impact,
@@ -581,20 +572,20 @@ final class _JournalSheetState extends State<JournalSheet> {
         if (widget.measure == 'illness') ...[
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Started'),
+            title: Text(s.started),
             trailing: Text(f.longDate(at)),
             onTap: () => _pickDate(false),
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Ended'),
-            subtitle: const Muted('Still ill? Use today and extend it later.'),
+            title: Text(s.ended),
+            subtitle: Muted(s.stillIll),
             trailing: Text(f.longDate(end)),
             onTap: () => _pickDate(true),
           ),
         ] else
           TimeRow(
-            label: 'Time',
+            label: s.time,
             value: at,
             onChanged: (t) => setState(() => at = t),
           ),
@@ -604,7 +595,7 @@ final class _JournalSheetState extends State<JournalSheet> {
             child: TextButton.icon(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Delete'),
+              label: Text(s.delete),
               style: TextButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),

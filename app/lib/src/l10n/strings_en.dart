@@ -707,4 +707,110 @@ final class StringsEn extends S {
   String get meanLower => 'mean';
   String get highest => 'highest';
   String get noDaysYet => 'No days yet.';
+
+  // Sleep (sleep.dart).
+  String get logSleep => 'Log sleep';
+  String get last14Nights => 'Last 14 nights';
+  String planTimes(String sleep, String wake) => 'plan $sleep–$wake';
+  String get averages4Weeks => 'Averages · 4 weeks';
+  String nightsOf(Object logged, Object total) => '$logged of $total nights';
+  String get noNights4Weeks => 'No nights logged in the last four weeks.';
+  String get asleepToAwake => 'asleep to awake, logged nights only';
+  String get fellAsleep => 'Fell asleep';
+  String get wokeUp => 'Woke up';
+  String get midpoint => 'Midpoint';
+  String get quality => 'Quality';
+  String get regularity => 'Regularity';
+  String get markDaysBelow => 'Mark consecutive days complete below.';
+  String get nights => 'Nights';
+  String get noSleep2Weeks => 'No sleep logged in the last two weeks.';
+  String get napPrefix => 'Nap · ';
+  String get daylightToday => 'Daylight today';
+  String get setLocation => 'Set location';
+  String get change => 'Change';
+  String get setLocationHint =>
+      'Set your location to see sunrise, sunset and twilight.';
+  String get sunriseSunset => 'Sunrise → sunset';
+  String get civilTwilight => 'Civil twilight';
+  String get sunAbove => 'Sun above the horizon';
+  String get enterLocation => 'Enter latitude, longitude and time zone.';
+  String get location => 'Location';
+  String get locationNote =>
+      'Used only on this phone for daylight and sleep regularity. Decimal '
+      'degrees; time zone as an IANA name such as Europe/Stockholm.';
+  String get schedule => 'Schedule';
+  String get set => 'Set';
+  String get noSchedule => 'No planned sleep and wake times yet.';
+  String get sleepToWake => 'Sleep → wake';
+  String get plannedSleepTime => 'Planned sleep time';
+  String get plannedWakeTime => 'Planned wake time';
+  String scheduleFromToday(String sleep, String wake) =>
+      'Schedule $sleep–$wake from today';
+  String get deleteSleepTitle => 'Delete this sleep?';
+  String get sleepDeleted => 'Sleep deleted';
+  String get nap => 'Nap';
+  String get night => 'Night';
+  String get sleepUpdated => 'Sleep updated';
+  String get sleepSaved => 'Sleep saved';
+  String get completeDays => 'Complete days';
+  String get completeDaysNote =>
+      'Mark a day when every sleep and nap touching it is logged; time '
+      'outside them then counts as awake. Unmarked days stay unknown.';
+  String markDaysBothNights(int count) => plural(
+    count,
+    'Mark the day with both nights logged',
+    'Mark the $count days with both nights logged',
+  );
+
+  // Journal (journal.dart).
+  String journalMeasure(String id) => switch (id) {
+    'mood' => 'Mood',
+    'energy-level' => 'Energy',
+    'symptom' => 'Symptom',
+    'pain' => 'Pain',
+    'illness' => 'Illness',
+    _ => id,
+  };
+  (String, String) journalAnchors(String id) => switch (id) {
+    'mood' => ('very bad', 'very good'),
+    'energy-level' => ('exhausted', 'full of energy'),
+    'symptom' => ('none', 'worst imaginable'),
+    'pain' => ('no pain', 'worst imaginable'),
+    _ => ('low', 'high'),
+  };
+  String painChoice(String id) => switch (id) {
+    'left' => 'left',
+    'right' => 'right',
+    'both' => 'both',
+    'none' => 'none',
+    'minor' => 'minor',
+    'limits-activity' => 'limits activity',
+    'prevents-activity' => 'prevents activity',
+    _ => id.replaceAll('-', ' '),
+  };
+  String get last14Days => 'Last 14 days';
+  String get dailyMean010 => 'daily mean, 0–10';
+  String get logTwoDays => 'Log on two days to see a line.';
+  String get entries => 'Entries';
+  String get nothingInJournal => 'Nothing in the journal in two weeks.';
+  String illnessUntil(String name, String day) => 'Illness · $name until $day';
+  String get savedToJournal => 'Saved to the journal';
+  String get rightNow => 'Right now';
+  String get notSet => 'not set';
+  String get chooseRating => 'Choose a rating.';
+  String get nameSite => 'Name the site, e.g. lower back.';
+  String get nameIt => 'Give it a name, e.g. headache.';
+  String get endAfterStart => 'The end is after the start.';
+  String get where => 'Where';
+  String get what => 'What';
+  String get painHint => 'lower back, left knee…';
+  String get illnessHint => 'cold, flu…';
+  String get symptomHint => 'headache, nausea…';
+  String get howBad => 'How bad';
+  String get rating => 'Rating';
+  String get side => 'Side';
+  String get howMuchLimits => 'How much it limits you';
+  String get started => 'Started';
+  String get ended => 'Ended';
+  String get stillIll => 'Still ill? Use today and extend it later.';
 }
