@@ -1225,4 +1225,104 @@ final class StringsSv extends S {
   String get atWorkOrSchool => 'På jobbet eller i skolan';
   String get inLeisure => 'På fritiden';
   String get use => 'Använd';
+
+  // Gyms and equipment (gyms.dart).
+  String get oneSide => 'en sida';
+  String rangeSettings(String from, String to, String step) =>
+      '$from–$to i steg om $step';
+  String tickSettings(int count, String unit) => '$count lägen ($unit)';
+  String get noLoadSettings => 'inga belastningslägen';
+  String get noGymsYet =>
+      'Inga gym eller utrustning än. Lägg till platserna där du tränar och '
+      'stänger, hantlar och maskiner där; viktskivekalkylatorn och passen '
+      'använder sedan det som faktiskt finns.';
+  String get editGym => 'Redigera gym';
+  String get noEquipmentHere => 'Ingen utrustning här än.';
+  String get preferred => 'föredragen';
+  String get setupNote => 'Inställningsanteckning';
+  String get gym => 'Gym';
+  String get equipment => 'Utrustning';
+  String get equipmentHint => 'en stång, ett par hantlar, en maskin…';
+  String get nameGym => 'Ge gymmet ett namn.';
+  String get gymAdded => 'Gymmet tillagt';
+  String get gymUpdated => 'Gymmet uppdaterat';
+  String get newGym => 'Nytt gym';
+  String get gymNameHint => 't.ex. Hemma, Stadsgymmet';
+  String get nameKind => 'Ange vilken sorts utrustning.';
+  String get enterTare => 'Ange stångens eller handtagets vikt (0 om ingen).';
+  String get plateNeedsMassCount =>
+      'Varje viktskiva behöver en vikt och ett antal.';
+  String get addOnePlate => 'Lägg till minst en viktskiva.';
+  String get enterSelector => 'Ange lägsta läget, steget och antalet.';
+  String get equipmentAdded => 'Utrustningen tillagd';
+  String get equipmentUpdated => 'Utrustningen uppdaterad';
+  String get newEquipment => 'Ny utrustning';
+  String get kind => 'Sort';
+  String get newKind => 'Ny sort…';
+  String get kindOfEquipment => 'Sorts utrustning';
+  String get kindHint => 't.ex. Olympisk skivstång, Ställbar hantel';
+  String get interchangeable => 'Utbytbar';
+  String get interchangeableNote =>
+      'Vilken som helst av dessa räknas som samma för historik och '
+      'progression, t.ex. vanliga viktskivor eller kettlebells.';
+  String get nameOptional => 'Namn (valfritt)';
+  String get nameOptionalHint => 't.ex. Garagestången';
+  String get settings => 'Lägen';
+  String get neither => 'Inget av dem';
+  String get bar => 'Stång';
+  String get handle => 'Handtag';
+  String get loadedTwoSides => 'Lastas på två sidor';
+  String get matchingPairs => 'Viktskivorna sätts på i par.';
+  String get platesTotalCount =>
+      'Viktskivor (totalt antal, båda sidorna tillsammans)';
+  String get plate => 'Viktskiva';
+  String get removePlate => 'Ta bort viktskiva';
+  String get addPlate => 'Lägg till viktskiva';
+  String keepsTicks(int count) =>
+      'Den har $count individuellt markerade lägen; de behålls som de '
+      'är.';
+  String get lowest_ => 'Lägsta';
+  String get step => 'Steg';
+  String get selectorNote =>
+      'Jämnt fördelade lägen, t.ex. ett hantelset från 2 kg i steg om '
+      '2 kg, eller en viktmagasin med sprint.';
+  String get enterTargetLoad => 'Ange en målvikt.';
+  String get edit => 'Redigera';
+  String get preferredHere => 'föredragen här';
+  String get preferThisHere => 'Föredra den här';
+  String get plateCalculator => 'Viktskivekalkylator';
+  String get targetLoad => 'Målvikt';
+  String get calculate => 'Beräkna';
+  String exactly(String mass) => 'Exakt $mass:';
+  String notPossibleNearest(String mass) => '$mass går inte; närmast:';
+  String notEnoughFor(String mass) =>
+      'För få viktskivor för $mass; närmast lägre:';
+  String belowTare(String mass, String tare) =>
+      '$mass är under stångens eller handtagets $tare:';
+  String get lowerSuffix => ' (lägre)';
+  String get higherSuffix => ' (högre)';
+  String loadLine(String plates) => 'Lasta: $plates';
+  String eachSideLine(String plates) => 'Per sida: $plates';
+  String sideLine(Object side, String plates) => 'Sida $side: $plates';
+  String get noPlates => 'inga viktskivor';
+  String get chooseExercise => 'Välj övningen.';
+  String get writeNote => 'Skriv anteckningen, eller ta bort den.';
+  String get setupNoteRemoved => 'Anteckningen borttagen';
+  String get setupNoteSaved => 'Anteckningen sparad';
+  String setupNoteAt(String gym) => 'Inställningsanteckning på $gym';
+  String get noExercisesYet =>
+      'Inga övningar än: publicera ett pass eller en katalogpost.';
+  String get exercise => 'Övning';
+  String get note => 'Anteckning';
+  String get noteHint =>
+      't.ex. Säkerhetsspärrar på 9, bänken på tredje markeringen';
+  String get noteShownNote =>
+      'Visas med övningen när ett pass startar på det här gymmet.';
+  String get removeNote => 'Ta bort anteckningen';
+
+  // Gyms additions.
+  String atGym(String name) => 'På $name';
+
+  // Gyms additions 2.
+  String get interchangeableSuffix => ' (utbytbar)';
 }

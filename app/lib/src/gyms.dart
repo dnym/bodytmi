@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'journal.dart' show journalSlug;
 import 'profile.dart';
 import 'quick_entry.dart';
@@ -84,7 +85,7 @@ String loadingSummary(Fmt f, Map<String, Object?> instance) {
       for (final p in (loading['plates'] as List?) ?? const [])
         '${(p as Map)['count']}×${_m(f, p['mass'], unit: false)}',
     ];
-    final sides = at(loading, ['channel', 'sides']) == 1 ? 'one side' : '';
+    final sides = at(loading, ['channel', 'sides']) == 1 ? f.s.oneSide : '';
     return [
       '$tare${plates.join(', ')} ${at(loading, ['plates', 0, 'mass', 'unit']) ?? ''}'
           .trim(),
@@ -99,12 +100,18 @@ String loadingSummary(Fmt f, Map<String, Object?> instance) {
       final step = Decimal.parse('${range['step']}');
       final last =
           start + step * Decimal.parse('${(range['count'] as int) - 1}');
-      return '${f.number(range['start'], digits: 3)}–${f.number('$last', digits: 3)} ${scale['unit']} '
-          'in steps of ${f.number(range['step'], digits: 3)}';
+      return f.s.rangeSettings(
+        f.number(range['start'], digits: 3),
+        '${f.number('$last', digits: 3)} ${scale['unit']}',
+        f.number(range['step'], digits: 3),
+      );
     }
-    return '${(scale['ticks'] as List?)?.length ?? 0} settings (${scale['unit']})';
+    return f.s.tickSettings(
+      (scale['ticks'] as List?)?.length ?? 0,
+      '${scale['unit']}',
+    );
   }
-  return 'no load settings';
+  return f.s.noLoadSettings;
 }
 
 final class _GymData {
@@ -150,29 +157,23 @@ final class GymsScreen extends StatelessWidget {
   Widget build(BuildContext context) => ProfileLoader<_GymData>(
     load: _load,
     builder: (context, d) => Scaffold(
-      appBar: AppBar(title: const Text('Gyms & equipment')),
+      appBar: AppBar(title: Text(S.of(context).gymsAndEquipment)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(context, d),
         icon: const Icon(Icons.add),
-        label: const Text('Add'),
+        label: Text(S.of(context).add),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           if (d.gyms.isEmpty && d.instances.isEmpty)
-            const SectionCard(
-              child: EmptyNote(
-                'No gyms or equipment yet. Add the places you train and the '
-                'bars, dumbbells and machines there; the plate calculator and '
-                'sessions then use what is actually available.',
-              ),
-            ),
+            SectionCard(child: EmptyNote(S.of(context).noGymsYet)),
           for (final g in d.gyms) _gymCard(context, d, g),
           if (d.instances.any((i) => at(i, ['instance', 'gym']) == null))
             _instances(
               context,
               d,
-              'Not at a gym',
+              S.of(context).notAtGym,
               d.instances.where((i) => at(i, ['instance', 'gym']) == null),
               null,
             ),
@@ -213,7 +214,7 @@ final class GymsScreen extends StatelessWidget {
       trailing: gym == null
           ? null
           : IconButton(
-              tooltip: 'Edit gym',
+              tooltip: S.of(context).editGym,
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
@@ -231,7 +232,7 @@ final class GymsScreen extends StatelessWidget {
         children: [
           if (gym != null && at(gym, ['gym', 'notes']) != null)
             Muted('${at(gym, ['gym', 'notes'])}'),
-          if (list.isEmpty) const EmptyNote('No equipment here yet.'),
+          if (list.isEmpty) EmptyNote(S.of(context).noEquipmentHere),
           for (final row in list)
             () {
               final i = row['instance']! as Map<String, Object?>;
@@ -247,7 +248,7 @@ final class GymsScreen extends StatelessWidget {
                     loadingSummary(f, i),
                   ].join(' · '),
                 ),
-                trailing: isPreferred ? const Pill('preferred') : null,
+                trailing: isPreferred ? Pill(S.of(context).preferred) : null,
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => InstanceScreen(instanceId: '${i['id']}'),
@@ -308,7 +309,7 @@ final class GymsScreen extends StatelessWidget {
           child: TextButton.icon(
             onPressed: () => edit(),
             icon: const Icon(Icons.add),
-            label: const Text('Setup note'),
+            label: Text(S.of(context).setupNote),
           ),
         ),
       ],
@@ -324,13 +325,13 @@ final class GymsScreen extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.place_outlined),
-              title: const Text('Gym'),
+              title: Text(S.of(context).gym),
               onTap: () => Navigator.pop(context, 'gym'),
             ),
             ListTile(
               leading: const Icon(Icons.fitness_center),
-              title: const Text('Equipment'),
-              subtitle: const Text('a bar, a pair of dumbbells, a machine…'),
+              title: Text(S.of(context).equipment),
+              subtitle: Text(S.of(context).equipmentHint),
               onTap: () => Navigator.pop(context, 'instance'),
             ),
           ],
@@ -386,7 +387,7 @@ final class _GymSheetState extends State<GymSheet> {
 
   void _save() {
     if (name.text.trim().isEmpty) {
-      setState(() => problem = 'Give the gym a name.');
+      setState(() => problem = S.of(context).nameGym);
       return;
     }
     final old = (widget.existing?['gym'] as Map<String, Object?>?) ?? const {};
@@ -398,7 +399,9 @@ final class _GymSheetState extends State<GymSheet> {
     }..removeWhere((_, v) => v == null);
     saveAndClose(
       context,
-      widget.existing == null ? 'Gym added' : 'Gym updated',
+      widget.existing == null
+          ? S.of(context).gymAdded
+          : S.of(context).gymUpdated,
       (p) => p.write('gym publish', {
         'gym': gym,
         'expectedRevision': widget.existing?['revision'] ?? 0,
@@ -408,15 +411,15 @@ final class _GymSheetState extends State<GymSheet> {
 
   @override
   Widget build(BuildContext context) => EntrySheet(
-    title: widget.existing == null ? 'New gym' : 'Gym',
-    action: 'Save',
+    title: widget.existing == null ? S.of(context).newGym : S.of(context).gym,
+    action: S.of(context).save,
     onAction: _save,
     children: [
       TextField(
         controller: name,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'e.g. Home, City gym',
+        decoration: InputDecoration(
+          labelText: S.of(context).name,
+          hintText: S.of(context).gymNameHint,
           border: OutlineInputBorder(),
         ),
       ),
@@ -424,8 +427,8 @@ final class _GymSheetState extends State<GymSheet> {
       TextField(
         controller: notes,
         maxLines: 2,
-        decoration: const InputDecoration(
-          labelText: 'Notes (optional)',
+        decoration: InputDecoration(
+          labelText: S.of(context).notesOptional,
           border: OutlineInputBorder(),
         ),
       ),
@@ -565,7 +568,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
     var eqId = equipmentId;
     final creating = eqId == null || eqId == '_new';
     if (creating && newEquipment.text.trim().isEmpty) {
-      setState(() => problem = 'Name the kind of equipment.');
+      setState(() => problem = S.of(context).nameKind);
       return;
     }
     if (creating) {
@@ -592,7 +595,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
     if (mode == 'plates') {
       final t = dec(tare);
       if (t == null) {
-        setState(() => problem = 'Enter the bar or handle mass (0 if none).');
+        setState(() => problem = S.of(context).enterTare);
         return;
       }
       final stock = <Map<String, Object?>>[];
@@ -601,19 +604,17 @@ final class _InstanceSheetState extends State<InstanceSheet> {
         final m = dec(p.mass);
         final n = int.tryParse(p.count.text.trim());
         if (m == null || n == null || n < 1) {
-          setState(() => problem = 'Each plate needs a mass and a count.');
+          setState(() => problem = S.of(context).plateNeedsMassCount);
           return;
         }
         stock.add({'mass': _q(m), 'count': n});
       }
       if (stock.isEmpty) {
-        setState(() => problem = 'Add at least one plate.');
+        setState(() => problem = S.of(context).addOnePlate);
         return;
       }
       final oldLoading = (_old['loading'] as Map?) ?? const {};
-      final others = [
-        ...((oldLoading['components'] as List?) ?? const []).skip(1),
-      ];
+      final others = [...((oldLoading['components'] as List?) ?? []).skip(1)];
       instance['loading'] = {
         'components': [
           {'id': tareKind, 'kind': tareKind, 'mass': _q(t)},
@@ -633,7 +634,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
         final s = dec(start), st = dec(step);
         final n = int.tryParse(count.text.trim());
         if (s == null || st == null || n == null) {
-          setState(() => problem = 'Enter the lowest setting, step and count.');
+          setState(() => problem = S.of(context).enterSelector);
           return;
         }
         instance['scale'] = {
@@ -657,7 +658,9 @@ final class _InstanceSheetState extends State<InstanceSheet> {
       if (!mounted) return;
       await saveAndClose(
         context,
-        widget.existing == null ? 'Equipment added' : 'Equipment updated',
+        widget.existing == null
+            ? S.of(context).equipmentAdded
+            : S.of(context).equipmentUpdated,
         (p) => p.write('instance publish', {
           'instance': instance,
           'expectedRevision': widget.existing?['revision'] ?? 0,
@@ -672,13 +675,13 @@ final class _InstanceSheetState extends State<InstanceSheet> {
   Widget build(BuildContext context) {
     final editing = widget.existing != null;
     return EntrySheet(
-      title: editing ? 'Equipment' : 'New equipment',
-      action: 'Save',
+      title: editing ? S.of(context).equipment : S.of(context).newEquipment,
+      action: S.of(context).save,
       onAction: _save,
       children: [
         DropdownButtonFormField<String>(
           initialValue: equipmentId ?? '_new',
-          decoration: const InputDecoration(labelText: 'Kind'),
+          decoration: InputDecoration(labelText: S.of(context).kind),
           items: [
             for (final e in widget.equipment.entries)
               DropdownMenuItem(
@@ -686,39 +689,39 @@ final class _InstanceSheetState extends State<InstanceSheet> {
                 child: Text('${at(e.value, ['equipment', 'name']) ?? e.key}'),
               ),
             if (!editing)
-              const DropdownMenuItem(value: '_new', child: Text('New kind…')),
+              DropdownMenuItem(
+                value: '_new',
+                child: Text(S.of(context).newKind),
+              ),
           ],
           onChanged: editing ? null : (v) => setState(() => equipmentId = v),
         ),
         if ((equipmentId ?? '_new') == '_new') ...[
           TextField(
             controller: newEquipment,
-            decoration: const InputDecoration(
-              labelText: 'Kind of equipment',
-              hintText: 'e.g. Olympic barbell, Adjustable dumbbell',
+            decoration: InputDecoration(
+              labelText: S.of(context).kindOfEquipment,
+              hintText: S.of(context).kindHint,
             ),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Interchangeable'),
-            subtitle: const Text(
-              'Any one of these counts as the same for history and '
-              'progression, e.g. standard plates or kettlebells.',
-            ),
+            title: Text(S.of(context).interchangeable),
+            subtitle: Text(S.of(context).interchangeableNote),
             value: interchangeable,
             onChanged: (v) => setState(() => interchangeable = v),
           ),
         ],
         TextField(
           controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Name (optional)',
-            hintText: 'e.g. Garage bar',
+          decoration: InputDecoration(
+            labelText: S.of(context).nameOptional,
+            hintText: S.of(context).nameOptionalHint,
           ),
         ),
         DropdownButtonFormField<String?>(
           initialValue: gym,
-          decoration: const InputDecoration(labelText: 'Where'),
+          decoration: InputDecoration(labelText: S.of(context).where),
           items: [
             for (final g in widget.gyms)
               DropdownMenuItem(
@@ -727,16 +730,19 @@ final class _InstanceSheetState extends State<InstanceSheet> {
                   '${at(g, ['gym', 'name']) ?? at(g, ['gym', 'id'])}',
                 ),
               ),
-            const DropdownMenuItem(value: null, child: Text('Not at a gym')),
+            DropdownMenuItem(value: null, child: Text(S.of(context).notAtGym)),
           ],
           onChanged: (v) => setState(() => gym = v),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: 10),
         SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'plates', label: Text('Plates')),
-            ButtonSegment(value: 'selector', label: Text('Settings')),
-            ButtonSegment(value: 'none', label: Text('Neither')),
+          segments: [
+            ButtonSegment(value: 'plates', label: Text(S.of(context).plates)),
+            ButtonSegment(
+              value: 'selector',
+              label: Text(S.of(context).settings),
+            ),
+            ButtonSegment(value: 'none', label: Text(S.of(context).neither)),
           ],
           selected: {mode},
           showSelectedIcon: false,
@@ -744,7 +750,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
         ),
         const SizedBox(height: 6),
         SegmentedButton<String>(
-          segments: const [
+          segments: [
             ButtonSegment(value: 'kg', label: Text('kg')),
             ButtonSegment(value: 'lb', label: Text('lb')),
           ],
@@ -766,33 +772,40 @@ final class _InstanceSheetState extends State<InstanceSheet> {
       children: [
         DropdownButton<String>(
           value: tareKind,
-          items: const [
-            DropdownMenuItem(value: 'bar', child: Text('Bar')),
-            DropdownMenuItem(value: 'handle', child: Text('Handle')),
+          items: [
+            DropdownMenuItem(value: 'bar', child: Text(S.of(context).bar)),
+            DropdownMenuItem(
+              value: 'handle',
+              child: Text(S.of(context).handle),
+            ),
           ],
           onChanged: (v) => setState(() => tareKind = v ?? 'bar'),
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: DecimalField(controller: tare, label: 'Mass', suffix: unit),
+          child: DecimalField(
+            controller: tare,
+            label: S.of(context).mass,
+            suffix: unit,
+          ),
         ),
       ],
     ),
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Loaded on two sides'),
-      subtitle: const Text('Plates go on in matching pairs.'),
+      title: Text(S.of(context).loadedTwoSides),
+      subtitle: Text(S.of(context).matchingPairs),
       value: sides == 2,
       onChanged: (v) => setState(() => sides = v ? 2 : 1),
     ),
-    const Text('Plates (total count, both sides together)'),
+    Text(S.of(context).platesTotalCount),
     for (final (i, p) in plates.indexed)
       Row(
         children: [
           Expanded(
             child: DecimalField(
               controller: p.mass,
-              label: 'Plate',
+              label: S.of(context).plate,
               suffix: unit,
             ),
           ),
@@ -802,11 +815,11 @@ final class _InstanceSheetState extends State<InstanceSheet> {
             child: TextField(
               controller: p.count,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Count'),
+              decoration: InputDecoration(labelText: S.of(context).count),
             ),
           ),
           IconButton(
-            tooltip: 'Remove plate',
+            tooltip: S.of(context).removePlate,
             icon: const Icon(Icons.close),
             onPressed: () => setState(() => plates.removeAt(i).dispose()),
           ),
@@ -817,7 +830,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
       child: TextButton.icon(
         onPressed: () => setState(() => plates.add(_PlateRow())),
         icon: const Icon(Icons.add),
-        label: const Text('Add plate'),
+        label: Text(S.of(context).addPlate),
       ),
     ),
   ];
@@ -825,8 +838,11 @@ final class _InstanceSheetState extends State<InstanceSheet> {
   List<Widget> _selectorFields() => _keepTicks
       ? [
           Muted(
-            'This has ${(at(_old, ['scale', 'ticks']) as List?)?.length ?? 0} '
-            'individually marked settings; they are kept as they are.',
+            S
+                .of(context)
+                .keepsTicks(
+                  (at(_old, ['scale', 'ticks']) as List?)?.length ?? 0,
+                ),
           ),
         ]
       : [
@@ -835,7 +851,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
               Expanded(
                 child: DecimalField(
                   controller: start,
-                  label: 'Lowest',
+                  label: S.of(context).lowest_,
                   suffix: unit,
                 ),
               ),
@@ -843,7 +859,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
               Expanded(
                 child: DecimalField(
                   controller: step,
-                  label: 'Step',
+                  label: S.of(context).step,
                   suffix: unit,
                 ),
               ),
@@ -853,15 +869,14 @@ final class _InstanceSheetState extends State<InstanceSheet> {
                 child: TextField(
                   controller: count,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Settings'),
+                  decoration: InputDecoration(
+                    labelText: S.of(context).settings,
+                  ),
                 ),
               ),
             ],
           ),
-          const Muted(
-            'Evenly spaced settings, e.g. a dumbbell set from 2 kg in steps '
-            'of 2 kg, or a pin-selected stack.',
-          ),
+          Muted(S.of(context).selectorNote),
         ];
 }
 
@@ -899,7 +914,7 @@ final class _InstanceScreenState extends State<InstanceScreen> {
   Future<void> _calculate(String unit) async {
     final v = parseDecimal(Fmt.of(context).locale, target.text.trim());
     if (v == null) {
-      setState(() => problem = 'Enter a target load.');
+      setState(() => problem = S.of(context).enterTargetLoad);
       return;
     }
     try {
@@ -944,7 +959,7 @@ final class _InstanceScreenState extends State<InstanceScreen> {
           title: Text('${i['name'] ?? eq?['name'] ?? i['id']}'),
           actions: [
             IconButton(
-              tooltip: 'Edit',
+              tooltip: S.of(context).edit,
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => showModalBottomSheet<void>(
                 context: context,
@@ -970,24 +985,24 @@ final class _InstanceScreenState extends State<InstanceScreen> {
                 children: [
                   Text(
                     '${eq?['name'] ?? i['equipmentId']}'
-                    '${eq?['interchangeable'] == true ? ' (interchangeable)' : ''}',
+                    '${eq?['interchangeable'] == true ? S.of(context).interchangeableSuffix : ''}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                   Muted(
                     gymRow == null
-                        ? 'Not at a gym'
-                        : 'At ${at(gymRow, ['gym', 'name'])}',
+                        ? S.of(context).notAtGym
+                        : S.of(context).atGym('${at(gymRow, ['gym', 'name'])}'),
                   ),
                   Text(loadingSummary(f, i)),
-                  Muted('Revision ${row['revision']}'),
+                  Muted(S.of(context).revision(row['revision'] ?? '')),
                   if (gymRow != null && siblings.length > 1)
                     Align(
                       alignment: Alignment.centerLeft,
                       child: preferred
-                          ? const Pill('preferred here')
+                          ? Pill(S.of(context).preferredHere)
                           : TextButton(
                               onPressed: () => _prefer(gymRow, i),
-                              child: const Text('Prefer this one here'),
+                              child: Text(S.of(context).preferThisHere),
                             ),
                     ),
                 ],
@@ -995,7 +1010,7 @@ final class _InstanceScreenState extends State<InstanceScreen> {
             ),
             if (i['loading'] != null)
               SectionCard(
-                title: 'Plate calculator',
+                title: S.of(context).plateCalculator,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1004,14 +1019,14 @@ final class _InstanceScreenState extends State<InstanceScreen> {
                         Expanded(
                           child: DecimalField(
                             controller: target,
-                            label: 'Target load',
+                            label: S.of(context).targetLoad,
                             suffix: unit,
                           ),
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
                           onPressed: () => _calculate(unit),
-                          child: const Text('Calculate'),
+                          child: Text(S.of(context).calculate),
                         ),
                       ],
                     ),
@@ -1035,13 +1050,13 @@ final class _InstanceScreenState extends State<InstanceScreen> {
     return [
       const SizedBox(height: 8),
       Text(switch (status) {
-        'exact' => 'Exactly ${_m(f, plan['target'])}:',
-        'nearest' => '${_m(f, plan['target'])} is not possible; nearest:',
-        'missing-inventory' =>
-          'Not enough plates for ${_m(f, plan['target'])}; nearest lower:',
-        'below-components' =>
-          '${_m(f, plan['target'])} is below the ${_m(f, plan['tareMass'])} '
-              'bar or handle:',
+        'exact' => f.s.exactly(_m(f, plan['target'])),
+        'nearest' => f.s.notPossibleNearest(_m(f, plan['target'])),
+        'missing-inventory' => f.s.notEnoughFor(_m(f, plan['target'])),
+        'below-components' => f.s.belowTare(
+          _m(f, plan['target']),
+          _m(f, plan['tareMass']),
+        ),
         _ => status,
       }),
       for (final a in arrangements)
@@ -1054,9 +1069,9 @@ final class _InstanceScreenState extends State<InstanceScreen> {
                 Text(
                   '${_m(f, a['totalMass'])}'
                   '${a['relation'] == 'nearest-lower'
-                      ? ' (lower)'
+                      ? f.s.lowerSuffix
                       : a['relation'] == 'nearest-higher'
-                      ? ' (higher)'
+                      ? f.s.higherSuffix
                       : ''}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -1069,14 +1084,16 @@ final class _InstanceScreenState extends State<InstanceScreen> {
 
   static List<Widget> _sideLines(Fmt f, List sides) {
     if (sides.length == 1) {
-      return [Text('Load: ${_plates(f, (sides.single as Map)['plates'])}')];
+      return [Text(f.s.loadLine(_plates(f, (sides.single as Map)['plates'])))];
     }
     if (_sameSides(sides)) {
-      return [Text('Each side: ${_plates(f, (sides.first as Map)['plates'])}')];
+      return [
+        Text(f.s.eachSideLine(_plates(f, (sides.first as Map)['plates']))),
+      ];
     }
     return [
       for (final s in sides)
-        Text('Side ${(s as Map)['side']}: ${_plates(f, s['plates'])}'),
+        Text(f.s.sideLine((s as Map)['side'] ?? '', _plates(f, s['plates']))),
     ];
   }
 
@@ -1085,7 +1102,7 @@ final class _InstanceScreenState extends State<InstanceScreen> {
 
   static String _plates(Fmt f, Object? plates) {
     final list = (plates as List?) ?? const [];
-    if (list.isEmpty) return 'no plates';
+    if (list.isEmpty) return f.s.noPlates;
     return [
       for (final p in list) '${(p as Map)['count']} × ${_m(f, p['mass'])}',
     ].join(', ');
@@ -1150,11 +1167,11 @@ final class _SetupNoteSheetState extends State<SetupNoteSheet> {
 
   void _save({bool remove = false}) {
     if (exercise == null) {
-      setState(() => problem = 'Choose the exercise.');
+      setState(() => problem = S.of(context).chooseExercise);
       return;
     }
     if (!remove && note.text.trim().isEmpty) {
-      setState(() => problem = 'Write the note, or remove it.');
+      setState(() => problem = S.of(context).writeNote);
       return;
     }
     final notes = <String, Object?>{..._notes};
@@ -1172,7 +1189,7 @@ final class _SetupNoteSheetState extends State<SetupNoteSheet> {
     if (notes.isNotEmpty) gym['setupNotes'] = notes;
     saveAndClose(
       context,
-      remove ? 'Setup note removed' : 'Setup note saved',
+      remove ? S.of(context).setupNoteRemoved : S.of(context).setupNoteSaved,
       (p) => p.write('gym publish', {
         'gym': gym,
         'expectedRevision': widget.gym['revision'],
@@ -1189,17 +1206,20 @@ final class _SetupNoteSheetState extends State<SetupNoteSheet> {
     final sorted = choices.entries.toList()
       ..sort((a, b) => a.value.compareTo(b.value));
     return EntrySheet(
-      title:
-          'Setup note at ${at(widget.gym, ['gym', 'name']) ?? at(widget.gym, ['gym', 'id'])}',
-      action: 'Save',
+      title: S
+          .of(context)
+          .setupNoteAt(
+            '${at(widget.gym, ['gym', 'name']) ?? at(widget.gym, ['gym', 'id'])}',
+          ),
+      action: S.of(context).save,
       onAction: _save,
       children: [
         if (sorted.isEmpty)
-          const Muted('No exercises yet: publish a workout or catalog entry.')
+          Muted(S.of(context).noExercisesYet)
         else
           DropdownButtonFormField<String>(
             initialValue: exercise,
-            decoration: const InputDecoration(labelText: 'Exercise'),
+            decoration: InputDecoration(labelText: S.of(context).exercise),
             items: [
               for (final e in sorted)
                 DropdownMenuItem(value: e.key, child: Text(e.value)),
@@ -1210,21 +1230,19 @@ final class _SetupNoteSheetState extends State<SetupNoteSheet> {
         TextField(
           controller: note,
           maxLines: 3,
-          decoration: const InputDecoration(
-            labelText: 'Note',
-            hintText: 'e.g. Rack pins at 9, bench on the third mark',
+          decoration: InputDecoration(
+            labelText: S.of(context).note,
+            hintText: S.of(context).noteHint,
             border: OutlineInputBorder(),
           ),
         ),
-        const Muted(
-          'Shown with that exercise when a workout starts at this gym.',
-        ),
+        Muted(S.of(context).noteShownNote),
         if (widget.exercise != null)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => _save(remove: true),
-              child: const Text('Remove note'),
+              child: Text(S.of(context).removeNote),
             ),
           ),
         if (problem != null) ProblemText(problem!),

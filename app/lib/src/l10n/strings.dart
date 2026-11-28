@@ -798,6 +798,89 @@ abstract class S {
   String get atWorkOrSchool;
   String get inLeisure;
   String get use;
+
+  // Gyms and equipment (gyms.dart).
+  String get oneSide;
+  String rangeSettings(String from, String to, String step);
+  String tickSettings(int count, String unit);
+  String get noLoadSettings;
+  String get noGymsYet;
+  String get editGym;
+  String get noEquipmentHere;
+  String get preferred;
+  String get setupNote;
+  String get gym;
+  String get equipment;
+  String get equipmentHint;
+  String get nameGym;
+  String get gymAdded;
+  String get gymUpdated;
+  String get newGym;
+  String get gymNameHint;
+  String get nameKind;
+  String get enterTare;
+  String get plateNeedsMassCount;
+  String get addOnePlate;
+  String get enterSelector;
+  String get equipmentAdded;
+  String get equipmentUpdated;
+  String get newEquipment;
+  String get kind;
+  String get newKind;
+  String get kindOfEquipment;
+  String get kindHint;
+  String get interchangeable;
+  String get interchangeableNote;
+  String get nameOptional;
+  String get nameOptionalHint;
+  String get settings;
+  String get neither;
+  String get bar;
+  String get handle;
+  String get loadedTwoSides;
+  String get matchingPairs;
+  String get platesTotalCount;
+  String get plate;
+  String get removePlate;
+  String get addPlate;
+  String keepsTicks(int count);
+  String get lowest_;
+  String get step;
+  String get selectorNote;
+  String get enterTargetLoad;
+  String get edit;
+  String get preferredHere;
+  String get preferThisHere;
+  String get plateCalculator;
+  String get targetLoad;
+  String get calculate;
+  String exactly(String mass);
+  String notPossibleNearest(String mass);
+  String notEnoughFor(String mass);
+  String belowTare(String mass, String tare);
+  String get lowerSuffix;
+  String get higherSuffix;
+  String loadLine(String plates);
+  String eachSideLine(String plates);
+  String sideLine(Object side, String plates);
+  String get noPlates;
+  String get chooseExercise;
+  String get writeNote;
+  String get setupNoteRemoved;
+  String get setupNoteSaved;
+  String setupNoteAt(String gym);
+  String get noExercisesYet;
+  String get exercise;
+  String get note;
+  String get noteHint;
+  String get noteShownNote;
+  String get removeNote;
+
+  // Gyms additions.
+  String atGym(String name);
+
+  // Gyms additions 2.
+  String get interchangeableSuffix;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -1143,4 +1143,101 @@ final class StringsEn extends S {
   String get atWorkOrSchool => 'At work or school';
   String get inLeisure => 'In leisure time';
   String get use => 'Use';
+
+  // Gyms and equipment (gyms.dart).
+  String get oneSide => 'one side';
+  String rangeSettings(String from, String to, String step) =>
+      '$from–$to in steps of $step';
+  String tickSettings(int count, String unit) => '$count settings ($unit)';
+  String get noLoadSettings => 'no load settings';
+  String get noGymsYet =>
+      'No gyms or equipment yet. Add the places you train and the bars, '
+      'dumbbells and machines there; the plate calculator and sessions '
+      'then use what is actually available.';
+  String get editGym => 'Edit gym';
+  String get noEquipmentHere => 'No equipment here yet.';
+  String get preferred => 'preferred';
+  String get setupNote => 'Setup note';
+  String get gym => 'Gym';
+  String get equipment => 'Equipment';
+  String get equipmentHint => 'a bar, a pair of dumbbells, a machine…';
+  String get nameGym => 'Give the gym a name.';
+  String get gymAdded => 'Gym added';
+  String get gymUpdated => 'Gym updated';
+  String get newGym => 'New gym';
+  String get gymNameHint => 'e.g. Home, City gym';
+  String get nameKind => 'Name the kind of equipment.';
+  String get enterTare => 'Enter the bar or handle mass (0 if none).';
+  String get plateNeedsMassCount => 'Each plate needs a mass and a count.';
+  String get addOnePlate => 'Add at least one plate.';
+  String get enterSelector => 'Enter the lowest setting, step and count.';
+  String get equipmentAdded => 'Equipment added';
+  String get equipmentUpdated => 'Equipment updated';
+  String get newEquipment => 'New equipment';
+  String get kind => 'Kind';
+  String get newKind => 'New kind…';
+  String get kindOfEquipment => 'Kind of equipment';
+  String get kindHint => 'e.g. Olympic barbell, Adjustable dumbbell';
+  String get interchangeable => 'Interchangeable';
+  String get interchangeableNote =>
+      'Any one of these counts as the same for history and progression, '
+      'e.g. standard plates or kettlebells.';
+  String get nameOptional => 'Name (optional)';
+  String get nameOptionalHint => 'e.g. Garage bar';
+  String get settings => 'Settings';
+  String get neither => 'Neither';
+  String get bar => 'Bar';
+  String get handle => 'Handle';
+  String get loadedTwoSides => 'Loaded on two sides';
+  String get matchingPairs => 'Plates go on in matching pairs.';
+  String get platesTotalCount => 'Plates (total count, both sides together)';
+  String get plate => 'Plate';
+  String get removePlate => 'Remove plate';
+  String get addPlate => 'Add plate';
+  String keepsTicks(int count) =>
+      'This has $count individually marked settings; they are kept as '
+      'they are.';
+  String get lowest_ => 'Lowest';
+  String get step => 'Step';
+  String get selectorNote =>
+      'Evenly spaced settings, e.g. a dumbbell set from 2 kg in steps of '
+      '2 kg, or a pin-selected stack.';
+  String get enterTargetLoad => 'Enter a target load.';
+  String get edit => 'Edit';
+  String get preferredHere => 'preferred here';
+  String get preferThisHere => 'Prefer this one here';
+  String get plateCalculator => 'Plate calculator';
+  String get targetLoad => 'Target load';
+  String get calculate => 'Calculate';
+  String exactly(String mass) => 'Exactly $mass:';
+  String notPossibleNearest(String mass) => '$mass is not possible; nearest:';
+  String notEnoughFor(String mass) =>
+      'Not enough plates for $mass; nearest lower:';
+  String belowTare(String mass, String tare) =>
+      '$mass is below the $tare bar or handle:';
+  String get lowerSuffix => ' (lower)';
+  String get higherSuffix => ' (higher)';
+  String loadLine(String plates) => 'Load: $plates';
+  String eachSideLine(String plates) => 'Each side: $plates';
+  String sideLine(Object side, String plates) => 'Side $side: $plates';
+  String get noPlates => 'no plates';
+  String get chooseExercise => 'Choose the exercise.';
+  String get writeNote => 'Write the note, or remove it.';
+  String get setupNoteRemoved => 'Setup note removed';
+  String get setupNoteSaved => 'Setup note saved';
+  String setupNoteAt(String gym) => 'Setup note at $gym';
+  String get noExercisesYet =>
+      'No exercises yet: publish a workout or catalog entry.';
+  String get exercise => 'Exercise';
+  String get note => 'Note';
+  String get noteHint => 'e.g. Rack pins at 9, bench on the third mark';
+  String get noteShownNote =>
+      'Shown with that exercise when a workout starts at this gym.';
+  String get removeNote => 'Remove note';
+
+  // Gyms additions.
+  String atGym(String name) => 'At $name';
+
+  // Gyms additions 2.
+  String get interchangeableSuffix => ' (interchangeable)';
 }
