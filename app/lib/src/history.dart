@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
 
@@ -79,10 +81,7 @@ Map<String, Object?> importedPoint(Map p) => {
 double _value(Map<String, Object?> point) =>
     double.parse('${at(point, ['actual', 'value'])}');
 
-String _pretty(String id) {
-  final t = id.replaceAll('-', ' ');
-  return t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
-}
+String _pretty(String id) => prettyId(id);
 
 /// Everything with finished history, grouped per exercise as done.
 Future<List<ExerciseHistory>> exerciseHistories(ProfileClient p) async {
@@ -113,47 +112,45 @@ Future<List<ExerciseHistory>> exerciseHistories(ProfileClient p) async {
   return list;
 }
 
-/// The exercise names from the catalog, else the id made readable.
-Future<Map<String, String>> exerciseNames(ProfileClient p) async => {
-  for (final r in await p.call<List<Object?>>('exercise list'))
-    '${at(r, ['exercise', 'id'])}':
-        '${at(r, ['exercise', 'name']) ?? _pretty('${at(r, ['exercise', 'id'])}')}',
-};
-
 /// The Train tab's list of exercises with history.
 final class ProgressCard extends StatelessWidget {
   const ProgressCard({super.key});
 
-  static Future<(List<ExerciseHistory>, Map<String, String>)> _load(
+  static Future<(List<ExerciseHistory>, CatalogNames)> _load(
     ProfileClient p,
-  ) async => (await exerciseHistories(p), await exerciseNames(p));
+  ) async => (await exerciseHistories(p), await CatalogNames.load(p));
 
   @override
   Widget build(BuildContext context) =>
-      ProfileLoader<(List<ExerciseHistory>, Map<String, String>)>(
+      ProfileLoader<(List<ExerciseHistory>, CatalogNames)>(
         load: _load,
         builder: (context, data) {
           final (list, names) = data;
           final f = Fmt.of(context);
+          final s = S.of(context);
           return SectionCard(
-            title: 'Progress',
+            title: s.progress,
             child: list.isEmpty
-                ? const EmptyNote(
-                    'Finished workouts show up here per exercise.',
-                  )
+                ? EmptyNote(s.progressEmpty)
                 : Column(
                     children: [
                       for (final h in list)
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(names[h.exercise] ?? _pretty(h.exercise)),
+                          title: Text(names.exercise(context, h.exercise)),
                           subtitle: Text(
                             [
                               if (h.context['implementation'] != null)
-                                _pretty('${h.context['implementation']}'),
+                                names.implementation(
+                                  context,
+                                  '${h.context['implementation']}',
+                                ),
                               if (h.context['equipment'] != null)
-                                _pretty('${h.context['equipment']}'),
-                              if (h.imported) 'imported',
+                                names.equipment(
+                                  context,
+                                  '${h.context['equipment']}',
+                                ),
+                              if (h.imported) s.imported,
                             ].join(' · '),
                           ),
                           trailing: h.latestTop == null
@@ -172,7 +169,7 @@ final class ProgressCard extends StatelessWidget {
                             MaterialPageRoute<void>(
                               builder: (_) => ExerciseHistoryScreen(
                                 history: h,
-                                name: names[h.exercise] ?? _pretty(h.exercise),
+                                name: names.exercise(context, h.exercise),
                               ),
                             ),
                           ),
@@ -251,9 +248,9 @@ final class ExerciseHistoryScreen extends StatelessWidget {
           ProfileLoader<List<Map<String, Object?>>>(
             load: _records,
             builder: (context, groups) => SectionCard(
-              title: 'Records',
+              title: f.s.records,
               child: groups.isEmpty
-                  ? const EmptyNote('No records yet.')
+                  ? EmptyNote(f.s.noRecords)
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -281,10 +278,7 @@ final class ExerciseHistoryScreen extends StatelessWidget {
                             ),
                           ),
                         const SizedBox(height: 4),
-                        const Muted(
-                          'Best within this exercise as done, compared only '
-                          'with sets at the same reps.',
-                        ),
+                        Muted(f.s.recordsNote),
                       ],
                     ),
             ),
@@ -308,12 +302,12 @@ final class ExerciseHistoryScreen extends StatelessWidget {
     final reps = at(held, ['reps', 'value']);
     final role = at(g, ['context', 'role']);
     final roleText = [
-      if (role != null && role != 'work') ' ($role)',
-      if (at(g, ['context', 'imported']) == true) ' · imported',
+      if (role != null && role != 'work') ' (${f.s.role('$role')})',
+      if (at(g, ['context', 'imported']) == true) ' · ${f.s.imported}',
     ].join();
-    if (reps != null) return 'Best at ${f.number(reps)} reps$roleText';
-    if (held.isEmpty) return 'Best$roleText';
-    return 'Best at ${held.entries.map((e) => f.quantity(e.value, digits: 3)).join(', ')}$roleText';
+    if (reps != null) return '${f.s.bestAt(f.s.reps(f.number(reps)))}$roleText';
+    if (held.isEmpty) return '${f.s.best}$roleText';
+    return '${f.s.bestAt(held.entries.map((e) => f.quantity(e.value, digits: 3)).join(', '))}$roleText';
   }
 
   static String _localDate(Object? instant) {
@@ -341,10 +335,10 @@ final class ExerciseHistoryScreen extends StatelessWidget {
       ..sort((a, b) => '${a['startedAt']}'.compareTo('${b['startedAt']}'));
     final role = c['role'] == null || c['role'] == 'work'
         ? ''
-        : ' · ${c['role']}';
+        : ' · ${f.s.role('${c['role']}')}';
     return SectionCard(
       title: c['imported'] == true
-          ? 'Imported · ${c['namespace']}$role'
+          ? '${f.s.importedSeries('${c['namespace']}')}$role'
           : '${_pretty('${c['templateId']}')} · ${_pretty('${c['slotId']}')}$role',
       trailing: Muted('${series['unit']}'),
       child: Column(
@@ -353,7 +347,7 @@ final class ExerciseHistoryScreen extends StatelessWidget {
           if (sessions.length > 1)
             LineChart(values: [for (final p in sessions) _value(p)], height: 90)
           else
-            const Muted('One workout so far; a chart needs two.'),
+            Muted(f.s.oneWorkoutSoFar),
           const SizedBox(height: 8),
           for (final p in sessions.reversed.take(10))
             Padding(
@@ -378,7 +372,7 @@ final class ExerciseHistoryScreen extends StatelessWidget {
                       ].join(' '),
                     ),
                   ),
-                  Muted('${count['${p['sessionId']}']} sets'),
+                  Muted(f.s.sets(count['${p['sessionId']}'] ?? 0)),
                 ],
               ),
             ),

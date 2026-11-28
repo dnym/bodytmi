@@ -5,8 +5,10 @@ import 'package:bodytmi_locale/bodytmi_locale.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
 import 'gym_start.dart';
+import 'l10n/strings.dart';
 import 'progression_review.dart';
 import 'set_clock.dart';
 import 'set_equipment.dart';
@@ -67,6 +69,7 @@ final class _SessionScreenState extends State<SessionScreen>
   Map<String, Object?>? execution;
   SetClock? clock;
   String? gymLabel;
+  CatalogNames names = CatalogNames.empty;
   Object? error;
   bool busy = false;
   Timer? _tick;
@@ -127,9 +130,20 @@ final class _SessionScreenState extends State<SessionScreen>
           gymLabel = label;
         });
         await _settle();
+        _loadNames();
       }
     } catch (e) {
       if (mounted) setState(() => error = e);
+    }
+  }
+
+  /// Display names from the catalog, after the session is on screen.
+  Future<void> _loadNames() async {
+    try {
+      final catalog = await CatalogNames.load(profile);
+      if (mounted) setState(() => names = catalog);
+    } on BodyTmiException {
+      return; // readable identifiers stay
     }
   }
 
@@ -277,23 +291,21 @@ final class _SessionScreenState extends State<SessionScreen>
     final c = clock;
     final cur = _current;
     if (c == null || cur == null) return;
+    final s = S.of(context);
     final asPlanned = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: const Text("Time's up"),
-        content: const Text(
-          'The measured time is recorded. Log the rest of the set as '
-          'planned, or enter what you did?',
-        ),
+        title: Text(s.timesUp),
+        content: Text(s.timesUpBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Enter result'),
+            child: Text(s.enterResult),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('As planned'),
+            child: Text(s.asPlanned),
           ),
         ],
       ),
@@ -307,7 +319,7 @@ final class _SessionScreenState extends State<SessionScreen>
         isScrollControlled: true,
         builder: (context) => _SetSheet(
           set: {...(cur['set']! as Map<String, Object?>), 'status': 'review'},
-          label: '${_slotTitle(slotId)} · review',
+          label: s.reviewOf(_slotTitle(slotId)),
           slot: _slot(slotId),
           omit: {'${c.clock['metric']}'},
         ),
@@ -407,14 +419,15 @@ final class _SessionScreenState extends State<SessionScreen>
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     final f = Fmt.of(context);
+    final s = S.of(context);
     final started = DateTime.tryParse('${session!['startedAt']}');
     final elapsed = started == null ? null : DateTime.now().difference(started);
     final current = _currentEffort == null
         ? _planned.firstOrNull
         : _sets.where((s) => s['id'] == _currentEffort).firstOrNull;
     final slots = <String, List<Map<String, Object?>>>{};
-    for (final s in _sets) {
-      slots.putIfAbsent(s['slot']! as String, () => []).add(s);
+    for (final set in _sets) {
+      slots.putIfAbsent(set['slot']! as String, () => []).add(set);
     }
     return Scaffold(
       appBar: AppBar(
@@ -426,10 +439,10 @@ final class _SessionScreenState extends State<SessionScreen>
             Text(
               [
                 _finished
-                    ? 'Finished'
+                    ? s.finished
                     : elapsed == null
-                    ? 'In progress'
-                    : 'In progress · ${_clock(elapsed)} elapsed',
+                    ? s.inProgressPlain
+                    : s.inProgressElapsed(_clock(elapsed)),
                 if (gymLabel != null) gymLabel,
               ].join(' · '),
               style: TextStyle(
@@ -484,17 +497,17 @@ final class _SessionScreenState extends State<SessionScreen>
                         ],
                       ),
                     ),
-                  for (final s in sets)
+                  for (final set in sets)
                     _SetRow(
-                      set: s,
-                      label: _setLabel(s),
-                      current: identical(s, current),
+                      set: set,
+                      label: _setLabel(set),
+                      current: identical(set, current),
                       fmt: f,
-                      onDone: busy || s['status'] != 'planned'
+                      onDone: busy || set['status'] != 'planned'
                           ? null
-                          : () => _logSet(s, const {'acceptSuggested': true}),
-                      onTap: busy ? null : () => _openSet(s, slotId),
-                      note: _setNote(f, s, current: identical(s, current)),
+                          : () => _logSet(set, const {'acceptSuggested': true}),
+                      onTap: busy ? null : () => _openSet(set, slotId),
+                      note: _setNote(f, set, current: identical(set, current)),
                     ),
                 ],
               ),
@@ -518,34 +531,27 @@ final class _SessionScreenState extends State<SessionScreen>
       s as Map<String, Object?>,
   ].where((s) => s['id'] == id).firstOrNull;
 
-  String _slotTitle(String id) {
-    final exercise = '${_slot(id)?['exercise'] ?? id}'.replaceAll('-', ' ');
-    return exercise.isEmpty
-        ? exercise
-        : '${exercise[0].toUpperCase()}${exercise.substring(1)}';
-  }
+  String _slotTitle(String id) =>
+      names.exercise(context, '${_slot(id)?['exercise'] ?? id}');
 
   String _slotTag(String id) {
     final slot = _slot(id);
     final instance = at(session, ['loadInputs', id, 'instance', 'snapshot']);
     return [
-      slot?['implementation'],
-      instance is Map
-          ? '${instance['name'] ?? instance['id']}'
-          : session?['gym'] != null && slot?['equipment'] != null
-          ? 'no equipment recorded'
-          : slot?['equipment'],
-    ].whereType<String>().map((s) => s.replaceAll('-', ' ')).join(' · ');
+      if (slot?['implementation'] case final String i)
+        names.implementation(context, i),
+      if (instance is Map)
+        '${instance['name'] ?? instance['id']}'
+      else if (session?['gym'] != null && slot?['equipment'] != null)
+        S.of(context).noEquipmentRecorded
+      else if (slot?['equipment'] case final String e)
+        names.equipment(context, e),
+    ].join(' · ');
   }
 
   String _setLabel(Map<String, Object?> s) {
     final ordinal = (s['ordinal'] as int? ?? 0) + 1;
-    return switch (s['role']) {
-      'warmup' => 'W$ordinal',
-      'backoff' => 'B$ordinal',
-      'drop' => 'D$ordinal',
-      _ => '$ordinal',
-    };
+    return '${S.of(context).setRolePrefix('${s['role']}')}$ordinal';
   }
 
   Future<void> _openSet(Map<String, Object?> set, String slotId) async {
@@ -555,7 +561,7 @@ final class _SessionScreenState extends State<SessionScreen>
       isScrollControlled: true,
       builder: (context) => _SetSheet(
         set: set,
-        label: '${_slotTitle(slotId)} · set ${_setLabel(set)}',
+        label: S.of(context).setOf(_slotTitle(slotId), _setLabel(set)),
         slot: _slot(slotId),
         plates:
             set['status'] == 'completed' &&
@@ -652,7 +658,9 @@ final class _SessionScreenState extends State<SessionScreen>
 
   String? _setNote(Fmt f, Map<String, Object?> set, {required bool current}) {
     if (set['loadArrangement'] case final Map arrangement) {
-      return 'Plates: ${plateText(f, arrangement, instanceOf(session!, set))}';
+      return f.s.platesNote(
+        plateText(f, arrangement, instanceOf(session!, set)),
+      );
     }
     final instance = instanceOf(session!, set);
     final binding = at(session, [
@@ -664,9 +672,9 @@ final class _SessionScreenState extends State<SessionScreen>
     final missing = set['unavailablePlates'];
     final other = [
       if (set['performedOn'] != null && instance?.id != binding)
-        'On ${instance?.snapshot['name'] ?? instance?.id}',
+        f.s.onInstance('${instance?.snapshot['name'] ?? instance?.id}'),
       if (missing is List && missing.isNotEmpty)
-        'Missing ${missingText(f, missing)}',
+        f.s.missingNote(missingText(f, missing)),
     ].join(' · ');
     if (!current || set['status'] != 'planned') {
       return other.isEmpty ? null : other;
@@ -733,10 +741,10 @@ final class _SessionScreenState extends State<SessionScreen>
       final nearest = [
         for (final x in (r['settings'] as List?) ?? const [])
           if ((x as Map)['setId'] == set['id'])
-            '${metricLabel('${x['metric']}')} '
-                '${((x['settings'] as List?) ?? const []).map((q) => f.quantity((q as Map)['entered'] ?? q, digits: 3)).join(' or ')}',
+            '${f.s.metric('${x['metric']}')} '
+                '${((x['settings'] as List?) ?? const []).map((q) => f.quantity((q as Map)['entered'] ?? q, digits: 3)).join(' ${f.s.or} ')}',
       ];
-      if (nearest.isNotEmpty) _show('Nearest available: ${nearest.join(', ')}');
+      if (nearest.isNotEmpty) _show(f.s.nearestAvailable(nearest.join(', ')));
     } on BodyTmiException catch (e) {
       _show(e.message);
       await _reload();
@@ -750,6 +758,7 @@ final class _SessionScreenState extends State<SessionScreen>
   Widget _status() {
     final cur = _current;
     final c = clock;
+    final s = S.of(context);
     Widget big(String text, String sub) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -765,10 +774,12 @@ final class _SessionScreenState extends State<SessionScreen>
       if (c == null) {
         return Row(
           children: [
-            Expanded(child: big('Rest', 'continue when ready')),
-            TextButton(
-              onPressed: busy ? null : _continueRest,
-              child: const Text('Continue'),
+            Expanded(child: big(s.rest, s.continueWhenReady)),
+            Flexible(
+              child: TextButton(
+                onPressed: busy ? null : _continueRest,
+                child: Text(s.continueAction),
+              ),
             ),
           ],
         );
@@ -780,19 +791,23 @@ final class _SessionScreenState extends State<SessionScreen>
         children: [
           Expanded(
             child: big(
-              ready ? 'Rest ready' : 'Rest ${countdown(c.remaining ?? 0)}',
-              'of ${countdown(min)}${c.running ? '' : ' · paused'}',
+              ready ? s.restReady : s.restLeft(countdown(c.remaining ?? 0)),
+              '${s.ofTotal(countdown(min))}'
+              '${c.running ? '' : ' · ${s.pausedLower}'}',
             ),
           ),
           if (!c.running)
             IconButton(
-              tooltip: 'Resume rest',
+              tooltip: s.resumeRest,
               onPressed: busy ? null : () => c.start(),
               icon: const Icon(Icons.play_arrow),
             ),
-          TextButton(
-            onPressed: busy ? null : (ready ? _continueRest : _skipRest),
-            child: Text(ready ? 'Continue' : 'Skip rest'),
+          // Labels may be long in other languages: let them wrap.
+          Flexible(
+            child: TextButton(
+              onPressed: busy ? null : (ready ? _continueRest : _skipRest),
+              child: Text(ready ? s.continueAction : s.skipRest),
+            ),
           ),
         ],
       );
@@ -801,28 +816,30 @@ final class _SessionScreenState extends State<SessionScreen>
       if (c.status == 'awaitingConfirmation') {
         return Row(
           children: [
-            Expanded(child: big("Time's up", 'review the set')),
-            TextButton(
-              onPressed: busy ? null : _review,
-              child: const Text('Review'),
+            Expanded(child: big(s.timesUp, s.reviewTheSet)),
+            Flexible(
+              child: TextButton(
+                onPressed: busy ? null : _review,
+                child: Text(s.review),
+              ),
             ),
           ],
         );
       }
       final label = switch (c.phase) {
-        'preparation' => 'Get ready',
-        _ => 'Effort',
+        'preparation' => s.getReady,
+        _ => s.effort,
       };
       return Row(
         children: [
           Expanded(
             child: big(
               '$label ${countdown(c.remaining ?? c.elapsed)}',
-              c.running ? 'timing' : 'paused',
+              c.running ? s.timing : s.pausedLower,
             ),
           ),
           IconButton(
-            tooltip: c.running ? 'Pause' : 'Resume',
+            tooltip: c.running ? s.pause : s.resume,
             onPressed: busy ? null : () => c.running ? c.pause() : c.start(),
             icon: Icon(c.running ? Icons.pause : Icons.play_arrow),
           ),
@@ -835,18 +852,12 @@ final class _SessionScreenState extends State<SessionScreen>
         _timed(cur?['set'] as Map<String, Object?>?);
     return Row(
       children: [
-        Expanded(
-          child: Muted(
-            left == 0
-                ? 'All sets logged'
-                : '$left ${left == 1 ? 'set' : 'sets'} to go',
-          ),
-        ),
+        Expanded(child: Muted(left == 0 ? s.allSetsLogged : s.setsToGo(left))),
         if (timed)
           FilledButton.tonalIcon(
             onPressed: busy ? null : _startTimer,
             icon: const Icon(Icons.timer_outlined),
-            label: const Text('Start timer'),
+            label: Text(s.startTimer),
           ),
       ],
     );
@@ -854,24 +865,22 @@ final class _SessionScreenState extends State<SessionScreen>
 
   Future<void> _finish() async {
     final remaining = _planned.length;
+    final s = S.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Finish workout?'),
+        title: Text(s.finishWorkoutTitle),
         content: Text(
-          remaining == 0
-              ? 'Every set is logged.'
-              : '$remaining planned ${remaining == 1 ? 'set is' : 'sets are'} '
-                    'not logged and will be recorded as skipped.',
+          remaining == 0 ? s.everySetLogged : s.unloggedSkipped(remaining),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep going'),
+            child: Text(s.keepGoing),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Finish'),
+            child: Text(s.finish),
           ),
         ],
       ),
@@ -930,7 +939,7 @@ final class _BottomBar extends StatelessWidget {
             const SizedBox(width: 8),
             FilledButton(
               onPressed: busy ? null : onFinish,
-              child: const Text('Finish'),
+              child: Text(S.of(context).finish),
             ),
           ],
         ),
@@ -992,7 +1001,7 @@ final class _SetRow extends StatelessWidget {
                   child: Text(
                     switch (status) {
                       'completed' => metricsText(fmt, set['actuals']),
-                      'skipped' => 'skipped',
+                      'skipped' => S.of(context).setStatus('skipped'),
                       _ => '—',
                     },
                     style: style.copyWith(
@@ -1008,7 +1017,7 @@ final class _SetRow extends StatelessWidget {
                       : status == 'planned'
                       ? IconButton(
                           visualDensity: VisualDensity.compact,
-                          tooltip: 'Done as planned',
+                          tooltip: S.of(context).doneAsPlanned,
                           onPressed: onDone,
                           icon: Icon(
                             Icons.check_circle_outline,
@@ -1052,7 +1061,7 @@ String metricsText(Fmt f, Object? metrics) {
       '${f.quantity(mass, digits: 3)} × ${f.number((reps as Map)['value'])}'
     else ...[
       if (mass != null) f.quantity(mass, digits: 3),
-      if (reps != null) '${f.number((reps as Map)['value'])} reps',
+      if (reps != null) f.s.reps(f.number((reps as Map)['value'])),
     ],
     ...rest,
   ].join(' · ');
@@ -1155,19 +1164,17 @@ final class _SetSheetState extends State<_SetSheet> {
 
   void _save() {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     final actuals = <String, Object?>{};
     for (final e in fields.entries) {
       final text = e.value.text.text.trim();
       if (text.isEmpty) {
-        setState(
-          () => problem =
-              'Enter ${metricLabel(e.key).toLowerCase()}, or skip the set.',
-        );
+        setState(() => problem = s.enterMetricOrSkip(s.metric(e.key)));
         return;
       }
       final value = parseDecimal(locale, text);
       if (value == null) {
-        setState(() => problem = '${metricLabel(e.key)} is not a number.');
+        setState(() => problem = s.notANumber(s.metric(e.key)));
         return;
       }
       actuals[e.key] = {'value': value, 'unit': e.value.unit};
@@ -1178,6 +1185,7 @@ final class _SetSheetState extends State<_SetSheet> {
   @override
   Widget build(BuildContext context) {
     final planned = widget.set['status'] == 'planned';
+    final s = S.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -1194,13 +1202,9 @@ final class _SetSheetState extends State<_SetSheet> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          Muted(
-            planned
-                ? 'Enter what you did.'
-                : 'Correct the logged result. Nothing else changes.',
-          ),
+          Muted(planned ? s.enterWhatYouDid : s.correctResult),
           const SizedBox(height: 12),
-          if (fields.isEmpty) const Muted('This set has no numeric metrics.'),
+          if (fields.isEmpty) Muted(s.noNumericMetrics),
           for (final MapEntry(key: metric, value: field) in fields.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1210,7 +1214,7 @@ final class _SetSheetState extends State<_SetSheet> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: metricLabel(metric),
+                  labelText: s.metric(metric),
                   suffixText: field.unit,
                   border: const OutlineInputBorder(),
                 ),
@@ -1234,21 +1238,21 @@ final class _SetSheetState extends State<_SetSheet> {
                     icon: const Icon(Icons.album_outlined),
                     label: Text(
                       widget.set['loadArrangement'] == null
-                          ? 'Record plates'
-                          : 'Plates',
+                          ? s.recordPlates
+                          : s.plates,
                     ),
                   ),
                 if (widget.missingPlates)
                   OutlinedButton.icon(
                     onPressed: () => Navigator.pop(context, _Missing()),
                     icon: const Icon(Icons.remove_circle_outline),
-                    label: const Text('Missing plates'),
+                    label: Text(s.missingPlates),
                   ),
                 if (widget.otherEquipment)
                   OutlinedButton.icon(
                     onPressed: () => Navigator.pop(context, _Other()),
                     icon: const Icon(Icons.swap_horiz),
-                    label: const Text('Other equipment'),
+                    label: Text(s.otherEquipment),
                   ),
               ],
             ),
@@ -1257,12 +1261,12 @@ final class _SetSheetState extends State<_SetSheet> {
               if (planned)
                 TextButton(
                   onPressed: () => Navigator.pop(context, _Skip()),
-                  child: const Text('Skip set'),
+                  child: Text(s.skipSet),
                 ),
               const Spacer(),
               FilledButton(
                 onPressed: fields.isEmpty ? null : _save,
-                child: Text(planned ? 'Log set' : 'Save'),
+                child: Text(planned ? s.logSet : s.save),
               ),
             ],
           ),
@@ -1290,12 +1294,3 @@ String? parseDecimal(PresentationLocale locale, String text) {
   }
   return null;
 }
-
-/// A readable label for a metric id; custom metrics keep their id.
-String metricLabel(String metric) => switch (metric) {
-  'mass' => 'Weight',
-  'reps' => 'Reps',
-  'duration' => 'Duration',
-  'distance' => 'Distance',
-  _ => '${metric[0].toUpperCase()}${metric.substring(1).replaceAll('-', ' ')}',
-};

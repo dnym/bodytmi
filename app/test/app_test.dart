@@ -86,5 +86,8 @@ void main() {
     expect(find.text('No sleep logged for last night.'), findsOneWidget);
     expect(find.text('Nothing logged today.'), findsOneWidget);
     expect(find.textContaining('kcal'), findsNothing);
+    // Let the other tabs' loads finish before tearDown closes the profile.
+    await tester.pumpWidget(const SizedBox());
+    await settle(tester);
   });
 }

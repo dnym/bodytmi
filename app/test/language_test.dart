@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
+import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/gym_start.dart';
 import 'package:bodytmi_app/src/language.dart';
 import 'package:bodytmi_app/src/lock.dart';
 import 'package:bodytmi_app/src/profile.dart';
@@ -23,7 +25,7 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
     }
   }
 
@@ -64,9 +66,8 @@ void main() {
     expect(find.textContaining('kcal kvar'), findsOneWidget);
     // Material's own text follows too.
     expect(
-      MaterialLocalizations.of(
-        tester.element(find.text('VIKTTREND')),
-      ).cancelButtonLabel,
+      MaterialLocalizations.of(tester.element(find.text('VIKTTREND')))
+          .cancelButtonLabel,
       'Avbryt',
     );
 
@@ -91,5 +92,70 @@ void main() {
     await tester.runAsync(() async {
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('Swedish training: catalog names, Train tab and a workout', (
+    tester,
+  ) async {
+    late ProfileClient profile;
+    await tester.runAsync(() async {
+      profile = await ProfileClient.open(path);
+      // The starter catalog carries Swedish labels (the demo's equipment
+      // entries differ, so they are updated).
+      await profile.write('catalog apply', {
+        'document': jsonDecode(
+          File('../data/starter-catalog.json').readAsStringSync(),
+        ),
+        'onChanged': 'update',
+        'confirm': true,
+      });
+    });
+    appLanguage.value = AppLanguage.swedish;
+    try {
+      // A narrow phone: Swedish labels are longer than English ones.
+      await tester.binding.setSurfaceSize(const Size(360, 2600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      await tester.tap(find.text('Träning'));
+      await settle(tester);
+      await waitFor(tester, find.text('Starta passet'));
+      expect(find.text('Bänkpress'), findsWidgets);
+      expect(find.text('HISTORIK'), findsOneWidget);
+      expect(find.text('FRAMSTEG'), findsOneWidget);
+
+      await tester.tap(find.text('Starta passet'));
+      await settle(tester);
+      expect(find.text('Var tränar du?'), findsOneWidget);
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GymStartSheet),
+          matching: find.widgetWithText(FilledButton, 'Starta passet'),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('BÄNKPRESS'), findsOneWidget);
+      expect(find.text('11 set kvar'), findsOneWidget);
+      await tester.tap(find.byTooltip('Klart som planerat').first);
+      await settle(tester);
+      expect(find.text('av 2:00'), findsOneWidget);
+      expect(find.text('Hoppa över'), findsOneWidget);
+
+      await tester.tap(find.text('Avsluta'));
+      await settle(tester);
+      expect(
+        find.textContaining('planerade set är inte loggade'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Avsluta').last);
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('PROGRESSION'), findsOneWidget);
+      expect(find.text('Godkänn'), findsWidgets);
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+        await profile.close();
+      });
+    }
   });
 }

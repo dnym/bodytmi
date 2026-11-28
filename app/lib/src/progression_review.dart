@@ -2,28 +2,11 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'session.dart' show metricsText;
 import 'widgets.dart';
-
-const _outcomes = {
-  'increaseObjective': 'Add reps',
-  'increaseLever': 'Add weight',
-  'advance': 'Advance',
-  'hold': 'Hold',
-  'deload': 'Deload',
-  'stage': 'Next stage',
-  'failed': 'Missed',
-  'review': 'Needs review',
-  'unknown': 'Not enough data',
-  'blocked': 'At the limit',
-  'choice': 'Choose the next level',
-  'retest': 'Retest',
-};
-
-/// A readable outcome label; unknown outcomes keep their id.
-String outcomeLabel(Object? outcome) => _outcomes['$outcome'] ?? '$outcome';
 
 /// `60 kg × 9 · 3 sets`, or each set when they differ.
 String nextSetsText(Fmt f, Object? sets) {
@@ -32,7 +15,7 @@ String nextSetsText(Fmt f, Object? sets) {
   if (list.toSet().length == 1) {
     return list.length == 1
         ? list.first
-        : '${list.first} · ${list.length} sets';
+        : '${list.first} · ${f.s.sets(list.length)}';
   }
   return list.join(', ');
 }
@@ -93,7 +76,7 @@ final class ProgressionReview extends StatelessWidget {
       ProfileLoader<List<(String, Map<String, Object?>?, String?)>>(
         load: _load,
         builder: (context, rows) => SectionCard(
-          title: 'Progression',
+          title: S.of(context).progression,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -155,6 +138,7 @@ final class _DecisionRowState extends State<_DecisionRow> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = S.of(context);
     final d = widget.decision;
     final proposal = (d?['proposal'] as Map?) ?? const {};
     final status = '${d?['status'] ?? ''}';
@@ -180,8 +164,8 @@ final class _DecisionRowState extends State<_DecisionRow> {
               if (d != null)
                 Pill(
                   status == 'pending'
-                      ? outcomeLabel(proposal['outcome'])
-                      : status,
+                      ? s.outcome('${proposal['outcome']}')
+                      : s.decisionStatus(status),
                   warn: status == 'pending' && d['stale'] == true,
                 ),
             ],
@@ -191,13 +175,17 @@ final class _DecisionRowState extends State<_DecisionRow> {
             if (proposal['reason'] != null) Muted('${proposal['reason']}'),
             Text(
               status == 'declined'
-                  ? 'Targets stay as they were.'
-                  : 'Next: ${nextSetsText(f, at(d, ['resolvedState', 'nextSets']) ?? proposal['nextSets'])}',
+                  ? s.targetsStay
+                  : s.nextTargets(
+                      nextSetsText(
+                        f,
+                        at(d, ['resolvedState', 'nextSets']) ??
+                            proposal['nextSets'],
+                      ),
+                    ),
             ),
             if (status == 'pending' && d['stale'] == true)
-              const Muted(
-                'This workout was edited after the proposal; propose again.',
-              ),
+              Muted(s.editedAfterProposal),
             if (status == 'pending' && candidates.isNotEmpty)
               Wrap(
                 spacing: 6,
@@ -219,7 +207,7 @@ final class _DecisionRowState extends State<_DecisionRow> {
                       onPressed: busy
                           ? null
                           : () => _act('progression propose', const {}),
-                      child: const Text('Propose again'),
+                      child: Text(s.proposeAgain),
                     )
                   else ...[
                     TextButton(
@@ -229,7 +217,7 @@ final class _DecisionRowState extends State<_DecisionRow> {
                               'expectedVersion': d['version'],
                               'declinedAt': now,
                             }),
-                      child: const Text('Decline'),
+                      child: Text(s.decline),
                     ),
                     FilledButton(
                       onPressed:
@@ -240,7 +228,7 @@ final class _DecisionRowState extends State<_DecisionRow> {
                               'acceptedAt': now,
                               'selectedLevel': ?level,
                             }),
-                      child: const Text('Accept'),
+                      child: Text(s.accept),
                     ),
                   ],
                 ],

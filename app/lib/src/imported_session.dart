@@ -46,7 +46,7 @@ final class ImportedSessionScreen extends StatelessWidget {
       final finished = DateTime.tryParse('${s['finishedAt']}');
       final day = '${s['startedAt'] ?? s['date'] ?? ''}';
       return Scaffold(
-        appBar: AppBar(title: Text('${s['name'] ?? 'Imported workout'}')),
+        appBar: AppBar(title: Text('${s['name'] ?? f.s.importedWorkout}')),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
@@ -59,7 +59,7 @@ final class ImportedSessionScreen extends StatelessWidget {
                     f.clock(s['startedAt']),
                   if (started != null && finished != null)
                     f.minutes(finished.difference(started).inMinutes),
-                  'imported from $namespace',
+                  f.s.importedFrom(namespace),
                 ].join(' · '),
               ),
             ),
@@ -111,7 +111,7 @@ final class _SetRow extends StatelessWidget {
           '${f.quantity(load, digits: 3)} × ${f.number(at(count, ['value']))}'
         else ...[
           if (load != null) f.quantity(load, digits: 3),
-          if (count != null) '${f.number(at(count, ['value']))} reps',
+          if (count != null) f.s.reps(f.number(at(count, ['value']))),
         ],
         ...rest,
       ].join(' · ');
@@ -128,13 +128,17 @@ final class _SetRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 64,
-            child: Muted(role == 'work' ? 'Set ${set['ordinal']}' : '$role'),
+            child: Muted(
+              role == 'work'
+                  ? f.s.setNumber(set['ordinal']!)
+                  : f.s.role('$role'),
+            ),
           ),
           Expanded(
             child: Text(
               status == 'completed'
                   ? actual
-                  : '${target.isEmpty ? '' : '$target · '}$status',
+                  : '${target.isEmpty ? '' : '$target · '}${f.s.setStatus('$status')}',
               style: status == 'completed'
                   ? null
                   : TextStyle(color: Theme.of(context).disabledColor),

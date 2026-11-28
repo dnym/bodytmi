@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
 
@@ -40,7 +41,7 @@ String plateText(Fmt f, Map arrangement, InstanceRef? instance) {
       ? 2
       : 1;
   final plates = (arrangement['plates'] as List?) ?? const [];
-  if (plates.isEmpty) return 'bar only';
+  if (plates.isEmpty) return f.s.barOnly;
   final unit =
       at(plates.first, ['mass', 'entered', 'unit']) ??
       at(plates.first, ['mass', 'unit']);
@@ -49,7 +50,7 @@ String plateText(Fmt f, Map arrangement, InstanceRef? instance) {
       for (var i = 0; i < ((p as Map)['count'] as int) ~/ sides; i++)
         _mass(f, p['mass']),
   ];
-  return '${parts.join(' + ')} $unit${sides == 2 ? ' each side' : ''}';
+  return '${parts.join(' + ')} $unit${sides == 2 ? f.s.eachSide : ''}';
 }
 
 /// A short loading hint from a `bodytmi-plate-plan/1` plan.
@@ -67,20 +68,26 @@ String? planHint(Fmt f, Object? plan) {
     final unit =
         at(plan, ['target', 'entered', 'unit']) ?? at(plan, ['target', 'unit']);
     return text.isEmpty
-        ? 'bar only'
-        : '${text.join(' + ')} $unit${sides.length == 2 ? ' each side' : ''}';
+        ? f.s.barOnly
+        : '${text.join(' + ')} $unit${sides.length == 2 ? f.s.eachSide : ''}';
   }
 
   final arrangements = [
     for (final a in (plan['arrangements'] as List?) ?? const []) a as Map,
   ];
   return switch (plan['status']) {
-    'exact' when arrangements.isNotEmpty => 'Load ${side(arrangements.first)}',
-    'nearest' =>
-      'Not loadable exactly: ${arrangements.map((a) => f.quantity(a['totalMass'], digits: 3)).join(' or ')}',
-    'missing-inventory' =>
-      'Not enough plates; at most ${arrangements.map((a) => f.quantity(a['totalMass'], digits: 3)).join(', ')}',
-    'below-components' => 'Below the bar or handle mass',
+    'exact' when arrangements.isNotEmpty => f.s.loadPlates(
+      side(arrangements.first),
+    ),
+    'nearest' => f.s.notLoadableExactly(
+      arrangements
+          .map((a) => f.quantity(a['totalMass'], digits: 3))
+          .join(' ${f.s.or} '),
+    ),
+    'missing-inventory' => f.s.notEnoughPlates(
+      arrangements.map((a) => f.quantity(a['totalMass'], digits: 3)).join(', '),
+    ),
+    'below-components' => f.s.belowBar,
     _ => null,
   };
 }
@@ -185,10 +192,12 @@ final class _PlatesSheetState extends State<PlatesSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Plates on ${widget.instance.snapshot['name'] ?? widget.instance.id}',
+              f.s.platesOn(
+                '${widget.instance.snapshot['name'] ?? widget.instance.id}',
+              ),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            Muted(sides == 2 ? 'Plates on each side.' : 'Plates loaded.'),
+            Muted(sides == 2 ? f.s.platesEachSide : f.s.platesLoaded),
             for (final (i, p) in stock.indexed)
               Row(
                 children: [
@@ -201,7 +210,7 @@ final class _PlatesSheetState extends State<PlatesSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Fewer ${_mass(f, p['mass'])}',
+                    tooltip: f.s.fewer(_mass(f, p['mass'])),
                     onPressed: counts[i] == 0
                         ? null
                         : () => setState(() => counts[i]--),
@@ -212,7 +221,7 @@ final class _PlatesSheetState extends State<PlatesSheet> {
                     child: Text('${counts[i]}', textAlign: TextAlign.center),
                   ),
                   IconButton(
-                    tooltip: 'More ${_mass(f, p['mass'])}',
+                    tooltip: f.s.more(_mass(f, p['mass'])),
                     onPressed: (counts[i] + 1) * sides > (p['count'] as int)
                         ? null
                         : () => setState(() => counts[i]++),
@@ -222,14 +231,11 @@ final class _PlatesSheetState extends State<PlatesSheet> {
               ),
             const SizedBox(height: 6),
             Text(
-              'Total ${f.number('$_total', digits: 3)} $unit',
+              f.s.total('${f.number('$_total', digits: 3)} $unit'),
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             if (differs)
-              Muted(
-                'The logged weight is ${f.number(logged, digits: 3)} $unit; '
-                'the stack is recorded as loaded.',
-              ),
+              Muted(f.s.loggedDiffers('${f.number(logged, digits: 3)} $unit')),
             const SizedBox(height: 8),
             Row(
               children: [
@@ -237,7 +243,7 @@ final class _PlatesSheetState extends State<PlatesSheet> {
                   TextButton(
                     onPressed: () =>
                         Navigator.pop(context, const PlateArrangement(null)),
-                    child: const Text('Clear'),
+                    child: Text(f.s.clear),
                   ),
                 const Spacer(),
                 FilledButton(
@@ -259,7 +265,7 @@ final class _PlatesSheetState extends State<PlatesSheet> {
                       ],
                     }),
                   ),
-                  child: const Text('Save'),
+                  child: Text(f.s.save),
                 ),
               ],
             ),
@@ -380,24 +386,23 @@ final class _MissingPlatesSheetState extends State<MissingPlatesSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Missing plates · ${widget.instance.snapshot['name'] ?? widget.instance.id}',
+              f.s.missingPlatesOn(
+                '${widget.instance.snapshot['name'] ?? widget.instance.id}',
+              ),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
-            const Muted(
-              'How many of each declared plate are not there today, in '
-              'total. Loading hints and nearest weights use the rest.',
-            ),
+            Muted(f.s.missingPlatesNote),
             for (final (i, p) in stock.indexed)
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       '${f.quantity((p['mass'] as Map)['entered'] ?? p['mass'], digits: 3)}'
-                      ' (of ${p['count']})',
+                      '${f.s.ofCount(p['count']!)}',
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Fewer missing ${_mass(f, p['mass'])}',
+                    tooltip: f.s.fewerMissing(_mass(f, p['mass'])),
                     onPressed: missing[i] == 0
                         ? null
                         : () => setState(() => missing[i]--),
@@ -408,7 +413,7 @@ final class _MissingPlatesSheetState extends State<MissingPlatesSheet> {
                     child: Text('${missing[i]}', textAlign: TextAlign.center),
                   ),
                   IconButton(
-                    tooltip: 'More missing ${_mass(f, p['mass'])}',
+                    tooltip: f.s.moreMissing(_mass(f, p['mass'])),
                     onPressed: missing[i] >= (p['count'] as int) || _left <= 1
                         ? null
                         : () => setState(() => missing[i]++),
@@ -418,7 +423,7 @@ final class _MissingPlatesSheetState extends State<MissingPlatesSheet> {
               ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Also the remaining sets of this exercise'),
+              title: Text(f.s.alsoRemainingSets),
               value: remaining,
               onChanged: (v) => setState(() => remaining = v),
             ),
@@ -439,7 +444,7 @@ final class _MissingPlatesSheetState extends State<MissingPlatesSheet> {
                         },
                   ], remaining: remaining),
                 ),
-                child: const Text('Save'),
+                child: Text(f.s.save),
               ),
             ),
           ],
@@ -500,55 +505,54 @@ final class _OtherEquipmentSheetState extends State<OtherEquipmentSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Text(
-          'Other equipment',
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
-        ),
-        const Muted(
-          'Record that this set is done on other equipment of the same '
-          'kind. Targets keep their unit; the nearest settings on it count '
-          'as following them.',
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: const Text('Also the remaining sets of this exercise'),
-          value: remaining,
-          onChanged: (v) => setState(() => remaining = v),
-        ),
-        if (options == null)
-          const Padding(
-            padding: EdgeInsets.all(16),
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (options!.isEmpty)
-          const EmptyNote('No other equipment of this kind is published.')
-        else
-          for (final i in options!)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text('${i['name'] ?? i['id']}'),
-              subtitle: Text(
-                i['gym'] == null
-                    ? 'Not at a gym'
-                    : gyms['${i['gym']}'] ?? '${i['gym']}',
-              ),
-              onTap: () => Navigator.pop(
-                context,
-                OtherChoice('${i['id']}', remaining: remaining),
-              ),
-            ),
-        if (widget.performedOn != null)
-          TextButton(
-            onPressed: () => Navigator.pop(context, const OtherChoice(null)),
-            child: const Text('Back to the session equipment'),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            s.otherEquipment,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
-      ],
-    ),
-  );
+          Muted(s.otherEquipmentNote),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.alsoRemainingSets),
+            value: remaining,
+            onChanged: (v) => setState(() => remaining = v),
+          ),
+          if (options == null)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (options!.isEmpty)
+            EmptyNote(s.noOtherEquipment)
+          else
+            for (final i in options!)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text('${i['name'] ?? i['id']}'),
+                subtitle: Text(
+                  i['gym'] == null
+                      ? s.notAtGym
+                      : gyms['${i['gym']}'] ?? '${i['gym']}',
+                ),
+                onTap: () => Navigator.pop(
+                  context,
+                  OtherChoice('${i['id']}', remaining: remaining),
+                ),
+              ),
+          if (widget.performedOn != null)
+            TextButton(
+              onPressed: () => Navigator.pop(context, const OtherChoice(null)),
+              child: Text(s.backToSessionEquipment),
+            ),
+        ],
+      ),
+    );
+  }
 }

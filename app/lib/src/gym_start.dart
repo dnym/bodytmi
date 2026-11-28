@@ -1,7 +1,9 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'widgets.dart';
@@ -73,6 +75,7 @@ final class _GymStartSheetState extends State<GymStartSheet> {
   final unbound = <String>{};
   bool makeDefault = false;
   Map<String, Object?>? check;
+  CatalogNames catalog = CatalogNames.empty;
   String? problem;
   bool _loaded = false;
 
@@ -101,6 +104,13 @@ final class _GymStartSheetState extends State<GymStartSheet> {
         if (gym != null && !latest.containsKey(gym)) gym = null;
       });
       await _check();
+      // Display names only; the sheet works without them.
+      try {
+        final loaded = await CatalogNames.load(profile);
+        if (mounted) setState(() => catalog = loaded);
+      } on BodyTmiException {
+        return;
+      }
     }();
   }
 
@@ -134,8 +144,7 @@ final class _GymStartSheetState extends State<GymStartSheet> {
     final slot = [
       for (final s in (widget.workout['slots'] as List?) ?? const []) s as Map,
     ].where((s) => s['id'] == slotId).firstOrNull;
-    final e = '${slot?['exercise'] ?? slotId}'.replaceAll('-', ' ');
-    return e.isEmpty ? e : '${e[0].toUpperCase()}${e.substring(1)}';
+    return catalog.exercise(context, '${slot?['exercise'] ?? slotId}');
   }
 
   bool get _ready => gym == null || check?['ready'] == true;
@@ -146,6 +155,7 @@ final class _GymStartSheetState extends State<GymStartSheet> {
       for (final s in (check?['slots'] as List?) ?? const [])
         s as Map<String, Object?>,
     ];
+    final s = S.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -158,9 +168,9 @@ final class _GymStartSheetState extends State<GymStartSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'Where are you training?',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            Text(
+              s.whereTraining,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -181,7 +191,7 @@ final class _GymStartSheetState extends State<GymStartSheet> {
                     },
                   ),
                 ChoiceChip(
-                  label: const Text('No gym'),
+                  label: Text(s.noGym),
                   selected: gym == null,
                   onSelected: (_) => setState(() {
                     gym = null;
@@ -191,29 +201,24 @@ final class _GymStartSheetState extends State<GymStartSheet> {
               ],
             ),
             if (gym == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Muted(
-                  'Without a gym no equipment is recorded; history and '
-                  'progression treat the session as before.',
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Muted(s.noGymNote),
               ),
-            for (final s in slots)
-              if (s['status'] != 'none') _slotRow(s),
+            for (final slot in slots)
+              if (slot['status'] != 'none') _slotRow(slot),
             if (gym != null && gym != widget.runGym)
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Use this gym by default for this program'),
+                title: Text(s.useGymByDefault),
                 value: makeDefault,
                 onChanged: (v) => setState(() => makeDefault = v),
               ),
             if (problem != null) ProblemText(problem!),
             if (!_ready && check != null)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
-                child: Muted(
-                  'Choose the equipment marked above, or train without it.',
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Muted(s.chooseEquipmentNote),
               ),
             const SizedBox(height: 8),
             Align(
@@ -230,7 +235,7 @@ final class _GymStartSheetState extends State<GymStartSheet> {
                         ),
                       )
                     : null,
-                child: const Text('Start workout'),
+                child: Text(s.startThisWorkout),
               ),
             ),
           ],
@@ -244,10 +249,11 @@ final class _GymStartSheetState extends State<GymStartSheet> {
     final status = '${s['status']}';
     final title = _exercise(slotId);
     String name(Object? id) => names['$id'] ?? '$id';
+    final t = S.of(context);
     final Widget detail = switch (status) {
       'bound' || 'explicit' || 'preferred' => Muted(
         '${name(s['instanceId'])}'
-        '${status == 'preferred' ? ' (preferred)' : ''}',
+        '${status == 'preferred' ? t.preferredSuffix : ''}',
       ),
       'ambiguous' => Wrap(
         spacing: 6,
@@ -265,25 +271,25 @@ final class _GymStartSheetState extends State<GymStartSheet> {
       ),
       'missing' => Row(
         children: [
-          const Expanded(child: Muted('None at this gym.')),
+          Expanded(child: Muted(t.noneAtGym)),
           TextButton(
             onPressed: () {
               setState(() => unbound.add(slotId));
               _check();
             },
-            child: const Text('Train without it'),
+            child: Text(t.trainWithout),
           ),
         ],
       ),
       'unbound' => Row(
         children: [
-          const Expanded(child: Muted('Without equipment')),
+          Expanded(child: Muted(t.withoutEquipment)),
           TextButton(
             onPressed: () {
               setState(() => unbound.remove(slotId));
               _check();
             },
-            child: const Text('Undo'),
+            child: Text(t.undo),
           ),
         ],
       ),
@@ -303,8 +309,8 @@ final class _GymStartSheetState extends State<GymStartSheet> {
                 ),
               ),
               if (status == 'ambiguous' && bindings[slotId] == null)
-                const Pill('choose', warn: true),
-              if (status == 'missing') const Pill('missing', warn: true),
+                Pill(t.pillChoose, warn: true),
+              if (status == 'missing') Pill(t.pillMissing, warn: true),
             ],
           ),
           detail,

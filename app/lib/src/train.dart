@@ -1,18 +1,21 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
 import 'gym_start.dart';
 import 'history.dart';
 import 'imported_session.dart';
+import 'l10n/strings.dart';
 import 'program_start.dart';
 import 'profile.dart';
 import 'session.dart';
 import 'widgets.dart';
 
 final class _TrainData {
-  _TrainData(this.next, this.history, this.gymNames);
+  _TrainData(this.next, this.history, this.gymNames, this.names);
   final Map<String, String> gymNames;
+  final CatalogNames names;
   final List<
     ({
       Map<String, Object?> run,
@@ -74,7 +77,12 @@ final class TrainScreen extends StatelessWidget {
         '${at(r, ['gym', 'id'])}':
             '${at(r, ['gym', 'name']) ?? at(r, ['gym', 'id'])}',
     };
-    return _TrainData(next, history.take(20).toList(), gymNames);
+    return _TrainData(
+      next,
+      history.take(20).toList(),
+      gymNames,
+      await CatalogNames.load(p),
+    );
   }
 
   /// The workout with each progressing slot's targets replaced by what its
@@ -129,13 +137,14 @@ final class TrainScreen extends StatelessWidget {
     load: _load,
     builder: (context, data) {
       final f = Fmt.of(context);
+      final s = S.of(context);
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           if (data.next.isEmpty)
-            const SectionCard(
-              title: 'Next workout',
-              child: EmptyNote('No active program.'),
+            SectionCard(
+              title: s.nextWorkout,
+              child: EmptyNote(s.noActiveProgram),
             ),
           Align(
             alignment: Alignment.centerLeft,
@@ -145,12 +154,12 @@ final class TrainScreen extends StatelessWidget {
                   ? FilledButton.icon(
                       onPressed: () => openProgramStart(context),
                       icon: const Icon(Icons.add),
-                      label: const Text('Start a program'),
+                      label: Text(s.startProgram),
                     )
                   : TextButton.icon(
                       onPressed: () => openProgramStart(context),
                       icon: const Icon(Icons.add),
-                      label: const Text('Start another program'),
+                      label: Text(s.startAnotherProgram),
                     ),
             ),
           ),
@@ -180,7 +189,12 @@ final class TrainScreen extends StatelessWidget {
                       child: Row(
                         children: [
                           Expanded(
-                            child: Text(_title('${(slot as Map)['exercise']}')),
+                            child: Text(
+                              data.names.exercise(
+                                context,
+                                '${(slot as Map)['exercise']}',
+                              ),
+                            ),
                           ),
                           Muted(_targets(f, slot['targets'])),
                         ],
@@ -196,8 +210,8 @@ final class TrainScreen extends StatelessWidget {
                     ),
                     child: Text(
                       n.run['currentSessionId'] != null
-                          ? 'Resume workout'
-                          : 'Start workout',
+                          ? s.resumeThisWorkout
+                          : s.startThisWorkout,
                     ),
                   ),
                 ],
@@ -205,21 +219,21 @@ final class TrainScreen extends StatelessWidget {
             ),
           const ProgressCard(),
           SectionCard(
-            title: 'History',
+            title: s.history,
             child: data.history.isEmpty
-                ? const EmptyNote('No finished workouts yet.')
+                ? EmptyNote(s.noFinishedWorkouts)
                 : Column(
                     children: [
-                      for (final s in data.history)
+                      for (final h in data.history)
                         InkWell(
-                          onTap: () => s['imported'] == true
+                          onTap: () => h['imported'] == true
                               ? openImportedSession(
                                   context,
-                                  '${s['namespace']}',
-                                  '${s['sourceId']}',
+                                  '${h['namespace']}',
+                                  '${h['sourceId']}',
                                 )
-                              : openSession(context, '${s['id']}'),
-                          child: _HistoryRow(s),
+                              : openSession(context, '${h['id']}'),
+                          child: _HistoryRow(h),
                         ),
                     ],
                   ),
@@ -228,10 +242,6 @@ final class TrainScreen extends StatelessWidget {
       );
     },
   );
-
-  static String _title(String id) => id.isEmpty
-      ? id
-      : '${id[0].toUpperCase()}${id.substring(1).replaceAll('-', ' ')}';
 
   static String _targets(Fmt f, Object? targets) {
     if (targets is! Map) return '';
@@ -259,10 +269,12 @@ final class _HistoryRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '${s['name'] ?? 'Imported workout'}',
+                  '${s['name'] ?? f.s.importedWorkout}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Muted('${s['sets']} sets · imported from ${s['namespace']}'),
+                Muted(
+                  f.s.importedSets(s['sets'] as int? ?? 0, '${s['namespace']}'),
+                ),
               ],
             ),
           ),
@@ -299,7 +311,9 @@ final class _HistoryRow extends StatelessWidget {
                       '${s['id']}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
-                Muted('$done of ${sets.length} sets · ${f.minutes(minutes)}'),
+                Muted(
+                  '${f.s.setsOf(done, sets.length)} · ${f.minutes(minutes)}',
+                ),
               ],
             ),
           ),

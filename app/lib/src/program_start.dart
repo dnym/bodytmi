@@ -4,8 +4,10 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
 import 'gyms.dart' show freeId;
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'session.dart' show parseDecimal;
@@ -77,19 +79,16 @@ final class ProgramStartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Start a program')),
+    appBar: AppBar(title: Text(S.of(context).startProgram)),
     body: ProfileLoader<_StartData>(
       load: _load,
       builder: (context, d) => ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
           SectionCard(
-            title: 'Your programs',
+            title: S.of(context).yourPrograms,
             child: d.programs.isEmpty
-                ? const EmptyNote(
-                    'No programs yet. Fill in a blueprint below, or publish '
-                    'one with the CLI.',
-                  )
+                ? EmptyNote(S.of(context).noProgramsYet)
                 : Column(
                     children: [
                       for (final p in d.programs)
@@ -98,7 +97,9 @@ final class ProgramStartScreen extends StatelessWidget {
                           title: Text(
                             '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}',
                           ),
-                          subtitle: Text('Revision ${p['revision']}'),
+                          subtitle: Text(
+                            S.of(context).revision(p['revision']!),
+                          ),
                           trailing: FilledButton.tonal(
                             onPressed: () => showModalBottomSheet<void>(
                               context: context,
@@ -112,14 +113,14 @@ final class ProgramStartScreen extends StatelessWidget {
                                 clock: clock,
                               ),
                             ),
-                            child: const Text('Start'),
+                            child: Text(S.of(context).start),
                           ),
                         ),
                     ],
                   ),
           ),
           SectionCard(
-            title: 'Blueprints',
+            title: S.of(context).blueprints,
             child: d.blueprints.isEmpty
                 ? _CatalogImport()
                 : Column(
@@ -184,17 +185,13 @@ final class _CatalogImportState extends State<_CatalogImport> {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Muted(
-        'The starter catalog adds well-established exercises and gym '
-        'equipment, and blueprints such as GZCLP, with their sources. '
-        'Nothing in your profile is changed or removed.',
-      ),
+      Muted(S.of(context).starterCatalogNote),
       const SizedBox(height: 8),
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.tonal(
           onPressed: busy ? null : _import,
-          child: const Text('Add the starter catalog'),
+          child: Text(S.of(context).addStarterCatalog),
         ),
       ),
       if (problem != null) ProblemText(problem!),
@@ -236,6 +233,7 @@ final class _StartRunSheetState extends State<StartRunSheet> {
   Future<void> _start() async {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     try {
       await ProfileScope.of(context).write('run create', {
         'id': freeId(widget.programId, widget.takenRuns, fallback: 'run'),
@@ -248,7 +246,9 @@ final class _StartRunSheetState extends State<StartRunSheet> {
       navigator.pop();
       if (widget.popScreen) navigator.pop();
       navigator.pop();
-      messenger.showSnackBar(SnackBar(content: Text('${widget.name} started')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(s.programStarted(widget.name))),
+      );
     } on BodyTmiException catch (e) {
       setState(() => problem = e.message);
     }
@@ -262,21 +262,21 @@ final class _StartRunSheetState extends State<StartRunSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'Start ${widget.name}',
+          S.of(context).startWorkout(widget.name),
           style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Start over when it ends'),
+          title: Text(S.of(context).startOverWhenEnds),
           value: loop,
           onChanged: (v) => setState(() => loop = v),
         ),
         if (widget.gyms.isNotEmpty)
           DropdownButtonFormField<String?>(
             initialValue: gym,
-            decoration: const InputDecoration(labelText: 'Usual gym'),
+            decoration: InputDecoration(labelText: S.of(context).usualGym),
             items: [
-              const DropdownMenuItem(value: null, child: Text('None')),
+              DropdownMenuItem(value: null, child: Text(S.of(context).none)),
               for (final g in widget.gyms)
                 DropdownMenuItem(
                   value: '${at(g, ['gym', 'id'])}',
@@ -291,7 +291,10 @@ final class _StartRunSheetState extends State<StartRunSheet> {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
-          child: FilledButton(onPressed: _start, child: const Text('Start')),
+          child: FilledButton(
+            onPressed: _start,
+            child: Text(S.of(context).start),
+          ),
         ),
       ],
     ),
@@ -328,7 +331,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
   final text = <String, TextEditingController>{};
   final units = <String, String>{};
   final picked = <String, String>{};
-  Map<String, String> catalogNames = const {};
+  CatalogNames catalogNames = CatalogNames.empty;
   Set<String> takenNames = const {};
   String? problem;
   bool busy = false;
@@ -360,17 +363,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
     }
     final profile = ProfileScope.of(context);
     () async {
-      final names = <String, String>{};
-      for (final (command, key) in [
-        ('equipment list', 'equipment'),
-        ('exercise list', 'exercise'),
-        ('implementation list', 'implementation'),
-      ]) {
-        for (final r in await profile.call<List<Object?>>(command)) {
-          final e = (r! as Map)[key] as Map;
-          names['${e['id']}'] = '${e['name'] ?? e['id']}';
-        }
-      }
+      final names = await CatalogNames.load(profile);
       final instances = {
         for (final r in await profile.call<List<Object?>>(
           'blueprint instances',
@@ -411,6 +404,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
 
   Future<void> _create() async {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     final choices = <String, Object?>{};
     for (final c in _choices) {
       final id = '${c['id']}';
@@ -420,7 +414,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
           final t = text[id]!.text.trim();
           if (t.isEmpty) {
             if (c['default'] == null) {
-              setState(() => problem = 'Enter $label.');
+              setState(() => problem = s.enterField(label));
               return;
             }
             continue;
@@ -428,7 +422,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
           if (c['kind'] == 'integer') {
             final n = int.tryParse(t);
             if (n == null) {
-              setState(() => problem = '$label is a whole number.');
+              setState(() => problem = s.wholeNumber(label));
               return;
             }
             choices[id] = n;
@@ -436,7 +430,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
           }
           final v = parseDecimal(locale, t);
           if (v == null) {
-            setState(() => problem = '$label is not a number.');
+            setState(() => problem = s.notANumber(label));
             return;
           }
           choices[id] = c['kind'] == 'number'
@@ -446,7 +440,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
           if (picked[id] case final v?) {
             choices[id] = v;
           } else if (c['default'] == null) {
-            setState(() => problem = 'Choose $label.');
+            setState(() => problem = s.chooseField(label));
             return;
           }
       }
@@ -507,7 +501,9 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  hintText: c['default'] == null ? 'Required' : null,
+                  hintText: c['default'] == null
+                      ? S.of(context).required
+                      : null,
                   border: const OutlineInputBorder(),
                 ),
               ),
@@ -531,7 +527,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
             ),
         ],
       ),
-      'plates' => Muted('$label: set this in the CLI.'),
+      'plates' => Muted(S.of(context).setInCli(label)),
       _ => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -541,7 +537,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
             children: [
               for (final o in _options(c))
                 ChoiceChip(
-                  label: Text(catalogNames[o] ?? o),
+                  label: Text(catalogNames.any(context, o)),
                   selected: picked[id] == o,
                   onSelected: (_) => setState(() => picked[id] = o),
                 ),
@@ -575,7 +571,7 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
         for (final g in widget.gyms) '${at(g, ['gym', 'id'])}',
       ];
     }
-    return catalogNames.keys.toList()..sort();
+    return catalogNames.ids.toList()..sort();
   }
 
   @override
@@ -591,20 +587,17 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
               if (_bp['notes'] != null) Text('${_bp['notes']}'),
               if (_bp['source'] != null) ...[
                 const SizedBox(height: 6),
-                Muted('Source: ${_bp['source']}'),
+                Muted(S.of(context).source('${_bp['source']}')),
               ],
             ],
           ),
         ),
         SectionCard(
-          title: 'Your choices',
+          title: S.of(context).yourChoices,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Muted(
-                'Starting weights and steps are yours to choose; defaults '
-                'come from the blueprint.',
-              ),
+              Muted(S.of(context).choicesNote),
               for (final c in _choices) _choice(c),
             ],
           ),
@@ -613,13 +606,10 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
         const SizedBox(height: 8),
         FilledButton(
           onPressed: busy || _unsupported ? null : _create,
-          child: const Text('Create the program'),
+          child: Text(S.of(context).createProgram),
         ),
         const SizedBox(height: 4),
-        const Muted(
-          'Creates its workouts and progression rules in your profile, then '
-          'asks how to start it.',
-        ),
+        Muted(S.of(context).createProgramNote),
       ],
     ),
   );

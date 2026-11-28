@@ -161,6 +161,165 @@ abstract class S {
   String get enterPassphraseInstead;
   String get unlockWithPassphrase;
   String get noDeviceKey;
+
+  // Shared training words (session.dart, history.dart, ...).
+  String get or;
+  String metric(String id);
+  String reps(String count);
+  String sets(int count);
+  String setsOf(int done, int total);
+  String role(String role);
+  String setStatus(String status);
+  String get imported;
+  String get importedWorkout;
+  String importedFrom(String namespace);
+  String importedSeries(String namespace);
+  String setNumber(Object ordinal);
+
+  // Train tab (train.dart).
+  String get startProgram;
+  String get startAnotherProgram;
+  String get resumeThisWorkout;
+  String get startThisWorkout;
+  String get history;
+  String get noFinishedWorkouts;
+  String importedSets(int sets, String namespace);
+
+  // Session (session.dart).
+  String get finished;
+  String get inProgressPlain;
+  String inProgressElapsed(String elapsed);
+  String get timesUp;
+  String get timesUpBody;
+  String get enterResult;
+  String get asPlanned;
+  String reviewOf(String title);
+  String get noEquipmentRecorded;
+  String setRolePrefix(String role);
+  String setOf(String title, String label);
+  String platesNote(String plates);
+  String onInstance(String name);
+  String missingNote(String plates);
+  String nearestAvailable(String settings);
+  String get rest;
+  String get continueWhenReady;
+  String get continueAction;
+  String get restReady;
+  String restLeft(String time);
+  String get pausedLower;
+  String get resumeRest;
+  String get skipRest;
+  String get reviewTheSet;
+  String get review;
+  String get getReady;
+  String get effort;
+  String get timing;
+  String get pause;
+  String get resume;
+  String get allSetsLogged;
+  String setsToGo(int count);
+  String get startTimer;
+  String get finishWorkoutTitle;
+  String get everySetLogged;
+  String unloggedSkipped(int count);
+  String get keepGoing;
+  String get finish;
+  String get doneAsPlanned;
+  String get enterWhatYouDid;
+  String get correctResult;
+  String get noNumericMetrics;
+  String enterMetricOrSkip(String metric);
+  String notANumber(String label);
+  String get recordPlates;
+  String get plates;
+  String get missingPlates;
+  String get otherEquipment;
+  String get skipSet;
+  String get logSet;
+
+  // Progression review (progression_review.dart).
+  String get progression;
+  String outcome(String id);
+  String decisionStatus(String status);
+  String get targetsStay;
+  String nextTargets(String sets);
+  String get editedAfterProposal;
+  String get proposeAgain;
+  String get decline;
+  String get accept;
+
+  // Gym at start (gym_start.dart).
+  String get whereTraining;
+  String get noGym;
+  String get noGymNote;
+  String get useGymByDefault;
+  String get chooseEquipmentNote;
+  String get preferredSuffix;
+  String get noneAtGym;
+  String get trainWithout;
+  String get withoutEquipment;
+  String get undo;
+  String get pillChoose;
+  String get pillMissing;
+
+  // Plates and equipment per set (set_equipment.dart).
+  String get barOnly;
+  String get eachSide;
+  String loadPlates(String plates);
+  String notLoadableExactly(String totals);
+  String notEnoughPlates(String totals);
+  String get belowBar;
+  String platesOn(String name);
+  String get platesEachSide;
+  String get platesLoaded;
+  String fewer(String mass);
+  String more(String mass);
+  String total(String mass);
+  String loggedDiffers(String mass);
+  String get clear;
+  String missingPlatesOn(String name);
+  String get missingPlatesNote;
+  String ofCount(Object count);
+  String fewerMissing(String mass);
+  String moreMissing(String mass);
+  String get alsoRemainingSets;
+  String get otherEquipmentNote;
+  String get noOtherEquipment;
+  String get notAtGym;
+  String get backToSessionEquipment;
+
+  // Starting programs (program_start.dart).
+  String get yourPrograms;
+  String get noProgramsYet;
+  String revision(Object number);
+  String get start;
+  String get blueprints;
+  String get starterCatalogNote;
+  String get addStarterCatalog;
+  String programStarted(String name);
+  String get startOverWhenEnds;
+  String get usualGym;
+  String get none;
+  String enterField(String label);
+  String wholeNumber(String label);
+  String chooseField(String label);
+  String get required;
+  String setInCli(String label);
+  String source(String source);
+  String get yourChoices;
+  String get choicesNote;
+  String get createProgram;
+  String get createProgramNote;
+
+  // Progress and records (history.dart).
+  String get progress;
+  String get progressEmpty;
+  String get records;
+  String get noRecords;
+  String get recordsNote;
+  String bestAt(String held);
+  String get best;
+  String get oneWorkoutSoFar;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
@@ -182,3 +341,9 @@ final class _Delegate extends LocalizationsDelegate<S> {
 /// `count` with the singular or plural form; English and Swedish share the
 /// rule "one is singular".
 String plural(int count, String one, String other) => count == 1 ? one : other;
+
+/// An identifier made readable: `bench-press` → `Bench press`.
+String prettyId(String id) {
+  final t = id.replaceAll('-', ' ');
+  return t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
+}

@@ -105,7 +105,7 @@ void main() {
     await open(tester, demo: false);
     try {
       await tester.tap(find.text('Train'));
-      await settle(tester);
+      await waitFor(tester, find.text('Start a program'));
       await tester.tap(find.text('Start a program'));
       await waitFor(tester, find.text('Add the starter catalog'));
       await settle(tester);
