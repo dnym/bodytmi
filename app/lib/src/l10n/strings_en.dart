@@ -813,4 +813,217 @@ final class StringsEn extends S {
   String get started => 'Started';
   String get ended => 'Ended';
   String get stillIll => 'Still ill? Use today and extend it later.';
+
+  // Practices (practice.dart).
+  String practicePhase(String id) => switch (id) {
+    'inhale' => 'Inhale',
+    'hold-in' => 'Hold',
+    'exhale' => 'Exhale',
+    'hold-out' => 'Hold',
+    _ => prettyId(id),
+  };
+  String practiceKind(String id) => switch (id) {
+    'breathing' => 'breathing',
+    'meditation' => 'meditation',
+    'practice' => 'practice',
+    _ => id.replaceAll('-', ' '),
+  };
+  String boxBreathingName(Object seconds) =>
+      'Box breathing ($seconds s per side)';
+  String get inProgressTitle => 'In progress';
+  String get boxBreathing => 'Box breathing';
+  String get boxBreathingNote =>
+      'Equal inhale, hold, exhale and hold, five minutes a day (Balban et '
+      'al., Cell Reports Medicine 2023).';
+  String get addBoxBreathing => 'Add box breathing';
+  String get recentSessions => 'Recent sessions';
+  String get noPracticeSessions => 'No practice sessions in two weeks.';
+  String get openEnded => 'open-ended';
+  String get logWithoutTimer => 'Log without timer';
+  String get changeTiming => 'Change timing';
+  String get beforeYouStart => 'Before you start';
+  String get minutesEndingNow => 'Minutes, ending now';
+  String get log => 'Log';
+  String get low => 'low';
+  String get high => 'high';
+  String get abandonTitle => 'Abandon this practice?';
+  String get nothingRecorded => 'Nothing is recorded for it.';
+  String get abandon => 'Abandon';
+  String get interrupted => 'Interrupted';
+  String get interruptedNote =>
+      'The app stopped while this practice was running. Recover it to keep '
+      'the time recorded so far.';
+  String get recover => 'Recover';
+  String get done => 'Done';
+  String soFar(String time) => '$time so far';
+  String left(String time) => '$time left';
+  String get notesOptional => 'Notes (optional)';
+  String saveTime(String time) => 'Save $time';
+  String get endNow => 'End now';
+  String get foregroundOnly =>
+      'Timed in the foreground only: leaving the app pauses it.';
+  String secondsPerSide(int seconds) =>
+      '$seconds s per side · one breath ${seconds * 4} s';
+  String get boxSetupNote =>
+      'The study used 5 minutes a day; 4 s per side is common. Inhale, '
+      'hold, exhale and hold are always equal.';
+
+  // Goals, routines, trials and reviews (goals.dart).
+  String metricPreset(String id) => switch (id) {
+    'steps' => 'Steps per day',
+    'body-mass' => 'Body mass (trend)',
+    'sleep-period' => 'Sleep, asleep to awake',
+    'sleep-quality' => 'Sleep quality',
+    'energy-eaten' => 'Energy eaten',
+    'protein-eaten' => 'Protein eaten',
+    'practice-minutes' => 'Practice minutes',
+    'training-sessions' => 'Training sessions',
+    'mood' => 'Mood',
+    'energy-level' => 'Energy level',
+    _ => id,
+  };
+  String metricUnit(String unit) => unit;
+  String aggregate(String id) => switch (id) {
+    'daysMet' => 'Days the target is met',
+    'mean' => 'Average over the period',
+    'latest' => 'Latest value',
+    'sum' => 'Total over the period',
+    'min' => 'Lowest day',
+    'max' => 'Highest day',
+    _ => id,
+  };
+  String goalStatus(String id) => switch (id) {
+    'met' => 'met',
+    'not-met' => 'not met',
+    'unknown' => 'unknown',
+    'active' => 'active',
+    'achieved' => 'achieved',
+    'abandoned' => 'abandoned',
+    'in-progress' => 'in progress',
+    _ => id.replaceAll('-', ' '),
+  };
+  String trialDecision(String id) => switch (id) {
+    'keep' => 'keep',
+    'adjust' => 'adjust',
+    'stop' => 'stop',
+    'unclear' => 'unclear',
+    _ => id,
+  };
+  String get addGoal => 'Add goal';
+  String get addRoutine => 'Add routine';
+  String get addTrial => 'Add trial';
+  String get addReview => 'Add review';
+  String get goals => 'Goals';
+  String get trials => 'Trials';
+  String get reviews => 'Reviews';
+  String get noReviewsYet =>
+      'No reviews yet. A review is a named set of daily measures you look '
+      'at together, e.g. every Sunday.';
+  String get fromDietPlan => 'From your diet plan';
+  String get planTarget => 'Plan target';
+  String get noGoalsYet =>
+      'No goals yet. A goal follows one daily measure over a period; days '
+      'without data are unknown, not failures.';
+  String fromDate(String day) => 'from $day';
+  String daysMetOf(Object met, Object known, Object days) =>
+      '$met of $known known days met ($days days)';
+  String noDataKnown(Object known) => 'No data yet ($known known days)';
+  String nowOver(String value, Object known) =>
+      'Now $value over $known known days';
+  String get noRoutinesYet => 'No routines yet.';
+  String get routinesNote =>
+      'Routines are done when their evidence is logged (a walk, a practice, '
+      'a weigh-in) or, for checks, when you tick them. A day not logged is '
+      'not a missed day; there are no streaks.';
+  String routinePractice(String id) => 'practice $id';
+  String routineActivity(String category) => 'activity: $category';
+  String routineLog(String measure) => 'log $measure';
+  String get tickWhenDone => 'tick when done';
+  String get noTrialsYet =>
+      'No trials yet. A trial compares a baseline period with a period of '
+      'doing something differently.';
+  String get trial => 'Trial';
+  String concluded(String decision) => 'Concluded · $decision';
+  String trialPeriods(String action, String baseline, String trial) =>
+      '$action · baseline $baseline, trial $trial';
+  String noDataDays(Object known, Object days) => 'no data ($known/$days days)';
+  String meanDays(String mean, Object known, Object days) =>
+      '$mean ($known/$days days)';
+  String baselineToTrial(String baseline, String trial) =>
+      'baseline $baseline → trial $trial';
+  String difference(String value) => ' · difference $value';
+  String get concludeEllipsis => 'Conclude…';
+  String get chooseDecision => 'Choose what you decided.';
+  String get concludeTrial => 'Conclude the trial';
+  String get conclude => 'Conclude';
+  String get goalNeedsNameTarget => 'Give the goal a name and a target value.';
+  String get goalAdded => 'Goal added';
+  String get goalUpdated => 'Goal updated';
+  String get goal => 'Goal';
+  String get newGoal => 'New goal';
+  String get goalNameHint => 'e.g. 8 000 steps';
+  String get measure => 'Measure';
+  String get judgedBy => 'Judged by';
+  String get atLeast => 'at least';
+  String get atMost => 'at most';
+  String get target => 'Target';
+  String get from => 'From';
+  String get nameRoutine => 'Give the routine a name.';
+  String get namePracticeId => 'Name the practice id, e.g. box-breathing.';
+  String get nameActivityCategory =>
+      'Name the activity category, e.g. outdoor-light.';
+  String get minutesWholeNumber => 'Minutes after waking is a whole number.';
+  String get routineAdded => 'Routine added';
+  String get newRoutine => 'New routine';
+  String get routineNameHint => 'e.g. Morning daylight walk';
+  String get tick => 'Tick';
+  String get activity => 'Activity';
+  String get practiceId => 'Practice id';
+  String get activityCategory => 'Activity category';
+  String get relativeToWaking => 'Relative to waking up';
+  String get minutesAfterWaking => 'Minutes after waking';
+  String get dueAt => 'Due at';
+  String get writeQuestion => 'Write the question and what you will change.';
+  String get chooseMeasureToCompare =>
+      'Choose at least one measure to compare.';
+  String get baselineBeforeTrial =>
+      'The baseline comes before the trial period.';
+  String get trialAdded => 'Trial added';
+  String get newTrial => 'New trial';
+  String get question => 'Question';
+  String get questionHint => 'Does an earlier last coffee help my sleep?';
+  String get whatYouChange => 'What you change during the trial';
+  String get whatYouChangeHint => 'Last coffee before 13:00';
+  String get baselineFrom => 'Baseline from';
+  String get trialFrom => 'Trial from';
+  String get trialUntil => 'Trial until';
+  String get compare => 'Compare';
+  String get trialNote =>
+      'A trial describes what happened in each period. Seasons, routines and '
+      'expectations also differ, so it is not proof of an effect.';
+  String get editReview => 'Edit review';
+  String daysCount(int count) => '$count days';
+  String noDataOnDays(Object days) => 'No data on any of $days days';
+  String meanValue(String value) => 'Mean $value';
+  String daysKnown(Object known, Object days) => '$known of $days days known';
+  String get nameReview => 'Give the review a name.';
+  String get chooseMeasure => 'Choose at least one measure.';
+  String get reviewAdded => 'Review added';
+  String get reviewUpdated => 'Review updated';
+  String get newReview => 'New review';
+  String get reviewNoun => 'Review';
+  String get reviewNameHint => 'e.g. Weekly check-in';
+  String get measures => 'Measures';
+  String alsoKept(String names) => 'Also kept: $names';
+  String get notificationsDenied =>
+      "Notifications are not allowed for BodyTMI; allow them in the "
+      "phone's settings to get reminders.";
+  String remindersScheduled(int count) => plural(
+    count,
+    '1 reminder in the next 7 days.',
+    '$count reminders in the next 7 days.',
+  );
+  String get remindRoutines => 'Remind me when routines are due';
+  String get remindNote =>
+      'On this phone only. A routine already done is not reminded.';
 }

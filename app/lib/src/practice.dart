@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'journal.dart' show RatingField;
 import 'profile.dart';
 import 'quick_entry.dart' show stamp;
@@ -24,9 +25,8 @@ final class _PracticesData {
   final List<Map<String, Object?>> sessions;
 }
 
-String _phaseLabel(String id) => id.isEmpty
-    ? id
-    : '${id[0].toUpperCase()}${id.substring(1).replaceAll('-', ' ')}';
+String _phaseLabel(BuildContext context, String id) =>
+    S.of(context).practicePhase(id);
 
 /// The ratings a practice asks at [moment] (`before` or `after`).
 List<Map<String, Object?>> _ratings(
@@ -61,7 +61,7 @@ final class PracticesScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Practices')),
+    appBar: AppBar(title: Text(S.of(context).areaPractices)),
     body: ProfileLoader<_PracticesData>(
       load: _load,
       builder: (context, d) {
@@ -75,17 +75,21 @@ final class PracticesScreen extends StatelessWidget {
           children: [
             for (final s in active)
               SectionCard(
-                title: 'In progress',
+                title: S.of(context).inProgressTitle,
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
-                        _name(d.practices, '${at(s, ['practice', 'id'])}'),
+                        _name(
+                          S.of(context),
+                          d.practices,
+                          '${at(s, ['practice', 'id'])}',
+                        ),
                       ),
                     ),
                     FilledButton(
                       onPressed: () => openPracticeRun(context, '${s['id']}'),
-                      child: const Text('Continue'),
+                      child: Text(S.of(context).continueAction),
                     ),
                   ],
                 ),
@@ -93,26 +97,23 @@ final class PracticesScreen extends StatelessWidget {
             for (final r in d.practices) _PracticeCard(revision: r, now: _now),
             if (!hasBox)
               SectionCard(
-                title: 'Box breathing',
+                title: S.of(context).boxBreathing,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Muted(
-                      'Equal inhale, hold, exhale and hold, five minutes a day '
-                      '(Balban et al., Cell Reports Medicine 2023).',
-                    ),
+                    Muted(S.of(context).boxBreathingNote),
                     const SizedBox(height: 8),
                     OutlinedButton(
                       onPressed: () => setUpBoxBreathing(context),
-                      child: const Text('Add box breathing'),
+                      child: Text(S.of(context).addBoxBreathing),
                     ),
                   ],
                 ),
               ),
             SectionCard(
-              title: 'Recent sessions',
+              title: S.of(context).recentSessions,
               child: d.sessions.isEmpty
-                  ? const EmptyNote('No practice sessions in two weeks.')
+                  ? EmptyNote(S.of(context).noPracticeSessions)
                   : Column(
                       children: [
                         for (final s in d.sessions)
@@ -127,13 +128,15 @@ final class PracticesScreen extends StatelessWidget {
                                     children: [
                                       Text(
                                         _name(
+                                          f.s,
                                           d.practices,
                                           '${at(s, ['practice', 'id'])}',
                                         ),
                                       ),
                                       Muted(
                                         '${f.shortDate('${s['startedAt']}'.substring(0, 10))}'
-                                        ' · ${f.clock(s['startedAt'])} · ${s['status']}',
+                                        ' · ${f.clock(s['startedAt'])} · '
+                                        '${f.s.practiceStatus('${s['status']}')}',
                                       ),
                                     ],
                                   ),
@@ -158,8 +161,23 @@ final class PracticesScreen extends StatelessWidget {
     ),
   );
 
-  static String _name(List<Map<String, Object?>> practices, String id) =>
-      '${practices.where((p) => at(p, ['practice', 'id']) == id).map((p) => at(p, ['practice', 'name'])).firstOrNull ?? id}';
+  static String _name(S s, List<Map<String, Object?>> practices, String id) {
+    for (final p in practices) {
+      if (at(p, ['practice', 'id']) == id) {
+        return _practiceName(s, p['practice']! as Map<String, Object?>);
+      }
+    }
+    return id;
+  }
+}
+
+/// A practice's name; box breathing's stored name is generated in English.
+String _practiceName(S s, Map<String, Object?> practice) {
+  final ms = at(practice, ['phases', 'phases', 0, 'milliseconds']);
+  if (practice['id'] == 'box-breathing' && ms is int) {
+    return s.boxBreathingName(ms ~/ 1000);
+  }
+  return '${practice['name']}';
 }
 
 final class _PracticeCard extends StatelessWidget {
@@ -176,21 +194,21 @@ final class _PracticeCard extends StatelessWidget {
     final seconds = practice['durationSeconds'] as int?;
     final phases = [
       for (final p in (at(practice, ['phases', 'phases']) as List?) ?? const [])
-        '${_phaseLabel('${(p as Map)['id']}')} ${Fmt.of(context).number((p['milliseconds'] as int) / 1000, digits: 1)} s',
+        '${_phaseLabel(context, '${(p as Map)['id']}')} ${Fmt.of(context).number((p['milliseconds'] as int) / 1000, digits: 1)} s',
     ];
     return SectionCard(
-      title: '${practice['kind'] ?? 'practice'}',
+      title: f.s.practiceKind('${practice['kind'] ?? 'practice'}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '${practice['name']}',
+            _practiceName(f.s, practice),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           Muted(
             [
               seconds == null
-                  ? 'open-ended'
+                  ? S.of(context).openEnded
                   : f.minutes((seconds / 60).round()),
               if (phases.isNotEmpty) phases.join(' · '),
             ].join(' · '),
@@ -202,13 +220,13 @@ final class _PracticeCard extends StatelessWidget {
                 child: FilledButton.icon(
                   onPressed: () => _start(context),
                   icon: const Icon(Icons.play_arrow),
-                  label: const Text('Start'),
+                  label: Text(S.of(context).start),
                 ),
               ),
               const SizedBox(width: 8),
               OutlinedButton(
                 onPressed: () => _log(context),
-                child: const Text('Log without timer'),
+                child: Text(S.of(context).logWithoutTimer),
               ),
             ],
           ),
@@ -218,7 +236,7 @@ final class _PracticeCard extends StatelessWidget {
               child: TextButton.icon(
                 onPressed: () => setUpBoxBreathing(context, current: revision),
                 icon: const Icon(Icons.tune),
-                label: const Text('Change timing'),
+                label: Text(S.of(context).changeTiming),
               ),
             ),
         ],
@@ -235,7 +253,7 @@ final class _PracticeCard extends StatelessWidget {
       before = await showDialog<Map<String, int>>(
         context: context,
         builder: (_) =>
-            _RatingsDialog(title: 'Before you start', ratings: asked),
+            _RatingsDialog(title: S.of(context).beforeYouStart, ratings: asked),
       );
       if (before == null) return;
     }
@@ -304,26 +322,26 @@ final class _MinutesDialogState extends State<_MinutesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Log without timer'),
+    title: Text(S.of(context).logWithoutTimer),
     content: TextField(
       controller: text,
       keyboardType: TextInputType.number,
-      decoration: const InputDecoration(
-        labelText: 'Minutes, ending now',
+      decoration: InputDecoration(
+        labelText: S.of(context).minutesEndingNow,
         suffixText: 'min',
       ),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(S.of(context).cancel),
       ),
       FilledButton(
         onPressed: () {
           final n = int.tryParse(text.text.trim());
           if (n != null && n > 0 && n <= 24 * 60) Navigator.pop(context, n);
         },
-        child: const Text('Log'),
+        child: Text(S.of(context).log),
       ),
     ],
   );
@@ -354,11 +372,11 @@ final class _RatingsDialogState extends State<_RatingsDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(S.of(context).cancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, Map.of(values)),
-        child: const Text('Continue'),
+        child: Text(S.of(context).continueAction),
       ),
     ],
   );
@@ -384,7 +402,7 @@ final class _RatingInputs extends StatelessWidget {
         if (r['minimum'] == 0 && r['maximum'] == 10)
           RatingField(
             label: '${r['label'] ?? r['id']}',
-            anchors: ('low', 'high'),
+            anchors: (S.of(context).low, S.of(context).high),
             value: values['${r['id']}'],
             onChanged: (v) {
               values['${r['id']}'] = v;
@@ -654,16 +672,16 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Abandon this practice?'),
-        content: const Text('Nothing is recorded for it.'),
+        title: Text(S.of(context).abandonTitle),
+        content: Text(S.of(context).nothingRecorded),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Keep going'),
+            child: Text(S.of(context).keepGoing),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Abandon'),
+            child: Text(S.of(context).abandon),
           ),
         ],
       ),
@@ -752,18 +770,15 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         children: [
           if (recover)
             SectionCard(
-              title: 'Interrupted',
+              title: S.of(context).interrupted,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Muted(
-                    'The app stopped while this practice was running. Recover '
-                    'it to keep the time recorded so far.',
-                  ),
+                  Muted(S.of(context).interruptedNote),
                   const SizedBox(height: 8),
                   FilledButton(
                     onPressed: _recover,
-                    child: const Text('Recover'),
+                    child: Text(S.of(context).recover),
                   ),
                 ],
               ),
@@ -787,10 +802,10 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
                   children: [
                     Text(
                       done
-                          ? 'Done'
+                          ? S.of(context).done
                           : phase == null
                           ? mmss(elapsed)
-                          : _phaseLabel(phase.$1),
+                          : _phaseLabel(context, phase.$1),
                       style: const TextStyle(
                         fontSize: 32,
                         fontWeight: FontWeight.w600,
@@ -803,8 +818,8 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
                       ),
                     Muted(
                       total == null
-                          ? '${mmss(elapsed)} so far'
-                          : '${mmss(max(0, total - elapsed))} left',
+                          ? S.of(context).soFar(mmss(elapsed))
+                          : S.of(context).left(mmss(max(0, total - elapsed))),
                     ),
                   ],
                 ),
@@ -824,15 +839,15 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             TextField(
               controller: notes,
               maxLines: 2,
-              decoration: const InputDecoration(
-                labelText: 'Notes (optional)',
+              decoration: InputDecoration(
+                labelText: S.of(context).notesOptional,
                 border: OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 12),
             FilledButton(
               onPressed: busy ? null : _confirm,
-              child: Text('Save ${mmss(elapsed)}'),
+              child: Text(S.of(context).saveTime(mmss(elapsed))),
             ),
           ] else ...[
             FilledButton.icon(
@@ -844,22 +859,19 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
               icon: Icon(_running ? Icons.pause : Icons.play_arrow),
               label: Text(
                 _running
-                    ? 'Pause'
+                    ? S.of(context).pause
                     : elapsed == 0
-                    ? 'Start'
-                    : 'Resume',
+                    ? S.of(context).start
+                    : S.of(context).resume,
               ),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: recover || elapsed == 0 ? null : _endNow,
-              child: const Text('End now'),
+              child: Text(S.of(context).endNow),
             ),
-            TextButton(onPressed: _abandon, child: const Text('Abandon')),
-            const Muted(
-              'Timed in the foreground only: leaving the app pauses it.',
-              align: TextAlign.center,
-            ),
+            TextButton(onPressed: _abandon, child: Text(S.of(context).abandon)),
+            Muted(S.of(context).foregroundOnly, align: TextAlign.center),
           ],
         ],
       ),
@@ -912,12 +924,12 @@ final class _BoxTimingDialogState extends State<_BoxTimingDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Box breathing'),
+    title: Text(S.of(context).boxBreathing),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('$seconds s per side · one breath ${seconds * 4} s'),
+        Text(S.of(context).secondsPerSide(seconds)),
         Slider(
           key: const ValueKey('box-seconds'),
           value: seconds.toDouble(),
@@ -937,20 +949,17 @@ final class _BoxTimingDialogState extends State<_BoxTimingDialog> {
           label: '$minutes min',
           onChanged: (v) => setState(() => minutes = v.round()),
         ),
-        const Muted(
-          'The study used 5 minutes a day; 4 s per side is common. Inhale, '
-          'hold, exhale and hold are always equal.',
-        ),
+        Muted(S.of(context).boxSetupNote),
       ],
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(S.of(context).cancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, (seconds, minutes)),
-        child: const Text('Save'),
+        child: Text(S.of(context).save),
       ),
     ],
   );

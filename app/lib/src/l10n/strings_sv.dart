@@ -824,4 +824,223 @@ final class StringsSv extends S {
   String get started => 'Började';
   String get ended => 'Slutade';
   String get stillIll => 'Fortfarande sjuk? Ange idag och förläng senare.';
+
+  // Practices (practice.dart).
+  String practicePhase(String id) => switch (id) {
+    'inhale' => 'Andas in',
+    'hold-in' => 'Håll',
+    'exhale' => 'Andas ut',
+    'hold-out' => 'Håll',
+    _ => prettyId(id),
+  };
+  String practiceKind(String id) => switch (id) {
+    'breathing' => 'andning',
+    'meditation' => 'meditation',
+    'practice' => 'övning',
+    _ => id.replaceAll('-', ' '),
+  };
+  String boxBreathingName(Object seconds) => 'Boxandning ($seconds s per sida)';
+  String get inProgressTitle => 'Pågår';
+  String get boxBreathing => 'Boxandning';
+  String get boxBreathingNote =>
+      'Lika långa in- och utandningar med uppehåll emellan, fem minuter om '
+      'dagen (Balban m.fl., Cell Reports Medicine 2023).';
+  String get addBoxBreathing => 'Lägg till boxandning';
+  String get recentSessions => 'Senaste passen';
+  String get noPracticeSessions => 'Inga övningspass på två veckor.';
+  String get openEnded => 'utan tidsgräns';
+  String get logWithoutTimer => 'Logga utan timer';
+  String get changeTiming => 'Ändra tider';
+  String get beforeYouStart => 'Innan du börjar';
+  String get minutesEndingNow => 'Minuter, som slutar nu';
+  String get log => 'Logga';
+  String get low => 'lågt';
+  String get high => 'högt';
+  String get abandonTitle => 'Avbryta övningen?';
+  String get nothingRecorded => 'Ingenting sparas för den.';
+  String get abandon => 'Avbryt övningen';
+  String get interrupted => 'Avbruten';
+  String get interruptedNote =>
+      'Appen stängdes medan övningen pågick. Återställ den för att behålla '
+      'tiden hittills.';
+  String get recover => 'Återställ';
+  String get done => 'Klar';
+  String soFar(String time) => '$time hittills';
+  String left(String time) => '$time kvar';
+  String get notesOptional => 'Anteckningar (valfritt)';
+  String saveTime(String time) => 'Spara $time';
+  String get endNow => 'Avsluta nu';
+  String get foregroundOnly =>
+      'Tiden går bara när appen är öppen: lämnar du den pausas den.';
+  String secondsPerSide(int seconds) =>
+      '$seconds s per sida · ett andetag ${seconds * 4} s';
+  String get boxSetupNote =>
+      'Studien använde 5 minuter om dagen; 4 s per sida är vanligt. '
+      'Inandning, uppehåll, utandning och uppehåll är alltid lika långa.';
+
+  // Goals, routines, trials and reviews (goals.dart).
+  String metricPreset(String id) => switch (id) {
+    'steps' => 'Steg per dag',
+    'body-mass' => 'Kroppsvikt (trend)',
+    'sleep-period' => 'Sömn, insomning till uppvaknande',
+    'sleep-quality' => 'Sömnkvalitet',
+    'energy-eaten' => 'Energiintag',
+    'protein-eaten' => 'Proteinintag',
+    'practice-minutes' => 'Övningsminuter',
+    'training-sessions' => 'Träningspass',
+    'mood' => 'Humör',
+    'energy-level' => 'Energinivå',
+    _ => id,
+  };
+  String metricUnit(String unit) => switch (unit) {
+    'steps' => 'steg',
+    'sessions' => 'pass',
+    _ => unit,
+  };
+  String aggregate(String id) => switch (id) {
+    'daysMet' => 'Dagar då målet nås',
+    'mean' => 'Snitt under perioden',
+    'latest' => 'Senaste värdet',
+    'sum' => 'Summa under perioden',
+    'min' => 'Lägsta dagen',
+    'max' => 'Högsta dagen',
+    _ => id,
+  };
+  String goalStatus(String id) => switch (id) {
+    'met' => 'nått',
+    'not-met' => 'inte nått',
+    'unknown' => 'okänt',
+    'active' => 'aktivt',
+    'achieved' => 'uppnått',
+    'abandoned' => 'avbrutet',
+    'in-progress' => 'pågår',
+    _ => id.replaceAll('-', ' '),
+  };
+  String trialDecision(String id) => switch (id) {
+    'keep' => 'behåll',
+    'adjust' => 'justera',
+    'stop' => 'sluta',
+    'unclear' => 'oklart',
+    _ => id,
+  };
+  String get addGoal => 'Lägg till mål';
+  String get addRoutine => 'Lägg till rutin';
+  String get addTrial => 'Lägg till försök';
+  String get addReview => 'Lägg till utvärdering';
+  String get goals => 'Mål';
+  String get trials => 'Försök';
+  String get reviews => 'Utvärderingar';
+  String get noReviewsYet =>
+      'Inga utvärderingar än. En utvärdering är en namngiven samling '
+      'dagliga mått som du tittar på tillsammans, t.ex. varje söndag.';
+  String get fromDietPlan => 'Från din kostplan';
+  String get planTarget => 'Planens mål';
+  String get noGoalsYet =>
+      'Inga mål än. Ett mål följer ett dagligt mått under en period; dagar '
+      'utan data är okända, inte misslyckade.';
+  String fromDate(String day) => 'från $day';
+  String daysMetOf(Object met, Object known, Object days) =>
+      '$met av $known kända dagar nådda ($days dagar)';
+  String noDataKnown(Object known) => 'Inga data än ($known kända dagar)';
+  String nowOver(String value, Object known) =>
+      'Nu $value under $known kända dagar';
+  String get noRoutinesYet => 'Inga rutiner än.';
+  String get routinesNote =>
+      'Rutiner är klara när det som visar dem är loggat (en promenad, en '
+      'övning, en vägning) eller, för bockar, när du bockar av dem. En '
+      'ologgad dag är inte en missad dag; det finns inga sviter.';
+  String routinePractice(String id) => 'övning $id';
+  String routineActivity(String category) => 'aktivitet: $category';
+  String routineLog(String measure) => 'logga $measure';
+  String get tickWhenDone => 'bocka av när klar';
+  String get noTrialsYet =>
+      'Inga försök än. Ett försök jämför en utgångsperiod med en period då '
+      'du gör något annorlunda.';
+  String get trial => 'Försök';
+  String concluded(String decision) => 'Avslutat · $decision';
+  String trialPeriods(String action, String baseline, String trial) =>
+      '$action · utgångsläge $baseline, försök $trial';
+  String noDataDays(Object known, Object days) =>
+      'inga data ($known/$days dagar)';
+  String meanDays(String mean, Object known, Object days) =>
+      '$mean ($known/$days dagar)';
+  String baselineToTrial(String baseline, String trial) =>
+      'utgångsläge $baseline → försök $trial';
+  String difference(String value) => ' · skillnad $value';
+  String get concludeEllipsis => 'Avsluta…';
+  String get chooseDecision => 'Välj vad du bestämde.';
+  String get concludeTrial => 'Avsluta försöket';
+  String get conclude => 'Avsluta';
+  String get goalNeedsNameTarget => 'Ge målet ett namn och ett målvärde.';
+  String get goalAdded => 'Målet tillagt';
+  String get goalUpdated => 'Målet uppdaterat';
+  String get goal => 'Mål';
+  String get newGoal => 'Nytt mål';
+  String get goalNameHint => 't.ex. 8 000 steg';
+  String get measure => 'Mått';
+  String get judgedBy => 'Bedöms efter';
+  String get atLeast => 'minst';
+  String get atMost => 'högst';
+  String get target => 'Mål';
+  String get from => 'Från';
+  String get nameRoutine => 'Ge rutinen ett namn.';
+  String get namePracticeId => 'Ange övningens id, t.ex. box-breathing.';
+  String get nameActivityCategory =>
+      'Ange aktivitetens kategori, t.ex. outdoor-light.';
+  String get minutesWholeNumber =>
+      'Minuter efter uppvaknandet ska vara ett heltal.';
+  String get routineAdded => 'Rutinen tillagd';
+  String get newRoutine => 'Ny rutin';
+  String get routineNameHint => 't.ex. Morgonpromenad i dagsljus';
+  String get tick => 'Bock';
+  String get activity => 'Aktivitet';
+  String get practiceId => 'Övningens id';
+  String get activityCategory => 'Aktivitetskategori';
+  String get relativeToWaking => 'I förhållande till uppvaknandet';
+  String get minutesAfterWaking => 'Minuter efter uppvaknandet';
+  String get dueAt => 'Klockan';
+  String get writeQuestion => 'Skriv frågan och vad du ska ändra.';
+  String get chooseMeasureToCompare => 'Välj minst ett mått att jämföra.';
+  String get baselineBeforeTrial =>
+      'Utgångsperioden kommer före försöksperioden.';
+  String get trialAdded => 'Försöket tillagt';
+  String get newTrial => 'Nytt försök';
+  String get question => 'Fråga';
+  String get questionHint =>
+      'Sover jag bättre om sista kaffet dricks tidigare?';
+  String get whatYouChange => 'Vad du ändrar under försöket';
+  String get whatYouChangeHint => 'Sista kaffet före 13:00';
+  String get baselineFrom => 'Utgångsläge från';
+  String get trialFrom => 'Försök från';
+  String get trialUntil => 'Försök till';
+  String get compare => 'Jämför';
+  String get trialNote =>
+      'Ett försök beskriver vad som hände under varje period. Årstider, '
+      'rutiner och förväntningar skiljer sig också, så det bevisar ingen '
+      'effekt.';
+  String get editReview => 'Redigera utvärdering';
+  String daysCount(int count) => '$count dagar';
+  String noDataOnDays(Object days) => 'Inga data någon av $days dagar';
+  String meanValue(String value) => 'Medel $value';
+  String daysKnown(Object known, Object days) => '$known av $days dagar kända';
+  String get nameReview => 'Ge utvärderingen ett namn.';
+  String get chooseMeasure => 'Välj minst ett mått.';
+  String get reviewAdded => 'Utvärderingen tillagd';
+  String get reviewUpdated => 'Utvärderingen uppdaterad';
+  String get newReview => 'Ny utvärdering';
+  String get reviewNoun => 'Utvärdering';
+  String get reviewNameHint => 't.ex. Veckoavstämning';
+  String get measures => 'Mått';
+  String alsoKept(String names) => 'Behålls också: $names';
+  String get notificationsDenied =>
+      'Aviseringar är inte tillåtna för BodyTMI; tillåt dem i telefonens '
+      'inställningar för att få påminnelser.';
+  String remindersScheduled(int count) => plural(
+    count,
+    '1 påminnelse de närmaste 7 dagarna.',
+    '$count påminnelser de närmaste 7 dagarna.',
+  );
+  String get remindRoutines => 'Påminn mig när rutiner ska göras';
+  String get remindNote =>
+      'Bara på den här telefonen. En rutin som redan är gjord påminns inte.';
 }

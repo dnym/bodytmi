@@ -6,6 +6,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'reminders.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
@@ -19,14 +20,15 @@ Future<void> openGoals(BuildContext context, {DateTime? clock}) => Navigator.of(
 
 /// Daily metrics offered when making goals and trials. Each is an ordinary
 /// `bodytmi-daily-metric/1`: a day without data is unknown, never zero.
+/// The first field is the name key (`S.metricPreset`), the last the unit.
 const metricPresets = <(String, Map<String, Object?>, String)>[
   (
-    'Steps per day',
+    'steps',
     {'source': 'observation', 'measure': 'steps', 'summary': 'sum'},
     'steps',
   ),
   (
-    'Body mass (trend)',
+    'body-mass',
     {
       'source': 'observation',
       'measure': 'body-mass',
@@ -35,35 +37,31 @@ const metricPresets = <(String, Map<String, Object?>, String)>[
     },
     'kg',
   ),
+  ('sleep-period', {'source': 'sleep', 'field': 'sleepPeriodMinutes'}, 'min'),
+  ('sleep-quality', {'source': 'sleep', 'field': 'quality'}, '1–5'),
   (
-    'Sleep, asleep to awake',
-    {'source': 'sleep', 'field': 'sleepPeriodMinutes'},
-    'min',
-  ),
-  ('Sleep quality', {'source': 'sleep', 'field': 'quality'}, '1–5'),
-  (
-    'Energy eaten',
+    'energy-eaten',
     {'source': 'diary', 'nutrient': 'energy', 'field': 'total'},
     'kcal',
   ),
   (
-    'Protein eaten',
+    'protein-eaten',
     {'source': 'diary', 'nutrient': 'protein', 'field': 'total'},
     'g',
   ),
-  ('Practice minutes', {'source': 'practice', 'field': 'minutes'}, 'min'),
+  ('practice-minutes', {'source': 'practice', 'field': 'minutes'}, 'min'),
   (
-    'Training sessions',
+    'training-sessions',
     {'source': 'training', 'field': 'sessions'},
     'sessions',
   ),
   (
-    'Mood',
+    'mood',
     {'source': 'observation', 'measure': 'mood', 'summary': 'mean'},
     '0–10',
   ),
   (
-    'Energy level',
+    'energy-level',
     {'source': 'observation', 'measure': 'energy-level', 'summary': 'mean'},
     '0–10',
   ),
@@ -72,9 +70,11 @@ const metricPresets = <(String, Map<String, Object?>, String)>[
 String _key(Object? json) => canonicalJson(json);
 
 /// A readable name and unit for a metric, from the presets when it is one.
-(String, String) metricName(Object? metric) {
+(String, String) metricName(Object? metric, [S s = const StringsEn()]) {
   for (final (name, m, unit) in metricPresets) {
-    if (_key(m) == _key(metric)) return (name, unit);
+    if (_key(m) == _key(metric)) {
+      return (s.metricPreset(name), s.metricUnit(unit));
+    }
   }
   final m = (metric as Map?) ?? const {};
   return (
@@ -84,14 +84,7 @@ String _key(Object? json) => canonicalJson(json);
   );
 }
 
-const _aggregates = {
-  'daysMet': 'Days the target is met',
-  'mean': 'Average over the period',
-  'latest': 'Latest value',
-  'sum': 'Total over the period',
-  'min': 'Lowest day',
-  'max': 'Highest day',
-};
+const _aggregates = ['daysMet', 'mean', 'latest', 'sum', 'min', 'max'];
 
 final class _GoalsData {
   _GoalsData(
@@ -165,65 +158,63 @@ final class _GoalsScreenState extends State<GoalsScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Goals & trials')),
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: () => _add(context),
-      icon: const Icon(Icons.add),
-      label: Text(switch (tab) {
-        _Tab.goals => 'Add goal',
-        _Tab.routines => 'Add routine',
-        _Tab.trials => 'Add trial',
-        _Tab.reviews => 'Add review',
-      }),
-    ),
-    body: Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-          child: SegmentedButton<_Tab>(
-            segments: const [
-              ButtonSegment(value: _Tab.goals, label: Text('Goals')),
-              ButtonSegment(value: _Tab.routines, label: Text('Routines')),
-              ButtonSegment(value: _Tab.trials, label: Text('Trials')),
-              ButtonSegment(value: _Tab.reviews, label: Text('Reviews')),
-            ],
-            selected: {tab},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => tab = s.single),
-          ),
-        ),
-        Expanded(
-          child: ProfileLoader<_GoalsData>(
-            load: _load,
-            builder: (context, d) => ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-              children: switch (tab) {
-                _Tab.goals => _goals(context, d),
-                _Tab.routines => _routines(context, d),
-                _Tab.trials => _trials(context, d),
-                _Tab.reviews => [
-                  if (d.reviews.isEmpty)
-                    const SectionCard(
-                      child: EmptyNote(
-                        'No reviews yet. A review is a named set of daily '
-                        'measures you look at together, e.g. every Sunday.',
-                      ),
-                    ),
-                  for (final r in d.reviews)
-                    ReviewCard(
-                      key: ValueKey('${r['id']}#${r['version']}'),
-                      review: r,
-                      today: _now,
-                    ),
-                ],
-              },
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(s.areaGoals)),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _add(context),
+        icon: const Icon(Icons.add),
+        label: Text(switch (tab) {
+          _Tab.goals => s.addGoal,
+          _Tab.routines => s.addRoutine,
+          _Tab.trials => s.addTrial,
+          _Tab.reviews => s.addReview,
+        }),
+      ),
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: SegmentedButton<_Tab>(
+              segments: [
+                ButtonSegment(value: _Tab.goals, label: Text(s.goals)),
+                ButtonSegment(value: _Tab.routines, label: Text(s.routines)),
+                ButtonSegment(value: _Tab.trials, label: Text(s.trials)),
+                ButtonSegment(value: _Tab.reviews, label: Text(s.reviews)),
+              ],
+              selected: {tab},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => tab = v.single),
             ),
           ),
-        ),
-      ],
-    ),
-  );
+          Expanded(
+            child: ProfileLoader<_GoalsData>(
+              load: _load,
+              builder: (context, d) => ListView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                children: switch (tab) {
+                  _Tab.goals => _goals(context, d),
+                  _Tab.routines => _routines(context, d),
+                  _Tab.trials => _trials(context, d),
+                  _Tab.reviews => [
+                    if (d.reviews.isEmpty)
+                      SectionCard(child: EmptyNote(s.noReviewsYet)),
+                    for (final r in d.reviews)
+                      ReviewCard(
+                        key: ValueKey('${r['id']}#${r['version']}'),
+                        review: r,
+                        today: _now,
+                      ),
+                  ],
+                },
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _add(BuildContext context) => showModalBottomSheet<void>(
     context: context,
@@ -240,6 +231,7 @@ final class _GoalsScreenState extends State<GoalsScreen> {
 
   List<Widget> _goals(BuildContext context, _GoalsData d) {
     final f = Fmt.of(context);
+    final s = f.s;
     String target(Map<String, Object?> goal, String unit) {
       final t = (goal['target'] as Map?) ?? const {};
       final u = unit.isEmpty ? '' : ' $unit';
@@ -254,32 +246,26 @@ final class _GoalsScreenState extends State<GoalsScreen> {
     return [
       for (final g in d.planGoals.cast<Map>())
         SectionCard(
-          title: 'From your diet plan',
+          title: s.fromDietPlan,
           child: Text(
             [
-              '${g['name'] ?? g['planId'] ?? 'Plan target'}',
+              '${g['name'] ?? g['planId'] ?? s.planTarget}',
               if (at(g, ['target', 'measure']) case final Object m) '$m',
               if (at(g, ['target', 'relation']) case final Object r)
                 '${r == 'atMost' ? '≤' : '≥'} ${at(g, ['target', 'value', 'value']) ?? at(g, ['target', 'value'])}',
             ].join(' · '),
           ),
         ),
-      if (d.goals.isEmpty)
-        const SectionCard(
-          child: EmptyNote(
-            'No goals yet. A goal follows one daily measure over a period; '
-            'days without data are unknown, not failures.',
-          ),
-        ),
+      if (d.goals.isEmpty) SectionCard(child: EmptyNote(s.noGoalsYet)),
       for (final g in d.goals)
         () {
-          final (name, unit) = metricName(g['metric']);
+          final (name, unit) = metricName(g['metric'], s);
           final p = d.progress['${g['id']}'];
           final status = '${p?['status'] ?? g['status']}';
           return SectionCard(
             title: name,
             trailing: Pill(
-              status,
+              s.goalStatus(status),
               warn: status == 'not-met' || status == 'unknown',
             ),
             child: InkWell(
@@ -299,19 +285,26 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                     ),
                   ),
                   Muted(
-                    '${_aggregates[g['aggregate']] ?? g['aggregate']}: '
-                    '${target(g, unit)} · from ${f.shortDate('${g['from']}')}',
+                    '${s.aggregate('${g['aggregate']}')}: '
+                    '${target(g, unit)} · '
+                    '${s.fromDate(f.shortDate('${g['from']}'))}',
                   ),
                   if (p != null) ...[
                     const SizedBox(height: 6),
                     Text(
                       g['aggregate'] == 'daysMet'
-                          ? '${p['daysMet'] ?? 0} of ${p['knownDays']} known days met'
-                                ' (${p['days']} days)'
+                          ? s.daysMetOf(
+                              p['daysMet'] ?? 0,
+                              p['knownDays'] ?? 0,
+                              p['days'] ?? 0,
+                            )
                           : p['value'] == null
-                          ? 'No data yet (${p['knownDays']} known days)'
-                          : 'Now ${f.number(p['value'])}${unit.isEmpty ? '' : ' $unit'}'
-                                ' over ${p['knownDays']} known days',
+                          ? s.noDataKnown(p['knownDays'] ?? 0)
+                          : s.nowOver(
+                              '${f.number(p['value'])}'
+                              '${unit.isEmpty ? '' : ' $unit'}',
+                              p['knownDays'] ?? 0,
+                            ),
                     ),
                   ],
                 ],
@@ -329,10 +322,10 @@ final class _GoalsScreenState extends State<GoalsScreen> {
       for (final r in (d.today['routines'] as List?) ?? const [])
         r as Map<String, Object?>,
     ];
+    final s = S.of(context);
     return [
       const ReminderSwitch(),
-      if (routines.isEmpty)
-        const SectionCard(child: EmptyNote('No routines yet.')),
+      if (routines.isEmpty) SectionCard(child: EmptyNote(s.noRoutinesYet)),
       for (final r in routines)
         SectionCard(
           child: Row(
@@ -354,39 +347,35 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                       '${at(r, ['routine', 'name'])}',
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    Muted(_routineLine(r)),
+                    Muted(_routineLine(s, r)),
                   ],
                 ),
               ),
               if (at(r, ['routine', 'action', 'kind']) == 'check')
                 TextButton(
                   onPressed: () => _check(context, r),
-                  child: Text(r['status'] == 'done' ? 'Undo' : 'Done'),
+                  child: Text(r['status'] == 'done' ? s.undo : s.done),
                 ),
             ],
           ),
         ),
-      const Muted(
-        'Routines are done when their evidence is logged (a walk, a '
-        'practice, a weigh-in) or, for checks, when you tick them. A day '
-        'not logged is not a missed day; there are no streaks.',
-      ),
+      Muted(s.routinesNote),
     ];
   }
 
-  static String _routineLine(Map<String, Object?> r) {
+  static String _routineLine(S s, Map<String, Object?> r) {
     final action = (at(r, ['routine', 'action']) as Map?) ?? const {};
     final what = switch (action['kind']) {
-      'practice' => 'practice ${action['practiceId']}',
-      'activity' => 'activity: ${action['category']}',
-      'observation' => 'log ${action['measure']}',
-      _ => 'tick when done',
+      'practice' => s.routinePractice('${action['practiceId']}'),
+      'activity' => s.routineActivity('${action['category']}'),
+      'observation' => s.routineLog('${action['measure']}'),
+      _ => s.tickWhenDone,
     };
     final due = at(r, ['due', 'clock']);
     return [
       what,
-      if (due != null) 'due $due',
-      if (r['status'] == 'done') 'done',
+      if (due != null) s.routineDue('$due'),
+      if (r['status'] == 'done') s.routineDone,
     ].join(' · ');
   }
 
@@ -411,19 +400,16 @@ final class _GoalsScreenState extends State<GoalsScreen> {
 
   List<Widget> _trials(BuildContext context, _GoalsData d) {
     final f = Fmt.of(context);
+    final s = f.s;
     return [
-      if (d.trials.isEmpty)
-        const SectionCard(
-          child: EmptyNote(
-            'No trials yet. A trial compares a baseline period with a period '
-            'of doing something differently.',
-          ),
-        ),
+      if (d.trials.isEmpty) SectionCard(child: EmptyNote(s.noTrialsYet)),
       for (final (trial, report) in d.trials)
         SectionCard(
           title: trial['conclusion'] == null
-              ? 'Trial'
-              : 'Concluded · ${at(trial, ['conclusion', 'decision'])}',
+              ? s.trial
+              : s.concluded(
+                  s.trialDecision('${at(trial, ['conclusion', 'decision'])}'),
+                ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -435,21 +421,27 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                 ),
               ),
               Muted(
-                '${at(trial, ['action', 'description'])} · baseline '
-                '${f.shortDate('${at(trial, ['baseline', 'from'])}')}–'
-                '${f.shortDate('${at(trial, ['baseline', 'until'])}')}, trial '
-                '${f.shortDate('${at(trial, ['trial', 'from'])}')}–'
-                '${f.shortDate('${at(trial, ['trial', 'until'])}')}',
+                s.trialPeriods(
+                  '${at(trial, ['action', 'description'])}',
+                  '${f.shortDate('${at(trial, ['baseline', 'from'])}')}–'
+                      '${f.shortDate('${at(trial, ['baseline', 'until'])}')}',
+                  '${f.shortDate('${at(trial, ['trial', 'from'])}')}–'
+                      '${f.shortDate('${at(trial, ['trial', 'until'])}')}',
+                ),
               ),
               const SizedBox(height: 8),
               for (final o in (report['outcomes'] as List?) ?? const [])
                 () {
-                  final (name, unit) = metricName((o as Map)['metric']);
+                  final (name, unit) = metricName((o as Map)['metric'], s);
                   String side(String key) {
-                    final s = (o[key] as Map?) ?? const {};
-                    return s['mean'] == null
-                        ? 'no data (${s['known']}/${s['days']} days)'
-                        : '${f.number(s['mean'])} (${s['known']}/${s['days']} days)';
+                    final v = (o[key] as Map?) ?? const {};
+                    return v['mean'] == null
+                        ? s.noDataDays(v['known'] ?? 0, v['days'] ?? 0)
+                        : s.meanDays(
+                            f.number(v['mean']),
+                            v['known'] ?? 0,
+                            v['days'] ?? 0,
+                          );
                   }
 
                   return Padding(
@@ -459,8 +451,8 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                       children: [
                         Text('$name${unit.isEmpty ? '' : ' ($unit)'}'),
                         Muted(
-                          'baseline ${side('baseline')} → trial ${side('trial')}'
-                          '${o['meanDifference'] == null ? '' : ' · difference ${f.number(o['meanDifference'])}'}',
+                          '${s.baselineToTrial(side('baseline'), side('trial'))}'
+                          '${o['meanDifference'] == null ? '' : s.difference(f.number(o['meanDifference']))}',
                         ),
                       ],
                     ),
@@ -475,7 +467,7 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                       context: context,
                       builder: (_) => _ConcludeDialog(trial: trial),
                     ),
-                    child: const Text('Conclude…'),
+                    child: Text(s.concludeEllipsis),
                   ),
                 ),
             ],
@@ -506,7 +498,7 @@ final class _ConcludeDialogState extends State<_ConcludeDialog> {
 
   Future<void> _save() async {
     if (decision == null) {
-      setState(() => problem = 'Choose what you decided.');
+      setState(() => problem = S.of(context).chooseDecision);
       return;
     }
     try {
@@ -524,41 +516,44 @@ final class _ConcludeDialogState extends State<_ConcludeDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Conclude the trial'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Wrap(
-            spacing: 8,
-            children: [
-              for (final d in ['keep', 'adjust', 'stop', 'unclear'])
-                ChoiceChip(
-                  label: Text(d),
-                  selected: decision == d,
-                  onSelected: (_) => setState(() => decision = d),
-                ),
-            ],
-          ),
-          TextField(
-            controller: notes,
-            maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Notes (optional)'),
-          ),
-          if (problem != null) ProblemText(problem!),
-        ],
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.concludeTrial),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final d in ['keep', 'adjust', 'stop', 'unclear'])
+                  ChoiceChip(
+                    label: Text(s.trialDecision(d)),
+                    selected: decision == d,
+                    onSelected: (_) => setState(() => decision = d),
+                  ),
+              ],
+            ),
+            TextField(
+              controller: notes,
+              maxLines: 2,
+              decoration: InputDecoration(labelText: s.notesOptional),
+            ),
+            if (problem != null) ProblemText(problem!),
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(onPressed: _save, child: const Text('Conclude')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(s.conclude)),
+      ],
+    );
+  }
 }
 
 /// A date row that opens the date picker.
@@ -634,7 +629,7 @@ final class _GoalSheetState extends State<GoalSheet> {
   void _save() {
     final v = parseDecimal(Fmt.of(context).locale, value.text.trim());
     if (name.text.trim().isEmpty || v == null) {
-      setState(() => problem = 'Give the goal a name and a target value.');
+      setState(() => problem = S.of(context).goalNeedsNameTarget);
       return;
     }
     final g = widget.existing;
@@ -649,7 +644,7 @@ final class _GoalSheetState extends State<GoalSheet> {
     };
     saveAndClose(
       context,
-      g == null ? 'Goal added' : 'Goal updated',
+      g == null ? S.of(context).goalAdded : S.of(context).goalUpdated,
       (p) => p.write('goal save', {
         'goal': goal,
         'expectedVersion': g?['version'] ?? 0,
@@ -660,35 +655,39 @@ final class _GoalSheetState extends State<GoalSheet> {
   @override
   Widget build(BuildContext context) {
     final editing = widget.existing != null;
+    final s = S.of(context);
     return EntrySheet(
-      title: editing ? 'Goal' : 'New goal',
-      action: 'Save',
+      title: editing ? s.goal : s.newGoal,
+      action: s.save,
       onAction: _save,
       children: [
         TextField(
           controller: name,
-          decoration: const InputDecoration(
-            labelText: 'Name',
-            hintText: 'e.g. 8 000 steps',
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            labelText: s.name,
+            hintText: s.goalNameHint,
+            border: const OutlineInputBorder(),
           ),
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<int>(
           initialValue: preset,
-          decoration: const InputDecoration(labelText: 'Measure'),
+          decoration: InputDecoration(labelText: s.measure),
           items: [
             for (var i = 0; i < metricPresets.length; i++)
-              DropdownMenuItem(value: i, child: Text(metricPresets[i].$1)),
+              DropdownMenuItem(
+                value: i,
+                child: Text(s.metricPreset(metricPresets[i].$1)),
+              ),
           ],
           onChanged: editing ? null : (i) => setState(() => preset = i ?? 0),
         ),
         DropdownButtonFormField<String>(
           initialValue: aggregate,
-          decoration: const InputDecoration(labelText: 'Judged by'),
+          decoration: InputDecoration(labelText: s.judgedBy),
           items: [
-            for (final e in _aggregates.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value)),
+            for (final a in _aggregates)
+              DropdownMenuItem(value: a, child: Text(s.aggregate(a))),
           ],
           onChanged: (a) => setState(() => aggregate = a ?? 'daysMet'),
         ),
@@ -696,26 +695,26 @@ final class _GoalSheetState extends State<GoalSheet> {
         Row(
           children: [
             SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'atLeast', label: Text('at least')),
-                ButtonSegment(value: 'atMost', label: Text('at most')),
+              segments: [
+                ButtonSegment(value: 'atLeast', label: Text(s.atLeast)),
+                ButtonSegment(value: 'atMost', label: Text(s.atMost)),
               ],
               selected: {relation == 'atMost' ? 'atMost' : 'atLeast'},
               showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() => relation = s.single),
+              onSelectionChanged: (v) => setState(() => relation = v.single),
             ),
             const SizedBox(width: 8),
             Expanded(
               child: DecimalField(
                 controller: value,
-                label: 'Target',
-                suffix: metricPresets[preset].$3,
+                label: s.target,
+                suffix: s.metricUnit(metricPresets[preset].$3),
               ),
             ),
           ],
         ),
         _DateRow(
-          label: 'From',
+          label: s.from,
           value: from,
           onChanged: (d) => setState(() => from = d),
         ),
@@ -723,11 +722,11 @@ final class _GoalSheetState extends State<GoalSheet> {
           Wrap(
             spacing: 8,
             children: [
-              for (final s in ['active', 'achieved', 'abandoned'])
+              for (final v in ['active', 'achieved', 'abandoned'])
                 ChoiceChip(
-                  label: Text(s),
-                  selected: status == s,
-                  onSelected: (_) => setState(() => status = s),
+                  label: Text(s.goalStatus(v)),
+                  selected: status == v,
+                  onSelected: (_) => setState(() => status = v),
                 ),
             ],
           ),
@@ -770,8 +769,9 @@ final class _RoutineSheetState extends State<RoutineSheet> {
   }
 
   void _save() {
+    final s = S.of(context);
     if (name.text.trim().isEmpty) {
-      setState(() => problem = 'Give the routine a name.');
+      setState(() => problem = s.nameRoutine);
       return;
     }
     final slug = detail.text.trim().toLowerCase().replaceAll(
@@ -781,14 +781,14 @@ final class _RoutineSheetState extends State<RoutineSheet> {
     if (kind != 'check' && slug.isEmpty) {
       setState(
         () => problem = kind == 'practice'
-            ? 'Name the practice id, e.g. box-breathing.'
-            : 'Name the activity category, e.g. outdoor-light.',
+            ? s.namePracticeId
+            : s.nameActivityCategory,
       );
       return;
     }
     final minutes = int.tryParse(offset.text.trim());
     if (afterWaking && minutes == null) {
-      setState(() => problem = 'Minutes after waking is a whole number.');
+      setState(() => problem = s.minutesWholeNumber);
       return;
     }
     String two(int v) => v.toString().padLeft(2, '0');
@@ -809,75 +809,80 @@ final class _RoutineSheetState extends State<RoutineSheet> {
     };
     saveAndClose(
       context,
-      'Routine added',
+      s.routineAdded,
       (p) =>
           p.write('routine save', {'routine': routine, 'expectedVersion': 0}),
     );
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: 'New routine',
-    action: 'Save',
-    onAction: _save,
-    children: [
-      TextField(
-        controller: name,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'e.g. Morning daylight walk',
-          border: OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.newRoutine,
+      action: s.save,
+      onAction: _save,
+      children: [
+        TextField(
+          controller: name,
+          decoration: InputDecoration(
+            labelText: s.name,
+            hintText: s.routineNameHint,
+            border: const OutlineInputBorder(),
+          ),
         ),
-      ),
-      const SizedBox(height: 10),
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'check', label: Text('Tick')),
-          ButtonSegment(value: 'practice', label: Text('Practice')),
-          ButtonSegment(value: 'activity', label: Text('Activity')),
-        ],
-        selected: {kind},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) => setState(() => kind = s.single),
-      ),
-      if (kind != 'check')
-        Padding(
-          padding: const EdgeInsets.only(top: 10),
-          child: TextField(
-            controller: detail,
-            decoration: InputDecoration(
-              labelText: kind == 'practice'
-                  ? 'Practice id'
-                  : 'Activity category',
-              hintText: kind == 'practice' ? 'box-breathing' : 'outdoor-light',
-              border: const OutlineInputBorder(),
+        const SizedBox(height: 10),
+        SegmentedButton<String>(
+          segments: [
+            ButtonSegment(value: 'check', label: Text(s.tick)),
+            ButtonSegment(value: 'practice', label: Text(s.practice)),
+            ButtonSegment(value: 'activity', label: Text(s.activity)),
+          ],
+          selected: {kind},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => kind = v.single),
+        ),
+        if (kind != 'check')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: TextField(
+              controller: detail,
+              decoration: InputDecoration(
+                labelText: kind == 'practice'
+                    ? s.practiceId
+                    : s.activityCategory,
+                hintText: kind == 'practice'
+                    ? 'box-breathing'
+                    : 'outdoor-light',
+                border: const OutlineInputBorder(),
+              ),
             ),
           ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.relativeToWaking),
+          value: afterWaking,
+          onChanged: (v) => setState(() => afterWaking = v),
         ),
-      SwitchListTile(
-        contentPadding: EdgeInsets.zero,
-        title: const Text('Relative to waking up'),
-        value: afterWaking,
-        onChanged: (v) => setState(() => afterWaking = v),
-      ),
-      if (afterWaking)
-        TextField(
-          controller: offset,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(
-            labelText: 'Minutes after waking',
-            suffixText: 'min',
+        if (afterWaking)
+          TextField(
+            controller: offset,
+            keyboardType: TextInputType.number,
+            decoration: InputDecoration(
+              labelText: s.minutesAfterWaking,
+              suffixText: 'min',
+            ),
+          )
+        else
+          TimeRow(
+            label: s.dueAt,
+            value: time,
+            onChanged: (t) => setState(() => time = t),
           ),
-        )
-      else
-        TimeRow(
-          label: 'Due at',
-          value: time,
-          onChanged: (t) => setState(() => time = t),
-        ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }
 
 /// Adds a trial: a question, an action, a baseline and a trial period, and
@@ -907,16 +912,17 @@ final class _TrialSheetState extends State<TrialSheet> {
   }
 
   void _save() {
+    final s = S.of(context);
     if (question.text.trim().isEmpty || action.text.trim().isEmpty) {
-      setState(() => problem = 'Write the question and what you will change.');
+      setState(() => problem = s.writeQuestion);
       return;
     }
     if (outcomes.isEmpty) {
-      setState(() => problem = 'Choose at least one measure to compare.');
+      setState(() => problem = s.chooseMeasureToCompare);
       return;
     }
     if (!baselineFrom.isBefore(trialFrom) || !trialFrom.isBefore(trialUntil)) {
-      setState(() => problem = 'The baseline comes before the trial period.');
+      setState(() => problem = s.baselineBeforeTrial);
       return;
     }
     final trial = {
@@ -929,69 +935,69 @@ final class _TrialSheetState extends State<TrialSheet> {
     };
     saveAndClose(
       context,
-      'Trial added',
+      s.trialAdded,
       (p) => p.write('trial save', {'trial': trial, 'expectedVersion': 0}),
     );
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: 'New trial',
-    action: 'Save',
-    onAction: _save,
-    children: [
-      TextField(
-        controller: question,
-        decoration: const InputDecoration(
-          labelText: 'Question',
-          hintText: 'Does an earlier last coffee help my sleep?',
-          border: OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.newTrial,
+      action: s.save,
+      onAction: _save,
+      children: [
+        TextField(
+          controller: question,
+          decoration: InputDecoration(
+            labelText: s.question,
+            hintText: s.questionHint,
+            border: const OutlineInputBorder(),
+          ),
         ),
-      ),
-      const SizedBox(height: 10),
-      TextField(
-        controller: action,
-        decoration: const InputDecoration(
-          labelText: 'What you change during the trial',
-          hintText: 'Last coffee before 13:00',
-          border: OutlineInputBorder(),
+        const SizedBox(height: 10),
+        TextField(
+          controller: action,
+          decoration: InputDecoration(
+            labelText: s.whatYouChange,
+            hintText: s.whatYouChangeHint,
+            border: const OutlineInputBorder(),
+          ),
         ),
-      ),
-      _DateRow(
-        label: 'Baseline from',
-        value: baselineFrom,
-        onChanged: (d) => setState(() => baselineFrom = d),
-      ),
-      _DateRow(
-        label: 'Trial from',
-        value: trialFrom,
-        onChanged: (d) => setState(() => trialFrom = d),
-      ),
-      _DateRow(
-        label: 'Trial until',
-        value: trialUntil,
-        onChanged: (d) => setState(() => trialUntil = d),
-      ),
-      const Text('Compare'),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (var i = 0; i < metricPresets.length; i++)
-            FilterChip(
-              label: Text(metricPresets[i].$1),
-              selected: outcomes.contains(i),
-              onSelected: (on) =>
-                  setState(() => on ? outcomes.add(i) : outcomes.remove(i)),
-            ),
-        ],
-      ),
-      const Muted(
-        'A trial describes what happened in each period. Seasons, routines '
-        'and expectations also differ, so it is not proof of an effect.',
-      ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+        _DateRow(
+          label: s.baselineFrom,
+          value: baselineFrom,
+          onChanged: (d) => setState(() => baselineFrom = d),
+        ),
+        _DateRow(
+          label: s.trialFrom,
+          value: trialFrom,
+          onChanged: (d) => setState(() => trialFrom = d),
+        ),
+        _DateRow(
+          label: s.trialUntil,
+          value: trialUntil,
+          onChanged: (d) => setState(() => trialUntil = d),
+        ),
+        Text(s.compare),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (var i = 0; i < metricPresets.length; i++)
+              FilterChip(
+                label: Text(s.metricPreset(metricPresets[i].$1)),
+                selected: outcomes.contains(i),
+                onSelected: (on) =>
+                    setState(() => on ? outcomes.add(i) : outcomes.remove(i)),
+              ),
+          ],
+        ),
+        Muted(s.trialNote),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }
 
 /// One saved review run over the last 7, 28 or 90 days: per measure the
@@ -1048,10 +1054,11 @@ final class _ReviewCardState extends State<ReviewCard> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     return SectionCard(
       title: '${widget.review['name']}',
       trailing: IconButton(
-        tooltip: 'Edit review',
+        tooltip: s.editReview,
         icon: const Icon(Icons.edit_outlined),
         onPressed: () => showModalBottomSheet<void>(
           context: context,
@@ -1065,15 +1072,14 @@ final class _ReviewCardState extends State<ReviewCard> {
           if (widget.review['notes'] != null)
             Muted('${widget.review['notes']}'),
           SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 7, label: Text('7 days')),
-              ButtonSegment(value: 28, label: Text('28 days')),
-              ButtonSegment(value: 90, label: Text('90 days')),
+            segments: [
+              for (final n in const [7, 28, 90])
+                ButtonSegment(value: n, label: Text(s.daysCount(n))),
             ],
             selected: {days},
             showSelectedIcon: false,
-            onSelectionChanged: (s) {
-              setState(() => days = s.single);
+            onSelectionChanged: (v) {
+              setState(() => days = v.single);
               _run();
             },
           ),
@@ -1081,7 +1087,7 @@ final class _ReviewCardState extends State<ReviewCard> {
           for (final m in (result?['metrics'] as List?) ?? const [])
             () {
               final metric = m as Map;
-              final (name, unit) = metricName(metric['metric']);
+              final (name, unit) = metricName(metric['metric'], s);
               final sum = (metric['summary'] as Map?) ?? const {};
               final u = unit.isEmpty ? '' : ' $unit';
               final values = [
@@ -1100,12 +1106,12 @@ final class _ReviewCardState extends State<ReviewCard> {
                     ),
                     Muted(
                       sum['known'] == 0
-                          ? 'No data on any of ${sum['days']} days'
+                          ? s.noDataOnDays(sum['days'] ?? 0)
                           : [
-                              'Mean ${f.number(sum['mean'])}$u',
+                              s.meanValue('${f.number(sum['mean'])}$u'),
                               if (sum['min'] != sum['max'])
                                 '${f.number(sum['min'])}–${f.number(sum['max'])}$u',
-                              '${sum['known']} of ${sum['days']} days known',
+                              s.daysKnown(sum['known'] ?? 0, sum['days'] ?? 0),
                             ].join(' · '),
                     ),
                     if (values.length > 1 && sum['min'] != sum['max'])
@@ -1158,12 +1164,13 @@ final class _ReviewSheetState extends State<ReviewSheet> {
   }
 
   void _save() {
+    final s = S.of(context);
     if (name.text.trim().isEmpty) {
-      setState(() => problem = 'Give the review a name.');
+      setState(() => problem = s.nameReview);
       return;
     }
     if (selected.isEmpty && kept.isEmpty) {
-      setState(() => problem = 'Choose at least one measure.');
+      setState(() => problem = s.chooseMeasure);
       return;
     }
     final old = widget.existing;
@@ -1178,7 +1185,7 @@ final class _ReviewSheetState extends State<ReviewSheet> {
     };
     saveAndClose(
       context,
-      old == null ? 'Review added' : 'Review updated',
+      old == null ? s.reviewAdded : s.reviewUpdated,
       (p) => p.write('review save', {
         'review': review,
         'expectedVersion': old?['version'] ?? 0,
@@ -1187,47 +1194,50 @@ final class _ReviewSheetState extends State<ReviewSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: widget.existing == null ? 'New review' : 'Review',
-    action: 'Save',
-    onAction: _save,
-    children: [
-      TextField(
-        controller: name,
-        decoration: const InputDecoration(
-          labelText: 'Name',
-          hintText: 'e.g. Weekly check-in',
-          border: OutlineInputBorder(),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: widget.existing == null ? s.newReview : s.reviewNoun,
+      action: s.save,
+      onAction: _save,
+      children: [
+        TextField(
+          controller: name,
+          decoration: InputDecoration(
+            labelText: s.name,
+            hintText: s.reviewNameHint,
+            border: const OutlineInputBorder(),
+          ),
         ),
-      ),
-      const SizedBox(height: 10),
-      const Text('Measures'),
-      Wrap(
-        spacing: 6,
-        children: [
-          for (var i = 0; i < metricPresets.length; i++)
-            FilterChip(
-              label: Text(metricPresets[i].$1),
-              selected: selected.contains(i),
-              onSelected: (on) =>
-                  setState(() => on ? selected.add(i) : selected.remove(i)),
-            ),
-        ],
-      ),
-      if (kept.isNotEmpty)
-        Muted('Also kept: ${kept.map((m) => metricName(m).$1).join(', ')}'),
-      const SizedBox(height: 10),
-      TextField(
-        controller: notes,
-        maxLines: 2,
-        decoration: const InputDecoration(
-          labelText: 'Notes (optional)',
-          border: OutlineInputBorder(),
+        const SizedBox(height: 10),
+        Text(s.measures),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (var i = 0; i < metricPresets.length; i++)
+              FilterChip(
+                label: Text(s.metricPreset(metricPresets[i].$1)),
+                selected: selected.contains(i),
+                onSelected: (on) =>
+                    setState(() => on ? selected.add(i) : selected.remove(i)),
+              ),
+          ],
         ),
-      ),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+        if (kept.isNotEmpty)
+          Muted(s.alsoKept(kept.map((m) => metricName(m, s).$1).join(', '))),
+        const SizedBox(height: 10),
+        TextField(
+          controller: notes,
+          maxLines: 2,
+          decoration: InputDecoration(
+            labelText: s.notesOptional,
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
 }
 
 /// Reminders on or off for this phone; switching on asks to post
@@ -1255,12 +1265,9 @@ final class _ReminderSwitchState extends State<ReminderSwitch> {
 
   Future<void> _set(bool value) async {
     final profile = ProfileScope.of(context);
+    final s = S.of(context);
     if (value && !await notifier.permit()) {
-      setState(
-        () => message =
-            'Notifications are not allowed for BodyTMI; allow them in the '
-            "phone's settings to get reminders.",
-      );
+      setState(() => message = s.notificationsDenied);
       return;
     }
     await ReminderSettings.setEnabled(profile.path, value);
@@ -1269,9 +1276,7 @@ final class _ReminderSwitchState extends State<ReminderSwitch> {
       if (mounted) {
         setState(() {
           on = value;
-          message = value
-              ? '$n reminder${n == 1 ? '' : 's'} in the next 7 days.'
-              : null;
+          message = value ? s.remindersScheduled(n) : null;
         });
       }
     } on Object catch (e) {
@@ -1286,10 +1291,8 @@ final class _ReminderSwitchState extends State<ReminderSwitch> {
       children: [
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Remind me when routines are due'),
-          subtitle: const Text(
-            'On this phone only. A routine already done is not reminded.',
-          ),
+          title: Text(S.of(context).remindRoutines),
+          subtitle: Text(S.of(context).remindNote),
           value: on ?? false,
           onChanged: on == null ? null : _set,
         ),
