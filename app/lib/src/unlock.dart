@@ -3,6 +3,8 @@ import 'package:bodytmi_storage/bodytmi_storage.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'l10n/strings.dart';
+import 'language.dart';
 import 'lock.dart';
 import 'profile.dart';
 import 'theme.dart';
@@ -55,6 +57,7 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
   }
 
   Future<void> _start() async {
+    LanguageSettings.load(widget.path);
     final saved = await LockSettings.read(widget.path);
     if (!profileEncrypted(widget.path)) {
       final p = await ProfileClient.open(
@@ -109,21 +112,26 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
     if (profile != null) {
       return BodyTmiApp(profile: profile!, clock: widget.clock);
     }
-    return MaterialApp(
-      title: 'BodyTMI',
-      debugShowCheckedModeBanner: false,
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
-      builder: (context, child) => KeepAboveSystemBars(child: child!),
-      home: mode == null
-          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-          : UnlockScreen(
-              key: ValueKey(_generation),
-              path: widget.path,
-              mode: mode!,
-              keyStore: widget.keyStore,
-              onUnlocked: (p) => setState(() => profile = p),
-            ),
+    return localizedApp(
+      (locale) => MaterialApp(
+        title: 'BodyTMI',
+        debugShowCheckedModeBanner: false,
+        locale: locale,
+        supportedLocales: appSupportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        theme: appTheme(Brightness.light),
+        darkTheme: appTheme(Brightness.dark),
+        builder: (context, child) => KeepAboveSystemBars(child: child!),
+        home: mode == null
+            ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+            : UnlockScreen(
+                key: ValueKey(_generation),
+                path: widget.path,
+                mode: mode!,
+                keyStore: widget.keyStore,
+                onUnlocked: (p) => setState(() => profile = p),
+              ),
+      ),
     );
   }
 }
@@ -198,6 +206,7 @@ final class _UnlockScreenState extends State<UnlockScreen>
   }
 
   Future<void> _device() async {
+    final noKey = S.of(context).noDeviceKey;
     setState(() {
       busy = true;
       problem = null;
@@ -205,10 +214,7 @@ final class _UnlockScreenState extends State<UnlockScreen>
     try {
       final key = await widget.keyStore.read();
       if (key == null) {
-        throw const BodyTmiException(
-          'locked',
-          'No device key is stored on this phone; use the passphrase.',
-        );
+        throw BodyTmiException('locked', noKey);
       }
       await _open(ProfileKey.fromText(key), LockMode.device);
     } on BodyTmiException catch (e) {
@@ -235,6 +241,7 @@ final class _UnlockScreenState extends State<UnlockScreen>
   @override
   Widget build(BuildContext context) {
     final device = widget.mode == LockMode.device;
+    final s = S.of(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -251,22 +258,23 @@ final class _UnlockScreenState extends State<UnlockScreen>
                     color: Theme.of(context).colorScheme.primary,
                   ),
                   const SizedBox(height: 16),
-                  const Text(
-                    'BodyTMI is locked',
+                  Text(
+                    s.appLocked,
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600),
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                   const SizedBox(height: 24),
                   if (device) ...[
                     FilledButton.icon(
                       onPressed: busy ? null : _device,
                       icon: const Icon(Icons.fingerprint),
-                      label: const Text('Unlock'),
+                      label: Text(s.unlock),
                     ),
                     const SizedBox(height: 24),
-                    const Muted(
-                      'If this profile was locked with a passphrase, enter it:',
-                    ),
+                    Muted(s.enterPassphraseInstead),
                     const SizedBox(height: 8),
                   ],
                   TextField(
@@ -275,10 +283,10 @@ final class _UnlockScreenState extends State<UnlockScreen>
                     autofocus: !device,
                     onSubmitted: (_) => busy ? null : _passphrase(),
                     decoration: InputDecoration(
-                      labelText: 'Passphrase',
+                      labelText: s.passphrase,
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
-                        tooltip: hidden ? 'Show' : 'Hide',
+                        tooltip: hidden ? s.show : s.hide,
                         onPressed: () => setState(() => hidden = !hidden),
                         icon: Icon(
                           hidden ? Icons.visibility : Icons.visibility_off,
@@ -289,14 +297,14 @@ final class _UnlockScreenState extends State<UnlockScreen>
                   const SizedBox(height: 12),
                   (device ? OutlinedButton.new : FilledButton.new)(
                     onPressed: busy ? null : _passphrase,
-                    child: const Text('Unlock with passphrase'),
+                    child: Text(s.unlockWithPassphrase),
                   ),
                   if (!device) ...[
                     const SizedBox(height: 12),
                     TextButton.icon(
                       onPressed: busy ? null : _device,
                       icon: const Icon(Icons.fingerprint),
-                      label: const Text('Use device unlock'),
+                      label: Text(s.useDeviceUnlock),
                     ),
                   ],
                   if (problem != null)

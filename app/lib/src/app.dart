@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'body.dart';
 import 'food.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
+import 'language.dart';
 import 'health_connect.dart' show refreshStepsQuietly;
 import 'reminders.dart' show refreshRemindersQuietly;
 import 'more.dart';
@@ -27,15 +29,20 @@ final class BodyTmiApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProfileScope(
     profile: profile,
-    child: MaterialApp(
-      title: 'BodyTMI',
-      debugShowCheckedModeBanner: false,
-      theme: appTheme(Brightness.light),
-      darkTheme: appTheme(Brightness.dark),
-      // Android draws apps behind the system navigation bar (edge to
-      // edge); keep every screen, sheet and dialog above it.
-      builder: (context, child) => KeepAboveSystemBars(child: child!),
-      home: HomeShell(clock: clock),
+    child: localizedApp(
+      (locale) => MaterialApp(
+        title: 'BodyTMI',
+        debugShowCheckedModeBanner: false,
+        locale: locale,
+        supportedLocales: appSupportedLocales,
+        localizationsDelegates: appLocalizationsDelegates,
+        theme: appTheme(Brightness.light),
+        darkTheme: appTheme(Brightness.dark),
+        // Android draws apps behind the system navigation bar (edge to
+        // edge); keep every screen, sheet and dialog above it.
+        builder: (context, child) => KeepAboveSystemBars(child: child!),
+        home: HomeShell(clock: clock),
+      ),
     ),
   );
 }
@@ -91,11 +98,11 @@ final class _HomeShellState extends State<HomeShell> {
     }
   }
 
-  static const _titles = ['Today', 'Train', 'Food', 'Body', 'More'];
-
   @override
   Widget build(BuildContext context) {
     final now = widget.clock ?? DateTime.now();
+    final s = S.of(context);
+    final titles = [s.tabToday, s.tabTrain, s.tabFood, s.tabBody, s.tabMore];
     final screens = [
       TodayScreen(
         clock: widget.clock,
@@ -114,7 +121,7 @@ final class _HomeShellState extends State<HomeShell> {
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: IconButton.filledTonal(
-                tooltip: 'Quick add',
+                tooltip: s.quickAdd,
                 onPressed: () => showQuickAdd(context, clock: widget.clock),
                 icon: const Icon(Icons.add),
               ),
@@ -123,7 +130,7 @@ final class _HomeShellState extends State<HomeShell> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_titles[index]),
+            Text(titles[index]),
             if (index == 0)
               Text(
                 Fmt.of(context).longDate(now),
@@ -146,34 +153,37 @@ final class _HomeShellState extends State<HomeShell> {
                     : DateTime(now.year, now.month, now.day + foodDay.value),
               ),
               icon: const Icon(Icons.add),
-              label: const Text('Add food'),
+              label: Text(s.addFood),
             )
           : null,
       bottomNavigationBar: NavigationBar(
         selectedIndex: index,
         onDestinationSelected: (i) => setState(() => index = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.wb_sunny_outlined),
-            selectedIcon: Icon(Icons.wb_sunny),
-            label: 'Today',
+            icon: const Icon(Icons.wb_sunny_outlined),
+            selectedIcon: const Icon(Icons.wb_sunny),
+            label: s.tabToday,
           ),
           NavigationDestination(
-            icon: Icon(Icons.fitness_center_outlined),
-            selectedIcon: Icon(Icons.fitness_center),
-            label: 'Train',
+            icon: const Icon(Icons.fitness_center_outlined),
+            selectedIcon: const Icon(Icons.fitness_center),
+            label: s.tabTrain,
           ),
           NavigationDestination(
-            icon: Icon(Icons.restaurant_outlined),
-            selectedIcon: Icon(Icons.restaurant),
-            label: 'Food',
+            icon: const Icon(Icons.restaurant_outlined),
+            selectedIcon: const Icon(Icons.restaurant),
+            label: s.tabFood,
           ),
           NavigationDestination(
-            icon: Icon(Icons.show_chart_outlined),
-            selectedIcon: Icon(Icons.show_chart),
-            label: 'Body',
+            icon: const Icon(Icons.show_chart_outlined),
+            selectedIcon: const Icon(Icons.show_chart),
+            label: s.tabBody,
           ),
-          NavigationDestination(icon: Icon(Icons.more_horiz), label: 'More'),
+          NavigationDestination(
+            icon: const Icon(Icons.more_horiz),
+            label: s.tabMore,
+          ),
         ],
       ),
     );

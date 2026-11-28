@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'goals.dart' show openGoals;
+import 'l10n/strings.dart';
 import 'sleep.dart' show openSleep;
 import 'practice.dart' show openPractices;
 import 'profile.dart';
@@ -182,12 +183,16 @@ final class TimelineEvent {
     this.title,
     this.meta, {
     this.planned = false,
+    this.previousEvening = false,
     this.onOpen,
   });
   final String time; // HH:MM
   final String title;
   final String meta;
   final bool planned;
+
+  /// Belongs to the previous evening (sleep onset): listed first.
+  final bool previousEvening;
 
   /// Opens the area this row belongs to, when it has one.
   final VoidCallback? onOpen;
@@ -215,31 +220,35 @@ final class _TodayScreenState extends State<TodayScreen> {
   @override
   Widget build(BuildContext context) => ProfileLoader<TodayData>(
     load: (p) => TodayData.load(p, clock: widget.clock),
-    builder: (context, data) => ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: SegmentedButton<TodayView>(
-            segments: const [
-              ButtonSegment(value: TodayView.byArea, label: Text('By area')),
-              ButtonSegment(value: TodayView.byTime, label: Text('By time')),
-            ],
-            selected: {view},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => view = s.single),
+    builder: (context, data) {
+      final s = S.of(context);
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: SegmentedButton<TodayView>(
+              segments: [
+                ButtonSegment(value: TodayView.byArea, label: Text(s.byArea)),
+                ButtonSegment(value: TodayView.byTime, label: Text(s.byTime)),
+              ],
+              selected: {view},
+              showSelectedIcon: false,
+              onSelectionChanged: (s) => setState(() => view = s.single),
+            ),
           ),
-        ),
-        if (view == TodayView.byArea)
-          ..._byArea(context, data)
-        else
-          ..._byTime(context, data),
-      ],
-    ),
+          if (view == TodayView.byArea)
+            ..._byArea(context, data)
+          else
+            ..._byTime(context, data),
+        ],
+      );
+    },
   );
 
   List<Widget> _byArea(BuildContext context, TodayData d) {
     final f = Fmt.of(context);
+    final s = S.of(context);
     final rate = d.weeklyRate();
     final trend = d.trendValues();
     final latest = d.weighIns.lastOrNull;
@@ -250,20 +259,22 @@ final class _TodayScreenState extends State<TodayScreen> {
         widget.openTab == null ? null : () => widget.openTab!(i);
     return [
       SectionCard(
-        title: 'Body mass trend',
+        title: s.bodyMassTrend,
         onOpen: tab(3),
         trailing: rate == null
             ? null
             : Pill(
-                '${rate > 0
-                    ? '+'
-                    : rate < 0
-                    ? '−'
-                    : ''}'
-                '${f.number(rate.abs(), digits: 2)} kg / wk',
+                s.kgPerWeek(
+                  '${rate > 0
+                      ? '+'
+                      : rate < 0
+                      ? '−'
+                      : ''}'
+                  '${f.number(rate.abs(), digits: 2)}',
+                ),
               ),
         child: trend.isEmpty
-            ? const EmptyNote('No weigh-ins yet.')
+            ? EmptyNote(s.noWeighInsYet)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -274,15 +285,12 @@ final class _TodayScreenState extends State<TodayScreen> {
                       ),
                       if (latest != null)
                         Muted(
-                          'Weighed ${f.quantity(latest['value'])}\n'
+                          '${s.weighed(f.quantity(latest['value']))}\n'
                           '${f.clock(latest['observedAt'])}',
                           align: TextAlign.right,
                         )
                       else
-                        const Muted(
-                          'Not weighed today',
-                          align: TextAlign.right,
-                        ),
+                        Muted(s.notWeighedToday, align: TextAlign.right),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -291,21 +299,21 @@ final class _TodayScreenState extends State<TodayScreen> {
               ),
       ),
       SectionCard(
-        title: 'Food budget',
+        title: s.foodBudget,
         onOpen: tab(2),
         trailing: budget == null
             ? null
             : Pill(
-                at(budget, ['dayType', 'name']) as String? ?? 'Plan day',
+                at(budget, ['dayType', 'name']) as String? ?? s.planDay,
                 warn: true,
               ),
         child: FoodSummary(diary: d.diary, energy: energy),
       ),
       SectionCard(
-        title: 'Next workout',
+        title: s.nextWorkout,
         onOpen: tab(1),
         child: d.runs.isEmpty
-            ? const EmptyNote('No active program.')
+            ? EmptyNote(s.noActiveProgram)
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -327,7 +335,7 @@ final class _TodayScreenState extends State<TodayScreen> {
                                 ),
                                 Muted(
                                   run.inProgress != null
-                                      ? '${run.program} · in progress'
+                                      ? s.inProgress(run.program)
                                       : run.program,
                                 ),
                               ],
@@ -344,8 +352,8 @@ final class _TodayScreenState extends State<TodayScreen> {
                         onPressed: () => openRunSession(context, run.runId),
                         child: Text(
                           run.inProgress != null
-                              ? 'Resume ${run.label}'
-                              : 'Start ${run.label}',
+                              ? s.resumeWorkout(run.label)
+                              : s.startWorkout(run.label),
                         ),
                       ),
                     ),
@@ -353,17 +361,17 @@ final class _TodayScreenState extends State<TodayScreen> {
               ),
       ),
       SectionCard(
-        title: 'Routines',
+        title: s.routines,
         onOpen: () => openGoals(context, clock: widget.clock),
         child: d.routines.isEmpty
-            ? const EmptyNote('No routines.')
+            ? EmptyNote(s.noRoutines)
             : Column(children: [for (final r in d.routines) _RoutineRow(r)]),
       ),
       SectionCard(
-        title: 'Last night',
+        title: s.lastNight,
         onOpen: () => openSleep(context, clock: widget.clock),
         child: sleep == null
-            ? const EmptyNote('No sleep logged for last night.')
+            ? EmptyNote(s.noSleepLastNight)
             : Row(
                 children: [
                   Expanded(
@@ -371,7 +379,7 @@ final class _TodayScreenState extends State<TodayScreen> {
                   ),
                   Muted(
                     '${f.clock(sleep['onset'])} → ${f.clock(sleep['wakeAt'])}'
-                    '${sleep['quality'] != null ? '\nquality ${sleep['quality']}/5' : ''}',
+                    '${sleep['quality'] != null ? '\n${s.sleepQuality(sleep['quality']!)}' : ''}',
                     align: TextAlign.right,
                   ),
                 ],
@@ -382,6 +390,7 @@ final class _TodayScreenState extends State<TodayScreen> {
 
   List<Widget> _byTime(BuildContext context, TodayData d) {
     final f = Fmt.of(context);
+    final s = S.of(context);
     VoidCallback? tab(int i) =>
         widget.openTab == null ? null : () => widget.openTab!(i);
     void sleepScreen() => openSleep(context, clock: widget.clock);
@@ -393,9 +402,10 @@ final class _TodayScreenState extends State<TodayScreen> {
       events.add(
         TimelineEvent(
           f.clock(sleep['onset']),
-          'Slept ${f.minutes(sleep['sleepPeriodMinutes'])}',
-          'woke ${f.clock(sleep['wakeAt'])}'
-              '${sleep['quality'] != null ? ' · quality ${sleep['quality']}/5' : ''}',
+          s.slept(f.minutes(sleep['sleepPeriodMinutes'])),
+          '${s.woke(f.clock(sleep['wakeAt']))}'
+          '${sleep['quality'] != null ? ' · ${s.sleepQuality(sleep['quality']!)}' : ''}',
+          previousEvening: true,
           onOpen: sleepScreen,
         ),
       );
@@ -404,8 +414,8 @@ final class _TodayScreenState extends State<TodayScreen> {
       events.add(
         TimelineEvent(
           f.clock(o['observedAt']),
-          'Weighed ${f.quantity(o['value'])}',
-          'body mass',
+          s.weighed(f.quantity(o['value'])),
+          s.bodyMassLower,
           onOpen: tab(3),
         ),
       );
@@ -413,7 +423,7 @@ final class _TodayScreenState extends State<TodayScreen> {
     final meals = <String, List<Map<String, Object?>>>{};
     for (final e in (d.diary['entries'] as List?) ?? const []) {
       final entry = (e as Map)['entry'] as Map;
-      final key = '${f.clock(entry['at'])}|${entry['meal'] ?? 'Food'}';
+      final key = '${f.clock(entry['at'])}|${entry['meal'] ?? ''}';
       meals.putIfAbsent(key, () => []).add(e as Map<String, Object?>);
     }
     for (final MapEntry(:key, :value) in meals.entries) {
@@ -429,9 +439,9 @@ final class _TodayScreenState extends State<TodayScreen> {
       events.add(
         TimelineEvent(
           time,
-          '${meal[0].toUpperCase()}${meal.substring(1)} · '
+          '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
           '${f.number(kcal, digits: 0)} kcal',
-          value.map((e) => e['foodName'] ?? 'Quick entry').join(', '),
+          value.map((e) => e['foodName'] ?? s.quickEntry).join(', '),
           onOpen: tab(2),
         ),
       );
@@ -442,19 +452,19 @@ final class _TodayScreenState extends State<TodayScreen> {
           f.clock(a['start']),
           '${_capital('${a['kind']}')} · ${f.minutes(a['minutes'])}',
           [
-            if (a['steps'] != null) '${f.number(a['steps'])} steps',
+            if (a['steps'] != null) s.steps(f.number(a['steps'])),
             if (a['countsToward'] case final List c when c.isNotEmpty)
               c.join(', '),
           ].join(' · '),
         ),
       );
     }
-    for (final s in d.practices) {
+    for (final p in d.practices) {
       events.add(
         TimelineEvent(
-          f.clock(s['startedAt']),
-          '${s['practiceId'] ?? 'Practice'}',
-          '${s['status'] ?? ''}',
+          f.clock(p['startedAt']),
+          '${p['practiceId'] ?? s.practice}',
+          s.practiceStatus('${p['status'] ?? ''}'),
           onOpen: practices,
         ),
       );
@@ -468,7 +478,13 @@ final class _TodayScreenState extends State<TodayScreen> {
         anytime.add((name, goals));
       } else {
         events.add(
-          TimelineEvent(clock, name, 'routine', planned: true, onOpen: goals),
+          TimelineEvent(
+            clock,
+            name,
+            s.routineLower,
+            planned: true,
+            onOpen: goals,
+          ),
         );
       }
     }
@@ -477,8 +493,9 @@ final class _TodayScreenState extends State<TodayScreen> {
     }
     // Sleep onset belongs to the previous evening: keep it first.
     events.sort((a, b) {
-      if (a.title.startsWith('Slept')) return -1;
-      if (b.title.startsWith('Slept')) return 1;
+      if (a.previousEvening != b.previousEvening) {
+        return a.previousEvening ? -1 : 1;
+      }
       return a.time.compareTo(b.time);
     });
     final now =
@@ -487,9 +504,7 @@ final class _TodayScreenState extends State<TodayScreen> {
     final rows = <Widget>[];
     var nowShown = false;
     for (final e in events) {
-      if (!nowShown &&
-          !e.title.startsWith('Slept') &&
-          e.time.compareTo(now) > 0) {
+      if (!nowShown && !e.previousEvening && e.time.compareTo(now) > 0) {
         rows.add(_NowMarker(now));
         nowShown = true;
       }
@@ -497,12 +512,11 @@ final class _TodayScreenState extends State<TodayScreen> {
     }
     if (!nowShown) rows.add(_NowMarker(now));
     return [
-      if (events.isEmpty)
-        const EmptyNote('Nothing logged or planned yet today.'),
+      if (events.isEmpty) EmptyNote(s.nothingToday),
       ...rows,
       if (anytime.isNotEmpty) ...[
         const SizedBox(height: 8),
-        const SectionLabel('Any time today'),
+        SectionLabel(s.anyTimeToday),
         const SizedBox(height: 6),
         for (final (text, open) in anytime)
           InkWell(
@@ -536,6 +550,7 @@ final class FoodSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = S.of(context);
     final eaten = at(diary, ['totals', 'nutrients', 'energy', 'value']);
     final target = at(energy, ['target', 'value']);
     final remaining = at(energy, ['remaining', 'value']);
@@ -552,7 +567,7 @@ final class FoodSummary extends StatelessWidget {
 
     final logged = ((diary['entries'] as List?) ?? const []).isNotEmpty;
     if (!logged && target == null) {
-      return const EmptyNote('Nothing logged today.');
+      return EmptyNote(s.nothingLoggedToday);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -563,16 +578,13 @@ final class FoodSummary extends StatelessWidget {
               child: target == null
                   ? BigFigure(
                       f.number(eaten ?? 0, digits: 0),
-                      unit: 'kcal eaten',
+                      unit: s.kcalEaten,
                     )
                   : over != null
-                  ? BigFigure(f.number(over, digits: 0), unit: 'kcal over')
-                  : BigFigure(
-                      f.number(remaining, digits: 0),
-                      unit: 'kcal left',
-                    ),
+                  ? BigFigure(f.number(over, digits: 0), unit: s.kcalOver)
+                  : BigFigure(f.number(remaining, digits: 0), unit: s.kcalLeft),
             ),
-            if (target != null) Muted('of ${f.number(target, digits: 0)}'),
+            if (target != null) Muted(s.ofTotal(f.number(target, digits: 0))),
           ],
         ),
         if (target != null)
@@ -584,9 +596,9 @@ final class FoodSummary extends StatelessWidget {
         Row(
           children: [
             for (final (id, label) in [
-              ('protein', 'protein'),
-              ('carbohydrate', 'carbs'),
-              ('fat', 'fat'),
+              ('protein', s.protein),
+              ('carbohydrate', s.carbs),
+              ('fat', s.fat),
             ])
               Expanded(
                 child: Column(
@@ -603,9 +615,9 @@ final class FoodSummary extends StatelessWidget {
           ],
         ),
         if (diary['status'] == 'partial')
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Muted('Partial day: totals count what is logged so far.'),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Muted(s.partialDay),
           ),
       ],
     );
@@ -621,6 +633,7 @@ final class _RoutineRow extends StatelessWidget {
     final done = r['status'] == 'done';
     final clock = at(r, ['due', 'clock']) as String?;
     final scheme = Theme.of(context).colorScheme;
+    final s = S.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -637,10 +650,10 @@ final class _RoutineRow extends StatelessWidget {
                 Text(at(r, ['routine', 'name'])! as String),
                 Muted(
                   done
-                      ? 'done'
+                      ? s.routineDone
                       : clock == null
-                      ? 'any time'
-                      : 'due $clock',
+                      ? s.routineAnyTime
+                      : s.routineDue(clock),
                 ),
               ],
             ),
@@ -760,7 +773,7 @@ final class _NowMarker extends StatelessWidget {
           SizedBox(
             width: 44,
             child: Text(
-              'now',
+              S.of(context).now,
               textAlign: TextAlign.right,
               style: TextStyle(
                 fontSize: 11,

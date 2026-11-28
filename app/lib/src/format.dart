@@ -2,16 +2,19 @@ import 'package:bodytmi_flutter/bodytmi_flutter.dart';
 import 'package:bodytmi_locale/bodytmi_locale.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
+
 /// Display formatting. Stored values stay exact decimal strings; rounding
 /// here is for display only, and separators follow the shared locale
 /// service so the GUI and CLI agree.
 final class Fmt {
-  Fmt._(this.locale);
+  Fmt._(this.locale, this.s);
 
   factory Fmt.of(BuildContext context) =>
-      Fmt._(BodyTmiLocaleAdapter.of(context));
+      Fmt._(BodyTmiLocaleAdapter.of(context), S.of(context));
 
   final PresentationLocale locale;
+  final S s;
 
   /// [value] rounded to at most [digits] fraction digits, localized.
   String number(Object? value, {int digits = 1, bool pad = false}) {
@@ -45,37 +48,16 @@ final class Fmt {
     return '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}';
   }
 
-  static const _weekdays = [
-    'Monday',
-    'Tuesday',
-    'Wednesday',
-    'Thursday',
-    'Friday',
-    'Saturday',
-    'Sunday',
-  ];
-  static const _months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-
   /// `Wednesday 18 November`.
-  String longDate(DateTime day) =>
-      '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
+  String longDate(DateTime day) {
+    final text =
+        '${s.weekdays[day.weekday - 1]} ${day.day} ${s.months[day.month - 1]}';
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
 
   /// `2 April 1988`.
   String fullDate(DateTime day) =>
-      '${day.day} ${_months[day.month - 1]} ${day.year}';
+      '${day.day} ${s.months[day.month - 1]} ${day.year}';
 
   /// `18 Nov 2026`.
   String shortDateYear(String date) =>
@@ -84,7 +66,7 @@ final class Fmt {
   /// `18 Nov`.
   String shortDate(String date) {
     final d = DateTime.parse(date);
-    return '${d.day} ${_months[d.month - 1].substring(0, 3)}';
+    return '${d.day} ${s.monthsShort[d.month - 1]}';
   }
 }
 

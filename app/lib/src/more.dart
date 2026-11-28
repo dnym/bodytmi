@@ -10,6 +10,8 @@ import 'goals.dart';
 import 'health_connect.dart';
 import 'gyms.dart';
 import 'journal.dart';
+import 'l10n/strings.dart';
+import 'language.dart';
 import 'lock.dart';
 import 'practice.dart';
 import 'profile.dart';
@@ -25,75 +27,76 @@ final class MoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final profile = ProfileScope.of(context);
+    final s = S.of(context);
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(4, 4, 4, 8),
-          child: SectionLabel('Areas'),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+          child: SectionLabel(s.areas),
         ),
         _AreaGrid(
           areas: [
             (
               Icons.bedtime_outlined,
-              'Sleep',
-              'diary, schedule, daylight',
+              s.areaSleep,
+              s.areaSleepHint,
               () => openSleep(context),
             ),
             (
               Icons.edit_note,
-              'Journal',
-              'mood, energy, symptoms',
+              s.areaJournal,
+              s.areaJournalHint,
               () => openJournal(context),
             ),
             (
               Icons.self_improvement,
-              'Practices',
-              'breathing and timed practices',
+              s.areaPractices,
+              s.areaPracticesHint,
               () => openPractices(context),
             ),
             (
               Icons.flag_outlined,
-              'Goals & trials',
-              'goals, routines, reviews',
+              s.areaGoals,
+              s.areaGoalsHint,
               () => openGoals(context),
             ),
             (
               Icons.pie_chart_outline,
-              'Diet plan',
-              'maintenance, programmes',
+              s.areaDietPlan,
+              s.areaDietPlanHint,
               () => openDietPlan(context),
             ),
           ],
         ),
         const SizedBox(height: 8),
         SectionCard(
-          title: 'Setup & data',
+          title: s.setupAndData,
           child: Column(
             children: [
               for (final (icon, title, subtitle, open) in [
                 (
                   Icons.person_outline,
-                  'About you',
-                  'sex, birth date, height, location',
+                  s.aboutYou,
+                  s.aboutYouHint,
                   () => openProfileFacts(context),
                 ),
                 (
                   Icons.fitness_center_outlined,
-                  'Gyms & equipment',
-                  'gyms, equipment, plate calculator',
+                  s.gymsAndEquipment,
+                  s.gymsAndEquipmentHint,
                   () => openGyms(context),
                 ),
                 (
                   Icons.directions_walk,
-                  'Steps from Health Connect',
-                  'daily step totals, read only',
+                  s.healthConnectSteps,
+                  s.healthConnectStepsHint,
                   () => openHealthConnect(context),
                 ),
                 (
                   Icons.table_view_outlined,
-                  'Import CSV',
-                  'weight, body fat and more from a spreadsheet',
+                  s.importCsv,
+                  s.importCsvHint,
                   () => openCsvImport(context),
                 ),
               ])
@@ -108,13 +111,14 @@ final class MoreScreen extends StatelessWidget {
             ],
           ),
         ),
+        const LanguageSection(),
         const LockSection(),
         BackupSection(
           recoveryDirectory: () async =>
               '${File(profile.path).parent.path}/recovery',
         ),
         SectionCard(
-          title: 'Profile',
+          title: s.profile,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -123,7 +127,7 @@ final class MoreScreen extends StatelessWidget {
                 const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => _loadDemo(context, profile),
-                  child: const Text('Replace with demo data'),
+                  child: Text(s.replaceWithDemo),
                 ),
               ],
             ],
@@ -134,22 +138,20 @@ final class MoreScreen extends StatelessWidget {
   }
 
   Future<void> _loadDemo(BuildContext context, ProfileClient profile) async {
+    final s = S.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Replace with demo data?'),
-        content: const Text(
-          'This deletes everything in this profile and fills it with '
-          'invented demonstration data.',
-        ),
+        title: Text(s.replaceWithDemoTitle),
+        content: Text(s.replaceWithDemoBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Replace'),
+            child: Text(s.replace),
           ),
         ],
       ),
@@ -228,26 +230,27 @@ final class _LockSectionState extends State<LockSection> {
   Widget build(BuildContext context) {
     final profile = ProfileScope.of(context);
     final mode = profile.lock;
+    final s = S.of(context);
     return SectionCard(
-      title: 'Lock',
+      title: s.lock,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _LockOption(
-            'No lock',
-            'Data stays on this phone, unencrypted.',
+            s.noLock,
+            s.noLockHint,
             selected: mode == LockMode.none,
             onTap: busy ? null : () => _choose(LockMode.none),
           ),
           _LockOption(
-            'Device unlock',
-            "Fingerprint or screen lock. Key kept in the phone's keystore.",
+            s.deviceUnlock,
+            s.deviceUnlockHint,
             selected: mode == LockMode.device,
             onTap: busy ? null : () => _choose(LockMode.device),
           ),
           _LockOption(
-            'Passphrase',
-            'Asked when the app opens. Cannot be recovered if forgotten.',
+            s.passphrase,
+            s.passphraseHint,
             selected: mode == LockMode.passphrase,
             onTap: busy ? null : () => _choose(LockMode.passphrase),
           ),
@@ -256,7 +259,7 @@ final class _LockSectionState extends State<LockSection> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: busy ? null : () => _choose(LockMode.passphrase),
-                child: const Text('Change passphrase'),
+                child: Text(s.changePassphrase),
               ),
             ),
           if (mode != LockMode.none)
@@ -264,7 +267,7 @@ final class _LockSectionState extends State<LockSection> {
               padding: const EdgeInsets.only(top: 8),
               child: Row(
                 children: [
-                  const Expanded(child: Text('Lock again after leaving')),
+                  Expanded(child: Text(s.lockAgainAfter)),
                   DropdownButton<Duration>(
                     value: profile.relockAfter,
                     onChanged: busy
@@ -276,7 +279,7 @@ final class _LockSectionState extends State<LockSection> {
                           value: d,
                           child: Text(
                             d == Duration.zero
-                                ? 'Immediately'
+                                ? s.immediately
                                 : d.inHours >= 1
                                 ? '${d.inHours} h'
                                 : '${d.inMinutes} min',
@@ -292,12 +295,9 @@ final class _LockSectionState extends State<LockSection> {
               padding: EdgeInsets.only(top: 12),
               child: LinearProgressIndicator(),
             ),
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Muted(
-              'Locked profiles, their WAL and native backups are encrypted '
-              '(ChaCha20-Poly1305). Without the key nothing can be recovered.',
-            ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Muted(s.lockEncryptionNote),
           ),
         ],
       ),
@@ -307,6 +307,7 @@ final class _LockSectionState extends State<LockSection> {
   Future<void> _choose(LockMode next) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     String? passphrase;
     switch (next) {
       case LockMode.passphrase:
@@ -317,20 +318,17 @@ final class _LockSectionState extends State<LockSection> {
         if (passphrase == null) return;
       case LockMode.device:
         if (!await _confirm(
-          'Use device unlock?',
-          'A random key is kept in this phone\'s keystore and released by '
-              'your fingerprint or screen lock. If the screen lock is removed '
-              'or the phone is reset, the profile cannot be opened: keep a '
-              'backup or an encrypted export.',
-          'Use device unlock',
+          s.useDeviceUnlockTitle,
+          s.useDeviceUnlockBody,
+          s.useDeviceUnlock,
         )) {
           return;
         }
       case LockMode.none:
         if (!await _confirm(
-          'Remove the lock?',
-          'The profile will be stored on this phone without encryption.',
-          'Remove lock',
+          s.removeLockTitle,
+          s.removeLockBody,
+          s.removeLock,
         )) {
           return;
         }
@@ -341,9 +339,9 @@ final class _LockSectionState extends State<LockSection> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(switch (next) {
-            LockMode.none => 'The profile is no longer locked',
-            LockMode.device => 'Locked with device unlock',
-            LockMode.passphrase => 'Locked with a passphrase',
+            LockMode.none => s.lockRemoved,
+            LockMode.device => s.lockedWithDevice,
+            LockMode.passphrase => s.lockedWithPassphrase,
           }),
         ),
       );
@@ -363,7 +361,7 @@ final class _LockSectionState extends State<LockSection> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(S.of(context).cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
@@ -395,56 +393,94 @@ final class _PassphraseDialogState extends State<_PassphraseDialog> {
   }
 
   void _done() {
+    final s = S.of(context);
     if (first.text.runes.length < 8) {
-      setState(() => problem = 'Use at least 8 characters.');
+      setState(() => problem = s.passphraseTooShort);
     } else if (first.text != second.text) {
-      setState(() => problem = 'The passphrases differ.');
+      setState(() => problem = s.passphrasesDiffer);
     } else {
       Navigator.pop(context, first.text);
     }
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Set a passphrase'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        TextField(
-          controller: first,
-          obscureText: true,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Passphrase'),
-        ),
-        TextField(
-          controller: second,
-          obscureText: true,
-          onSubmitted: (_) => _done(),
-          decoration: const InputDecoration(labelText: 'Repeat passphrase'),
-        ),
-        const SizedBox(height: 12),
-        const Muted(
-          'It is asked for whenever the app opens. Forgetting it loses '
-          'the data: nobody can recover it.',
-        ),
-        if (problem != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              problem!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.setPassphrase),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: first,
+            obscureText: true,
+            autofocus: true,
+            decoration: InputDecoration(labelText: s.passphrase),
           ),
-      ],
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+          TextField(
+            controller: second,
+            obscureText: true,
+            onSubmitted: (_) => _done(),
+            decoration: InputDecoration(labelText: s.repeatPassphrase),
+          ),
+          const SizedBox(height: 12),
+          Muted(s.passphraseWarning),
+          if (problem != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                problem!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+        ],
       ),
-      FilledButton(onPressed: _done, child: const Text('Lock')),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(onPressed: _done, child: Text(s.lockAction)),
+      ],
+    );
+  }
+}
+
+/// The app's language: the phone's, English or Swedish. Kept on this phone.
+final class LanguageSection extends StatelessWidget {
+  const LanguageSection({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final path = ProfileScope.of(context).path;
+    return SectionCard(
+      title: s.language,
+      child: ValueListenableBuilder(
+        valueListenable: appLanguage,
+        builder: (context, language, _) => SegmentedButton<AppLanguage>(
+          segments: [
+            ButtonSegment(
+              value: AppLanguage.phone,
+              label: Text(s.languagePhone),
+            ),
+            // Each language is named in itself.
+            const ButtonSegment(
+              value: AppLanguage.english,
+              label: Text('English'),
+            ),
+            const ButtonSegment(
+              value: AppLanguage.swedish,
+              label: Text('Svenska'),
+            ),
+          ],
+          selected: {language},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => LanguageSettings.save(path, v.single),
+        ),
+      ),
+    );
+  }
 }
 
 /// The areas of the app beyond the tabs, as tiles: places to go, not
