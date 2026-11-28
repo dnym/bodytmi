@@ -653,4 +653,58 @@ final class StringsEn extends S {
     'sugars' => 'sugars',
     _ => nutrient(id).toLowerCase(),
   };
+
+  // Body (body.dart, body_detail.dart).
+  String bodyFatSource(String id) => switch (id) {
+    'navy' => 'Navy',
+    'navy-tape' => 'Navy (tape measure)',
+    'mean' => 'mean',
+    'bia' => 'BIA scale',
+    'caliper' => 'Caliper reading',
+    'dexa' => 'DEXA scan',
+    'source' => 'source',
+    _ => id,
+  };
+  String get mass => 'Mass';
+  String get trendHealth => 'trend · health';
+  String get weighInForTrend => 'Weigh in on a few days to see a trend.';
+  String weighInDays(int count) =>
+      plural(count, '1 weigh-in day', '$count weigh-in days');
+  String get composition => 'Composition';
+  String get bodyFat => 'Body fat';
+  String get fatFreeMass => 'Fat-free mass';
+  String get waistToHeight => 'Waist-to-height';
+  String get stepsLast7 => 'Steps · last 7 days';
+  String get noStepsYet => 'No step counts yet.';
+  String get unavailable => 'unavailable';
+  String stepsTotal(String total) => 'Total $total · today may still grow';
+  String get heartRate => 'Heart rate';
+  String get dailyLowest4Weeks => 'daily lowest · 4 weeks';
+  String heartSummary(String day, String low, String mean, String high) =>
+      '$day: lowest $low · mean $mean · highest $high';
+  String get bodyFatFrom => 'Body fat from';
+  String get weeks4 => '4 wk';
+  String get weeks12 => '12 wk';
+  String get year1 => '1 yr';
+  String get stepsTitle => 'Steps';
+  String get perDay => 'Per day';
+  String get dailyAveragePerWeek => 'Daily average per week';
+  String get noStepsInPeriod => 'No step counts in this period.';
+  String get stepsADay => 'steps a day';
+  String stepsAverageNote(int known, int days) =>
+      'Average of the $known of $days days with a count; days without one '
+      'are left out, not counted as zero.';
+  String mostOn(String count, String day) => 'Most: $count on $day';
+  String get recentDays => 'Recent days';
+  String get dailyLowest => 'Daily lowest';
+  String get noHeartRateInPeriod => 'No heart rate in this period.';
+  String get bpmOnAverage => 'bpm on average';
+  String heartAverageNote(int days, String lowest) =>
+      "Mean of each day's lowest over $days days; lowest $lowest.";
+  String get heartChartNote =>
+      'strong line: daily lowest, faint line: daily mean';
+  String get lowest => 'lowest';
+  String get meanLower => 'mean';
+  String get highest => 'highest';
+  String get noDaysYet => 'No days yet.';
 }

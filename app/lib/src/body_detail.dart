@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -13,10 +14,10 @@ final class PeriodChoice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SegmentedButton<int>(
-    segments: const [
-      ButtonSegment(value: 4, label: Text('4 wk')),
-      ButtonSegment(value: 12, label: Text('12 wk')),
-      ButtonSegment(value: 52, label: Text('1 yr')),
+    segments: [
+      ButtonSegment(value: 4, label: Text(S.of(context).weeks4)),
+      ButtonSegment(value: 12, label: Text(S.of(context).weeks12)),
+      ButtonSegment(value: 52, label: Text(S.of(context).year1)),
     ],
     selected: {weeks},
     showSelectedIcon: false,
@@ -113,12 +114,13 @@ final class _StepsScreenState extends State<StepsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Steps')),
+    appBar: AppBar(title: Text(S.of(context).stepsTitle)),
     body: ProfileLoader<Map<String, double>>(
       key: ValueKey(weeks),
       load: _load,
       builder: (context, byDate) {
         final f = Fmt.of(context);
+        final s = f.s;
         final today = _today(widget.clock);
         final days = [
           for (var i = weeks * 7 - 1; i >= 0; i--)
@@ -155,12 +157,12 @@ final class _StepsScreenState extends State<StepsScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             SectionCard(
-              title: weeks == 4 ? 'Per day' : 'Daily average per week',
+              title: weeks == 4 ? s.perDay : s.dailyAveragePerWeek,
               child: _WithPeriod(
                 weeks: weeks,
                 onChanged: (w) => setState(() => weeks = w),
                 child: known.isEmpty
-                    ? const EmptyNote('No step counts in this period.')
+                    ? EmptyNote(s.noStepsInPeriod)
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -169,13 +171,9 @@ final class _StepsScreenState extends State<StepsScreen> {
                               known.reduce((a, b) => a + b) / known.length,
                               digits: 0,
                             ),
-                            unit: 'steps a day',
+                            unit: s.stepsADay,
                           ),
-                          Muted(
-                            'Average of the ${known.length} of ${days.length} '
-                            'days with a count; days without one are left out, '
-                            'not counted as zero.',
-                          ),
+                          Muted(s.stepsAverageNote(known.length, days.length)),
                           const SizedBox(height: 12),
                           BarChart(
                             values: [for (final (_, v) in bars) v],
@@ -189,15 +187,17 @@ final class _StepsScreenState extends State<StepsScreen> {
                           ),
                           if (best != null)
                             Muted(
-                              'Most: ${f.number(best.value, digits: 0)} on '
-                              '${f.shortDateYear(best.key)}',
+                              s.mostOn(
+                                f.number(best.value, digits: 0),
+                                f.shortDateYear(best.key),
+                              ),
                             ),
                         ],
                       ),
               ),
             ),
             SectionCard(
-              title: 'Recent days',
+              title: s.recentDays,
               child: Column(
                 children: [
                   for (final d in days.reversed.take(14))
@@ -256,12 +256,13 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Heart rate')),
+    appBar: AppBar(title: Text(S.of(context).heartRate)),
     body: ProfileLoader<Map<String, Map<String, double>>>(
       key: ValueKey(weeks),
       load: _load,
       builder: (context, days) {
         final f = Fmt.of(context);
+        final s = f.s;
         final dates = days.keys.toList()..sort();
         final lows = [
           for (final d in dates)
@@ -277,22 +278,28 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
             SectionCard(
-              title: 'Daily lowest',
+              title: s.dailyLowest,
               child: _WithPeriod(
                 weeks: weeks,
                 onChanged: (w) => setState(() => weeks = w),
                 child: lows.isEmpty
-                    ? const EmptyNote('No heart rate in this period.')
+                    ? EmptyNote(s.noHeartRateInPeriod)
                     : Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           BigFigure(
                             bpm(avg([for (final d in lows) days[d]!['min']!])),
-                            unit: 'bpm on average',
+                            unit: s.bpmOnAverage,
                           ),
                           Muted(
-                            'Mean of each day\'s lowest over ${lows.length} '
-                            'days; lowest ${bpm(lows.map((d) => days[d]!['min']!).reduce((a, b) => a < b ? a : b))}.',
+                            s.heartAverageNote(
+                              lows.length,
+                              bpm(
+                                lows
+                                    .map((d) => days[d]!['min']!)
+                                    .reduce((a, b) => a < b ? a : b),
+                              ),
+                            ),
                           ),
                           const SizedBox(height: 12),
                           if (lows.length > 1)
@@ -307,21 +314,21 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
                           const SizedBox(height: 4),
                           Muted(
                             '${f.shortDateYear(lows.first)} – '
-                            '${f.shortDateYear(lows.last)} · strong line: '
-                            'daily lowest, faint line: daily mean',
+                            '${f.shortDateYear(lows.last)} · '
+                            '${s.heartChartNote}',
                           ),
                         ],
                       ),
               ),
             ),
             SectionCard(
-              title: 'Recent days',
+              title: s.recentDays,
               child: Column(
                 children: [
                   Row(
                     children: [
                       const Expanded(child: SizedBox()),
-                      for (final h in ['lowest', 'mean', 'highest'])
+                      for (final h in [s.lowest, s.meanLower, s.highest])
                         SizedBox(
                           width: 64,
                           child: Text(
@@ -341,11 +348,11 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
                       child: Row(
                         children: [
                           Expanded(child: Text(f.longDate(DateTime.parse(d)))),
-                          for (final s in ['min', 'mean', 'max'])
+                          for (final stat in ['min', 'mean', 'max'])
                             SizedBox(
                               width: 64,
                               child: Text(
-                                bpm(days[d]![s]),
+                                bpm(days[d]![stat]),
                                 textAlign: TextAlign.right,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
@@ -355,7 +362,7 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
                         ],
                       ),
                     ),
-                  if (dates.isEmpty) const EmptyNote('No days yet.'),
+                  if (dates.isEmpty) EmptyNote(s.noDaysYet),
                 ],
               ),
             ),

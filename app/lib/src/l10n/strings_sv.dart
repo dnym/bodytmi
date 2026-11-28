@@ -661,4 +661,58 @@ final class StringsSv extends S {
     'sugars' => 'sockerarter',
     _ => nutrient(id).toLowerCase(),
   };
+
+  // Body (body.dart, body_detail.dart).
+  String bodyFatSource(String id) => switch (id) {
+    'navy' => 'Navy',
+    'navy-tape' => 'Navy (måttband)',
+    'mean' => 'medel',
+    'bia' => 'BIA-våg',
+    'caliper' => 'Kalipermätning',
+    'dexa' => 'DEXA-mätning',
+    'source' => 'källa',
+    _ => id,
+  };
+  String get mass => 'Vikt';
+  String get trendHealth => 'trend · hälsa';
+  String get weighInForTrend => 'Väg dig några dagar för att se en trend.';
+  String weighInDays(int count) =>
+      plural(count, '1 dag med vägning', '$count dagar med vägning');
+  String get composition => 'Sammansättning';
+  String get bodyFat => 'Kroppsfett';
+  String get fatFreeMass => 'Fettfri massa';
+  String get waistToHeight => 'Midja/längd';
+  String get stepsLast7 => 'Steg · senaste 7 dagarna';
+  String get noStepsYet => 'Inga steg än.';
+  String get unavailable => 'saknas';
+  String stepsTotal(String total) => 'Totalt $total · idag kan öka';
+  String get heartRate => 'Puls';
+  String get dailyLowest4Weeks => 'dagens lägsta · 4 veckor';
+  String heartSummary(String day, String low, String mean, String high) =>
+      '$day: lägst $low · medel $mean · högst $high';
+  String get bodyFatFrom => 'Kroppsfett från';
+  String get weeks4 => '4 v';
+  String get weeks12 => '12 v';
+  String get year1 => '1 år';
+  String get stepsTitle => 'Steg';
+  String get perDay => 'Per dag';
+  String get dailyAveragePerWeek => 'Dagligt snitt per vecka';
+  String get noStepsInPeriod => 'Inga steg under perioden.';
+  String get stepsADay => 'steg om dagen';
+  String stepsAverageNote(int known, int days) =>
+      'Snitt av de $known av $days dagar med ett värde; dagar utan värde '
+      'utelämnas, de räknas inte som noll.';
+  String mostOn(String count, String day) => 'Flest: $count den $day';
+  String get recentDays => 'Senaste dagarna';
+  String get dailyLowest => 'Dagens lägsta';
+  String get noHeartRateInPeriod => 'Ingen puls under perioden.';
+  String get bpmOnAverage => 'slag/min i snitt';
+  String heartAverageNote(int days, String lowest) =>
+      'Medel av varje dags lägsta under $days dagar; lägst $lowest.';
+  String get heartChartNote =>
+      'stark linje: dagens lägsta, svag linje: dagens medel';
+  String get lowest => 'lägst';
+  String get meanLower => 'medel';
+  String get highest => 'högst';
+  String get noDaysYet => 'Inga dagar än.';
 }

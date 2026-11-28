@@ -78,6 +78,13 @@ void main() {
     expect(find.textContaining('Frukost ·'), findsOneWidget);
     expect(find.textContaining('Sov '), findsOneWidget);
 
+    await tester.tap(find.text('Kropp'));
+    await settle(tester);
+    expect(find.text('SAMMANSÄTTNING'), findsOneWidget);
+    expect(find.textContaining('Kroppsfett'), findsOneWidget);
+    expect(find.text('Fettfri massa'), findsOneWidget);
+    expect(find.text('12 v'), findsOneWidget);
+
     await tester.tap(find.text('Mer'));
     await settle(tester);
     expect(find.text('Enhetsupplåsning'), findsOneWidget);

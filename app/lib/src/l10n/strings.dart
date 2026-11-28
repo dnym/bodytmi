@@ -473,6 +473,45 @@ abstract class S {
 
   // Nutrient names inside a sentence.
   String nutrientInText(String id);
+
+  // Body (body.dart, body_detail.dart).
+  String bodyFatSource(String id);
+  String get mass;
+  String get trendHealth;
+  String get weighInForTrend;
+  String weighInDays(int count);
+  String get composition;
+  String get bodyFat;
+  String get fatFreeMass;
+  String get waistToHeight;
+  String get stepsLast7;
+  String get noStepsYet;
+  String get unavailable;
+  String stepsTotal(String total);
+  String get heartRate;
+  String get dailyLowest4Weeks;
+  String heartSummary(String day, String low, String mean, String high);
+  String get bodyFatFrom;
+  String get weeks4;
+  String get weeks12;
+  String get year1;
+  String get stepsTitle;
+  String get perDay;
+  String get dailyAveragePerWeek;
+  String get noStepsInPeriod;
+  String get stepsADay;
+  String stepsAverageNote(int known, int days);
+  String mostOn(String count, String day);
+  String get recentDays;
+  String get dailyLowest;
+  String get noHeartRateInPeriod;
+  String get bpmOnAverage;
+  String heartAverageNote(int days, String lowest);
+  String get heartChartNote;
+  String get lowest;
+  String get meanLower;
+  String get highest;
+  String get noDaysYet;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

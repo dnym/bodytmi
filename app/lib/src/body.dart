@@ -3,6 +3,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'body_detail.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -76,6 +77,7 @@ final class _BodyScreenState extends State<BodyScreen> {
     load: _load,
     builder: (context, d) {
       final f = Fmt.of(context);
+      final s = f.s;
       final cutoff = (widget.clock ?? DateTime.now()).subtract(
         Duration(days: weeks * 7),
       );
@@ -89,20 +91,20 @@ final class _BodyScreenState extends State<BodyScreen> {
       final bodyFat = at(d.report, ['bodyFatSource']) as Map?;
       final source = at(bodyFat, ['source']);
       final sourceName = switch (source) {
-        {'calculation': 'navy-body-fat'} => 'Navy',
+        {'calculation': 'navy-body-fat'} => s.bodyFatSource('navy'),
         {'calculation': 'jackson-pollock-3'} => 'Jackson–Pollock 3',
         {'calculation': 'jackson-pollock-7'} => 'Jackson–Pollock 7',
-        {'kind': 'mean'} => 'mean',
-        {'method': 'bio-impedance'} => 'BIA scale',
+        {'kind': 'mean'} => s.bodyFatSource('mean'),
+        {'method': 'bio-impedance'} => s.bodyFatSource('bia'),
         {'method': final String m} => m,
-        _ => 'source',
+        _ => s.bodyFatSource('source'),
       };
       return ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           SectionCard(
-            title: 'Mass',
-            trailing: const Muted('trend · health'),
+            title: s.mass,
+            trailing: Muted(s.trendHealth),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -115,7 +117,7 @@ final class _BodyScreenState extends State<BodyScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (shown.length < 2)
-                  const EmptyNote('Weigh in on a few days to see a trend.')
+                  EmptyNote(s.weighInForTrend)
                 else ...[
                   BigFigure(f.number(value(shown.last, 'trend')), unit: 'kg'),
                   const SizedBox(height: 8),
@@ -137,20 +139,20 @@ final class _BodyScreenState extends State<BodyScreen> {
                   Muted(
                     '${f.shortDateYear('${shown.first['date']}')} – '
                     '${f.shortDateYear('${shown.last['date']}')} · '
-                    '${shown.length} weigh-in days',
+                    '${s.weighInDays(shown.length)}',
                   ),
                 ],
               ],
             ),
           ),
           SectionCard(
-            title: 'Composition',
+            title: s.composition,
             child: Column(
               children: [
                 InkWell(
                   onTap: () => _chooseBodyFatSource(context),
                   child: _Row(
-                    'Body fat',
+                    s.bodyFat,
                     tag: '$sourceName ▾',
                     value: bodyFat?['status'] == 'resolved'
                         ? '${f.number(_percent(at(bodyFat, ['value'])))} %'
@@ -159,10 +161,10 @@ final class _BodyScreenState extends State<BodyScreen> {
                   ),
                 ),
                 for (final (key, label, unit, digits) in [
-                  ('fat-free-mass', 'Fat-free mass', 'kg', 1),
+                  ('fat-free-mass', s.fatFreeMass, 'kg', 1),
                   ('ffmi', 'FFMI', '', 1),
                   ('bmi', 'BMI', '', 1),
-                  ('waist-to-height', 'Waist-to-height', '', 2),
+                  ('waist-to-height', s.waistToHeight, '', 2),
                 ])
                   if (calcs[key] case final Map c)
                     _Row(
@@ -177,10 +179,10 @@ final class _BodyScreenState extends State<BodyScreen> {
             ),
           ),
           SectionCard(
-            title: 'Steps · last 7 days',
+            title: s.stepsLast7,
             onOpen: () => openSteps(context, clock: widget.clock),
             child: d.steps.isEmpty
-                ? const EmptyNote('No step counts yet.')
+                ? EmptyNote(s.noStepsYet)
                 : _StepBars(d.steps),
           ),
           if (d.heart.isNotEmpty)
@@ -233,7 +235,7 @@ final class _Row extends StatelessWidget {
           ),
         ),
         Text(
-          value ?? 'unavailable',
+          value ?? S.of(context).unavailable,
           style: TextStyle(
             fontWeight: FontWeight.w600,
             color: value == null ? AppColors.of(context).muted : null,
@@ -264,7 +266,7 @@ final class _StepBars extends StatelessWidget {
           height: 100,
         ),
         const SizedBox(height: 8),
-        Muted('Total ${f.number(total, digits: 0)} · today may still grow'),
+        Muted(f.s.stepsTotal(f.number(total, digits: 0))),
       ],
     );
   }
@@ -290,8 +292,8 @@ final class _HeartCard extends StatelessWidget {
     String bpm(String stat) =>
         last[stat] == null ? '–' : f.number(last[stat], digits: 0);
     return SectionCard(
-      title: 'Heart rate',
-      trailing: const Muted('daily lowest · 4 weeks'),
+      title: f.s.heartRate,
+      trailing: Muted(f.s.dailyLowest4Weeks),
       onOpen: onOpen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -309,8 +311,12 @@ final class _HeartCard extends StatelessWidget {
             ),
           const SizedBox(height: 8),
           Muted(
-            '${f.shortDate(dates.last)}: lowest ${bpm('min')} · '
-            'mean ${bpm('mean')} · highest ${bpm('max')}',
+            f.s.heartSummary(
+              f.shortDate(dates.last),
+              bpm('min'),
+              bpm('mean'),
+              bpm('max'),
+            ),
           ),
         ],
       ),
@@ -331,10 +337,7 @@ double _percent(Object? q) {
 }
 
 const _bodyFatSources = <(String, Map<String, Object?>)>[
-  (
-    'Navy (tape measure)',
-    {'kind': 'calculation', 'calculation': 'navy-body-fat'},
-  ),
+  ('navy-tape', {'kind': 'calculation', 'calculation': 'navy-body-fat'}),
   (
     'Jackson–Pollock 3',
     {'kind': 'calculation', 'calculation': 'jackson-pollock-3'},
@@ -343,9 +346,9 @@ const _bodyFatSources = <(String, Map<String, Object?>)>[
     'Jackson–Pollock 7',
     {'kind': 'calculation', 'calculation': 'jackson-pollock-7'},
   ),
-  ('BIA scale', {'kind': 'series', 'method': 'bio-impedance'}),
-  ('Caliper reading', {'kind': 'series', 'method': 'caliper'}),
-  ('DEXA scan', {'kind': 'series', 'method': 'dexa'}),
+  ('bia', {'kind': 'series', 'method': 'bio-impedance'}),
+  ('caliper', {'kind': 'series', 'method': 'caliper'}),
+  ('dexa', {'kind': 'series', 'method': 'dexa'}),
 ];
 
 /// Chooses which body-fat source the Body screen and calculations use.
@@ -353,16 +356,17 @@ const _bodyFatSources = <(String, Map<String, Object?>)>[
 Future<void> _chooseBodyFatSource(BuildContext context) async {
   final profile = ProfileScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
+  final s = S.of(context);
   final chosen = await showModalBottomSheet<Map<String, Object?>>(
     context: context,
     builder: (context) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const ListTile(title: Text('Body fat from')),
+          ListTile(title: Text(s.bodyFatFrom)),
           for (final (label, source) in _bodyFatSources)
             ListTile(
-              title: Text(label),
+              title: Text(s.bodyFatSource(label)),
               onTap: () => Navigator.of(context).pop(source),
             ),
         ],
