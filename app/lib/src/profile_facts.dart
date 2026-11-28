@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'globe.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show DecimalField, ProblemText;
@@ -50,7 +51,7 @@ final class ProfileFactsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('About you')),
+    appBar: AppBar(title: Text(S.of(context).aboutYou)),
     body: ProfileLoader<_Facts>(
       load: _load,
       builder: (context, d) => _FactsForm(
@@ -134,7 +135,7 @@ final class _FactsFormState extends State<_FactsForm> {
       firstDate: DateTime(1900),
       lastDate: widget.today,
       initialEntryMode: DatePickerEntryMode.input,
-      helpText: 'Birth date',
+      helpText: S.of(context).birthDate,
     );
     if (picked != null) setState(() => birthDate = isoDate(picked));
   }
@@ -151,18 +152,17 @@ final class _FactsFormState extends State<_FactsForm> {
     final tz = zone.text.trim();
     if ((height.text.trim().isNotEmpty && h == null) ||
         (step.text.trim().isNotEmpty && s == null)) {
-      setState(() => problem = 'Height and step length are numbers in cm.');
+      setState(() => problem = S.of(context).heightStepNumbers);
       return;
     }
     final anyPlace = lat != null || lon != null || tz.isNotEmpty;
     if (anyPlace && (lat == null || lon == null || tz.isEmpty)) {
-      setState(
-        () => problem = 'A location needs latitude, longitude and time zone.',
-      );
+      setState(() => problem = S.of(context).locationNeedsAll);
       return;
     }
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final saved = S.of(context).saved;
     setState(() {
       busy = true;
       problem = null;
@@ -203,7 +203,7 @@ final class _FactsFormState extends State<_FactsForm> {
           });
         }
       }
-      messenger.showSnackBar(const SnackBar(content: Text('Saved.')));
+      messenger.showSnackBar(SnackBar(content: Text(saved)));
     } on BodyTmiException catch (e) {
       if (mounted) setState(() => problem = e.message);
     } finally {
@@ -221,18 +221,14 @@ final class _FactsFormState extends State<_FactsForm> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
-        const Muted(
-          'Used only on this phone, as inputs to formulas such as resting '
-          'energy, the Navy body-fat estimate and daylight. Leave out what '
-          'you prefer not to give; what needs it then says so.',
-        ),
+        Muted(S.of(context).aboutYouNote),
         SectionCard(
-          title: 'Sex',
+          title: S.of(context).sex,
           child: SegmentedButton<String>(
-            segments: const [
-              ButtonSegment(value: 'female', label: Text('Female')),
-              ButtonSegment(value: 'male', label: Text('Male')),
-              ButtonSegment(value: '', label: Text('Not given')),
+            segments: [
+              ButtonSegment(value: 'female', label: Text(S.of(context).female)),
+              ButtonSegment(value: 'male', label: Text(S.of(context).male)),
+              ButtonSegment(value: '', label: Text(S.of(context).notGiven)),
             ],
             selected: {sex ?? ''},
             showSelectedIcon: false,
@@ -241,52 +237,52 @@ final class _FactsFormState extends State<_FactsForm> {
           ),
         ),
         SectionCard(
-          title: 'Birth date',
+          title: S.of(context).birthDate,
           trailing: birthDate == null
               ? null
               : TextButton(
                   onPressed: () => setState(() => birthDate = null),
-                  child: const Text('Clear'),
+                  child: Text(S.of(context).clear),
                 ),
           child: OutlinedButton(
             onPressed: _pickBirthDate,
             child: Text(
               birthDate == null
-                  ? 'Choose birth date'
+                  ? S.of(context).chooseBirthDate
                   : '${f.fullDate(DateTime.parse(birthDate!))}'
-                        '${age == null ? '' : ' · $age years'}',
+                        '${age == null ? '' : S.of(context).ageYears(age)}',
             ),
           ),
         ),
         SectionCard(
-          title: 'Body',
+          title: S.of(context).body,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DecimalField(controller: height, label: 'Height', suffix: 'cm'),
+              DecimalField(
+                controller: height,
+                label: S.of(context).height,
+                suffix: 'cm',
+              ),
               if (widget.facts.height?['date'] case final String d)
                 Muted(
-                  'Recorded ${f.fullDate(DateTime.parse(d))}; a change '
-                  'is recorded today and keeps the earlier one.',
+                  S.of(context).heightRecorded(f.fullDate(DateTime.parse(d))),
                 ),
               const SizedBox(height: 8),
               DecimalField(
                 controller: step,
-                label: 'Step length (optional)',
+                label: S.of(context).stepLengthOptional,
                 suffix: 'cm',
               ),
             ],
           ),
         ),
         SectionCard(
-          title: 'Location',
+          title: S.of(context).location,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Muted(
-                'For sunrise, sunset and daylight. Decimal degrees; north '
-                'and east are positive.',
-              ),
+              Muted(S.of(context).locationHint),
               const SizedBox(height: 8),
               LocationFields(
                 latitude: latitude,
@@ -298,7 +294,10 @@ final class _FactsFormState extends State<_FactsForm> {
         ),
         if (problem != null) ProblemText(problem!),
         const SizedBox(height: 8),
-        FilledButton(onPressed: busy ? null : _save, child: const Text('Save')),
+        FilledButton(
+          onPressed: busy ? null : _save,
+          child: Text(S.of(context).save),
+        ),
       ],
     );
   }
@@ -353,8 +352,8 @@ final class _LocationFieldsState extends State<LocationFields> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final (c, label) in [
-        (widget.latitude, 'Latitude'),
-        (widget.longitude, 'Longitude'),
+        (widget.latitude, S.of(context).latitude),
+        (widget.longitude, S.of(context).longitude),
       ])
         TextField(
           controller: c,
@@ -369,7 +368,7 @@ final class _LocationFieldsState extends State<LocationFields> {
         child: TextButton.icon(
           onPressed: _pick,
           icon: const Icon(Icons.public),
-          label: const Text('Pick on globe'),
+          label: Text(S.of(context).pickOnGlobe),
         ),
       ),
       RawAutocomplete<String>(
@@ -383,9 +382,9 @@ final class _LocationFieldsState extends State<LocationFields> {
         fieldViewBuilder: (context, controller, focus, submit) => TextField(
           controller: controller,
           focusNode: focus,
-          decoration: const InputDecoration(
-            labelText: 'Time zone',
-            hintText: 'e.g. Europe/Stockholm',
+          decoration: InputDecoration(
+            labelText: S.of(context).timeZone,
+            hintText: S.of(context).timeZoneHint,
           ),
         ),
         optionsViewBuilder: (context, select, options) => Align(

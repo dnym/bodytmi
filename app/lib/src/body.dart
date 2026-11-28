@@ -298,7 +298,7 @@ final class _HeartCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (last['min'] != null) BigFigure(bpm('min'), unit: 'bpm'),
+          if (last['min'] != null) BigFigure(bpm('min'), unit: f.s.bpm),
           const SizedBox(height: 8),
           if (shown.length > 1)
             LineChart(

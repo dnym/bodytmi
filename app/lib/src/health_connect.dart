@@ -3,6 +3,7 @@ import 'package:health/health.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
 
@@ -170,21 +171,20 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
 
   Future<void> _connect() async {
     setState(() => busy = true);
+    final denied = S.of(context).healthConnectDenied;
     final granted = await stepsSource.authorize();
     if (!mounted) return;
     setState(() {
       permitted = granted;
       busy = false;
-      message = granted
-          ? null
-          : 'Health Connect did not allow reading steps. You can allow it in '
-                'Health Connect settings.';
+      message = granted ? null : denied;
     });
     if (granted) await _import();
   }
 
   Future<void> _import() async {
     final profile = ProfileScope.of(context);
+    final s = S.of(context);
     setState(() {
       busy = true;
       message = null;
@@ -194,10 +194,10 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
       if (!mounted) return;
       setState(
         () => message = found == 0
-            ? 'Health Connect has no steps for the last 30 days.'
+            ? s.healthConnectNoSteps
             : n == 0
-            ? 'Up to date.'
-            : 'Imported $n day${n == 1 ? '' : 's'} of steps.',
+            ? s.upToDate
+            : s.importedStepDays(n),
       );
       await _loadRecent();
     } on BodyTmiException catch (e) {
@@ -210,8 +210,9 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     return Scaffold(
-      appBar: AppBar(title: const Text('Steps from Health Connect')),
+      appBar: AppBar(title: Text(s.healthConnectSteps)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
@@ -219,30 +220,21 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'BodyTMI reads only step counts from Health Connect, one '
-                  'total per day as Health Connect combines them (a phone and '
-                  'a band are not counted twice). Nothing is written to '
-                  'Health Connect or sent anywhere. While connected, the last '
-                  'days are read again when the app opens.',
-                ),
+                Text(s.healthConnectNote),
                 const SizedBox(height: 12),
                 if (available == null)
                   const Center(child: CircularProgressIndicator())
                 else if (!available!)
-                  const Muted(
-                    'Health Connect is not available on this phone. Steps '
-                    'can still be entered by hand or imported from a file.',
-                  )
+                  Muted(s.healthConnectUnavailable)
                 else if (!permitted)
                   FilledButton(
                     onPressed: busy ? null : _connect,
-                    child: const Text('Connect Health Connect'),
+                    child: Text(s.connectHealthConnect),
                   )
                 else
                   FilledButton.tonal(
                     onPressed: busy ? null : _import,
-                    child: const Text('Import the last 30 days'),
+                    child: Text(s.importLast30),
                   ),
                 if (message != null) ...[
                   const SizedBox(height: 8),
@@ -252,9 +244,9 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
             ),
           ),
           SectionCard(
-            title: 'Steps',
+            title: s.stepsTitle,
             child: recent.isEmpty
-                ? const EmptyNote('No steps recorded yet.')
+                ? EmptyNote(s.noStepsRecorded)
                 : Column(
                     children: [
                       for (final r in recent.take(14))

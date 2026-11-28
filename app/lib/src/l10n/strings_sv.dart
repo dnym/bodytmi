@@ -1325,4 +1325,170 @@ final class StringsSv extends S {
 
   // Gyms additions 2.
   String get interchangeableSuffix => ' (utbytbar)';
+
+  // CSV import (csv_import.dart).
+  String column(int number) => 'Kolumn $number';
+  String get oneDateColumn => 'Välj exakt en datumkolumn.';
+  String get atMostOneTime => 'Välj högst en tidskolumn.';
+  String get oneColumnToImport => 'Välj minst en kolumn att importera.';
+  String get enterTimeZone => 'Ange tidernas tidszon (t.ex. Europe/Stockholm).';
+  String get nameImport => 'Ge importen ett namn.';
+  String missingColumns(String columns) =>
+      'Filen saknar kolumnen $columns från den sparade mappningen.';
+  String deleteNamed(String name) => 'Ta bort $name?';
+  String get mappingDeleteNote =>
+      'Bara den sparade mappningen tas bort. Värden som redan importerats med den finns kvar.';
+  String deletedMapping(String name) => 'Mappningen $name borttagen.';
+  String get file => 'Fil';
+  String get csvFileNote =>
+      'En nedladdning från ett kalkylark (CSV) med en rad per dag: en '
+      'datumkolumn och kolumner med värden som vikt eller kroppsfett. Att '
+      'importera en nyare nedladdning igen lägger bara till och uppdaterar.';
+  String get savedMapping => 'Sparad mappning';
+  String get deleteSavedMapping => 'Ta bort sparad mappning';
+  String get chooseCsvFileButton => 'Välj CSV-fil';
+  String rows(int count) => plural(count, '1 rad', '$count rader');
+  String get format => 'Format';
+  String get separator => 'Avgränsare';
+  String get tab => 'tabb';
+  String get decimalMark => 'Decimaltecken';
+  String get headerRow => 'Första raden är rubriker';
+  String get dateFormat => 'Datumformat';
+  String get importName => 'Namn på importen';
+  String get columns => 'Kolumner';
+  String get timeForEveryRow => 'Klockslag för varje rad (TT:MM)';
+  String get bodyMassNeedsTime => 'Kroppsvikt registreras vid ett klockslag.';
+  String get timeZone => 'Tidszon';
+  String csvCounts(Object ok, Object blank, int errors) =>
+      '$ok rader att importera · $blank tomma · $errors med fel';
+  String planCounts(Object fresh, Object same, int changed, int conflicts) =>
+      '$fresh nya · $same oförändrade · $changed ändrade · $conflicts konflikter';
+  String rowError(Object row, Object reason) => 'Rad $row: $reason';
+  String moreRows(int count) => '… och $count rader till';
+  String get skipErrorRows => 'Hoppa över rader med fel';
+  String updateChanged(int count) =>
+      'Uppdatera $count värden som ändrats i filen';
+  String get saveMapping => 'Spara mappning';
+  String get updateMapping => 'Uppdatera mappning';
+  String get importAs => 'Importera som';
+  String get ignore => 'Hoppa över';
+  String get date => 'Datum';
+  String get timeOfDay => 'Klockslag';
+  String get unit => 'Enhet';
+
+  // CSV additions.
+  String csvImported(Object fresh, Object changed, Object same) =>
+      'Importerade $fresh nya och $changed uppdaterade värden; $same fanns redan.';
+  String savedMappingNamed(String name) => 'Mappningen $name sparad.';
+
+  // About you (profile_facts.dart) and the globe (globe.dart).
+  String get birthDate => 'Födelsedatum';
+  String get heightStepNumbers => 'Längd och steglängd anges som tal i cm.';
+  String get locationNeedsAll =>
+      'En plats behöver latitud, longitud och tidszon.';
+  String get saved => 'Sparat.';
+  String get aboutYouNote =>
+      'Används bara på telefonen, som underlag för formler som viloenergi, '
+      'Navy-uppskattningen av kroppsfett och dagsljus. Utelämna det du inte '
+      'vill ange; det som behöver uppgiften säger då till.';
+  String get sex => 'Kön';
+  String get female => 'Kvinna';
+  String get male => 'Man';
+  String get notGiven => 'Inte angivet';
+  String get chooseBirthDate => 'Välj födelsedatum';
+  String ageYears(Object age) => ' · $age år';
+  String get body => 'Kropp';
+  String get height => 'Längd';
+  String heightRecorded(String day) =>
+      'Registrerad $day; en ändring registreras idag och den tidigare '
+      'behålls.';
+  String get stepLengthOptional => 'Steglängd (valfritt)';
+  String get locationHint =>
+      'För soluppgång, solnedgång och dagsljus. Decimala grader; norr och öster är positiva.';
+  String get latitude => 'Latitud';
+  String get longitude => 'Longitud';
+  String get pickOnGlobe => 'Välj på jordgloben';
+  String get timeZoneHint => 't.ex. Europe/Stockholm';
+  String get pickLocation => 'Välj plats';
+  String get tapWhereYouLive => 'Tryck där du bor';
+  String get globeHelp =>
+      'Dra för att vrida, nyp för att zooma. Konturer: Natural Earth.';
+  String get north => 'N';
+  String get south => 'S';
+  String get east => 'Ö';
+  String get west => 'V';
+
+  // Backup (backup.dart), Health Connect, reminders and the lock prompt.
+  String get backupAndExport => 'Säkerhetskopia och export';
+  String get backupNote =>
+      'En fullständig export av allt i profilen, sparad där du väljer. '
+      'Kryptera den med en egen lösenfras, eller spara som vanlig JSON som '
+      'alla appar kan läsa.';
+  String get exportEllipsis => 'Exportera…';
+  String get restoreFromExport => 'Återställ från export…';
+  String fileError(String message) =>
+      'Filen kunde inte läsas eller skrivas: $message';
+  String exportSaved(bool encrypted, int kb) =>
+      '${encrypted ? 'Krypterad' : 'Okrypterad'} export sparad ($kb kB)';
+  String get fileTooLargeExport => 'Filen är större än någon BodyTMI-export.';
+  String get notAnExport => 'Det här är ingen BodyTMI-exportfil.';
+  String get restored =>
+      'Återställt. Den tidigare profilen sparades som en återställningskopia.';
+  String get replaceProfileTitle => 'Ersätta profilen?';
+  String get replaceProfileBody =>
+      'Allt i profilen ersätts av exporten. En återställningskopia av den '
+      'nuvarande profilen sparas i appens lagring. Profilen behåller sitt '
+      'eget lås.';
+  String get exportEmpty => 'Exporten är tom.';
+  String exportHolds(String counts) => 'Exporten innehåller $counts.';
+  String get export => 'Exportera';
+  String get encryptWithPassphrase => 'Kryptera med en lösenfras';
+  String get exportPassphraseNote =>
+      'Lösenfrasen hör bara till filen; den kan skilja sig från profilens '
+      'lås. Utan den går filen inte att öppna.';
+  String get plainExportNote =>
+      'En okrypterad export kan läsas av alla som får filen, även '
+      'molntjänster den sparas i.';
+  String get encryptedExport => 'Krypterad export';
+  String get exportPassphrase => 'Exportens lösenfras';
+  String get open => 'Öppna';
+  String get healthConnectDenied =>
+      'Health Connect tillät inte att steg lästes. Du kan tillåta det i '
+      'inställningarna för Health Connect.';
+  String get healthConnectNoSteps =>
+      'Health Connect har inga steg för de senaste 30 dagarna.';
+  String get upToDate => 'Allt är uppdaterat.';
+  String importedStepDays(int count) => plural(
+    count,
+    'Importerade steg för 1 dag.',
+    'Importerade steg för $count dagar.',
+  );
+  String get healthConnectNote =>
+      'BodyTMI läser bara antal steg från Health Connect, en summa per dag '
+      'som Health Connect slår ihop dem (en telefon och ett armband räknas '
+      'inte dubbelt). Ingenting skrivs till Health Connect eller skickas '
+      'någonstans. Medan anslutningen finns läses de senaste dagarna igen '
+      'när appen öppnas.';
+  String get healthConnectUnavailable =>
+      'Health Connect finns inte på telefonen. Steg kan fortfarande anges '
+      'för hand eller importeras från en fil.';
+  String get connectHealthConnect => 'Anslut Health Connect';
+  String get importLast30 => 'Importera de senaste 30 dagarna';
+  String get noStepsRecorded => 'Inga steg registrerade än.';
+  String get reminderChannel => 'Påminnelser om rutiner';
+  String get reminderChannelDescription => 'Dina rutiner när det är dags.';
+  String get routine => 'Rutin';
+  String reminderDue(String clock) => 'Kl. $clock';
+  String get unlockBodyTmi => 'Lås upp BodyTMI';
+  String get healthDataLocked => 'Din hälsodata är låst';
+
+  // Device unlock failure.
+  String deviceUnlockFailed(String detail) =>
+      'Enhetsupplåsningen misslyckades eller avbröts. Telefonen måste ha '
+      'ett skärmlås (pinkod, mönster eller lösenord). ($detail)';
+
+  // Last leftovers.
+  String loggedPractice(Object minutes, String name) =>
+      'Loggade $minutes min $name';
+  String get bpm => 'slag/min';
 }

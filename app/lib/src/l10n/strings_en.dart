@@ -1240,4 +1240,170 @@ final class StringsEn extends S {
 
   // Gyms additions 2.
   String get interchangeableSuffix => ' (interchangeable)';
+
+  // CSV import (csv_import.dart).
+  String column(int number) => 'Column $number';
+  String get oneDateColumn => 'Choose exactly one date column.';
+  String get atMostOneTime => 'Choose at most one time column.';
+  String get oneColumnToImport => 'Choose at least one column to import.';
+  String get enterTimeZone =>
+      'Enter the time zone of the times (e.g. Europe/Stockholm).';
+  String get nameImport => 'Give the import a name.';
+  String missingColumns(String columns) =>
+      'This file has no column $columns from the saved mapping.';
+  String deleteNamed(String name) => 'Delete $name?';
+  String get mappingDeleteNote =>
+      'Only the saved mapping is deleted. Values already imported with it stay.';
+  String deletedMapping(String name) => 'Deleted mapping $name.';
+  String get file => 'File';
+  String get csvFileNote =>
+      'A spreadsheet download (CSV) with one row per day: a date column and '
+      'columns of values such as weight or body fat. Importing a newer '
+      'download again only adds and updates.';
+  String get savedMapping => 'Saved mapping';
+  String get deleteSavedMapping => 'Delete saved mapping';
+  String get chooseCsvFileButton => 'Choose CSV file';
+  String rows(int count) => plural(count, '1 row', '$count rows');
+  String get format => 'Format';
+  String get separator => 'Separator';
+  String get tab => 'tab';
+  String get decimalMark => 'Decimal mark';
+  String get headerRow => 'First row is a header';
+  String get dateFormat => 'Date format';
+  String get importName => 'Name of this import';
+  String get columns => 'Columns';
+  String get timeForEveryRow => 'Time of day for every row (HH:MM)';
+  String get bodyMassNeedsTime => 'Body mass is recorded at a time of day.';
+  String get timeZone => 'Time zone';
+  String csvCounts(Object ok, Object blank, int errors) =>
+      '$ok rows to import · $blank empty · $errors with errors';
+  String planCounts(Object fresh, Object same, int changed, int conflicts) =>
+      '$fresh new · $same unchanged · $changed changed · $conflicts conflicts';
+  String rowError(Object row, Object reason) => 'Row $row: $reason';
+  String moreRows(int count) => '… and $count more rows';
+  String get skipErrorRows => 'Skip rows with errors';
+  String updateChanged(int count) => 'Update $count values changed in the file';
+  String get saveMapping => 'Save mapping';
+  String get updateMapping => 'Update mapping';
+  String get importAs => 'Import as';
+  String get ignore => 'Ignore';
+  String get date => 'Date';
+  String get timeOfDay => 'Time of day';
+  String get unit => 'Unit';
+
+  // CSV additions.
+  String csvImported(Object fresh, Object changed, Object same) =>
+      'Imported $fresh new and $changed updated values; $same were already there.';
+  String savedMappingNamed(String name) => 'Saved mapping $name.';
+
+  // About you (profile_facts.dart) and the globe (globe.dart).
+  String get birthDate => 'Birth date';
+  String get heightStepNumbers => 'Height and step length are numbers in cm.';
+  String get locationNeedsAll =>
+      'A location needs latitude, longitude and time zone.';
+  String get saved => 'Saved.';
+  String get aboutYouNote =>
+      'Used only on this phone, as inputs to formulas such as resting '
+      'energy, the Navy body-fat estimate and daylight. Leave out what you '
+      'prefer not to give; what needs it then says so.';
+  String get sex => 'Sex';
+  String get female => 'Female';
+  String get male => 'Male';
+  String get notGiven => 'Not given';
+  String get chooseBirthDate => 'Choose birth date';
+  String ageYears(Object age) => ' · $age years';
+  String get body => 'Body';
+  String get height => 'Height';
+  String heightRecorded(String day) =>
+      'Recorded $day; a change is recorded today and keeps the earlier '
+      'one.';
+  String get stepLengthOptional => 'Step length (optional)';
+  String get locationHint =>
+      'For sunrise, sunset and daylight. Decimal degrees; north and east are positive.';
+  String get latitude => 'Latitude';
+  String get longitude => 'Longitude';
+  String get pickOnGlobe => 'Pick on globe';
+  String get timeZoneHint => 'e.g. Europe/Stockholm';
+  String get pickLocation => 'Pick location';
+  String get tapWhereYouLive => 'Tap where you live';
+  String get globeHelp =>
+      'Drag to turn, pinch to zoom in. Outlines: Natural Earth.';
+  String get north => 'N';
+  String get south => 'S';
+  String get east => 'E';
+  String get west => 'W';
+
+  // Backup (backup.dart), Health Connect, reminders and the lock prompt.
+  String get backupAndExport => 'Backup and export';
+  String get backupNote =>
+      'A full export of everything in this profile, saved where you choose. '
+      'Encrypt it with its own passphrase, or save plain JSON that any app '
+      'can read.';
+  String get exportEllipsis => 'Export…';
+  String get restoreFromExport => 'Restore from export…';
+  String fileError(String message) =>
+      'The file could not be read or written: $message';
+  String exportSaved(bool encrypted, int kb) =>
+      '${encrypted ? 'Encrypted' : 'Plain'} export saved ($kb KB)';
+  String get fileTooLargeExport =>
+      'The file is larger than any BodyTMI export.';
+  String get notAnExport => 'This is not a BodyTMI export file.';
+  String get restored =>
+      'Restored. The previous profile was kept as a recovery backup.';
+  String get replaceProfileTitle => 'Replace this profile?';
+  String get replaceProfileBody =>
+      "Everything in this profile is replaced by the export. A recovery "
+      "backup of the current profile is kept in the app's storage. The "
+      "profile keeps its own lock.";
+  String get exportEmpty => 'The export is empty.';
+  String exportHolds(String counts) => 'The export holds $counts.';
+  String get export => 'Export';
+  String get encryptWithPassphrase => 'Encrypt with a passphrase';
+  String get exportPassphraseNote =>
+      'This passphrase belongs to the file only; it can differ from the '
+      'profile lock. Without it the file cannot be opened.';
+  String get plainExportNote =>
+      'A plain export is readable by anyone who gets the file, including '
+      'cloud services it is saved to.';
+  String get encryptedExport => 'Encrypted export';
+  String get exportPassphrase => "The export's passphrase";
+  String get open => 'Open';
+  String get healthConnectDenied =>
+      'Health Connect did not allow reading steps. You can allow it in '
+      'Health Connect settings.';
+  String get healthConnectNoSteps =>
+      'Health Connect has no steps for the last 30 days.';
+  String get upToDate => 'Up to date.';
+  String importedStepDays(int count) => plural(
+    count,
+    'Imported 1 day of steps.',
+    'Imported $count days of steps.',
+  );
+  String get healthConnectNote =>
+      'BodyTMI reads only step counts from Health Connect, one total per day '
+      'as Health Connect combines them (a phone and a band are not counted '
+      'twice). Nothing is written to Health Connect or sent anywhere. While '
+      'connected, the last days are read again when the app opens.';
+  String get healthConnectUnavailable =>
+      'Health Connect is not available on this phone. Steps can still be '
+      'entered by hand or imported from a file.';
+  String get connectHealthConnect => 'Connect Health Connect';
+  String get importLast30 => 'Import the last 30 days';
+  String get noStepsRecorded => 'No steps recorded yet.';
+  String get reminderChannel => 'Routine reminders';
+  String get reminderChannelDescription => 'Your routines when they are due.';
+  String get routine => 'Routine';
+  String reminderDue(String clock) => 'Due $clock';
+  String get unlockBodyTmi => 'Unlock BodyTMI';
+  String get healthDataLocked => 'Your health data is locked';
+
+  // Device unlock failure.
+  String deviceUnlockFailed(String detail) =>
+      'Device unlock failed or was cancelled. A screen lock (PIN, pattern '
+      'or password) must be set on the phone. ($detail)';
+
+  // Last leftovers.
+  String loggedPractice(Object minutes, String name) =>
+      'Logged $minutes min of $name';
+  String get bpm => 'bpm';
 }

@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'language.dart';
+
 import 'dart:io';
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -60,11 +63,11 @@ final class LocalNotifier implements Notifier {
       title: title,
       body: body,
       scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'routines',
-          'Routine reminders',
-          channelDescription: 'Your routines when they are due.',
+          currentStrings().reminderChannel,
+          channelDescription: currentStrings().reminderChannelDescription,
           // Secure lock screens hide the routine name.
           visibility: NotificationVisibility.private,
         ),
@@ -133,8 +136,9 @@ Future<int> rescheduleReminders(
         int.parse(due.substring(3)),
       );
       if (!at_.isAfter(clock)) continue;
-      final name = '${at(row, ['routine', 'name']) ?? 'Routine'}';
-      await n.schedule(id++, at_, name, 'Due $due');
+      final name =
+          '${at(row, ['routine', 'name']) ?? currentStrings().routine}';
+      await n.schedule(id++, at_, name, currentStrings().reminderDue(due));
       count++;
     }
   }

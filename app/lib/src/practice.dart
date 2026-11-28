@@ -278,6 +278,7 @@ final class _PracticeCard extends StatelessWidget {
   Future<void> _log(BuildContext context) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final minutes = await showDialog<int>(
       context: context,
       builder: (_) => _MinutesDialog(
@@ -295,7 +296,9 @@ final class _PracticeCard extends StatelessWidget {
         'milliseconds': minutes * 60000,
       });
       messenger.showSnackBar(
-        SnackBar(content: Text('Logged $minutes min of ${practice['name']}')),
+        SnackBar(
+          content: Text(s.loggedPractice(minutes, _practiceName(s, practice))),
+        ),
       );
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -764,7 +767,13 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     }
 
     return Scaffold(
-      appBar: AppBar(title: Text('${practice?['name'] ?? 'Practice'}')),
+      appBar: AppBar(
+        title: Text(
+          practice == null
+              ? S.of(context).practice
+              : _practiceName(S.of(context), practice!),
+        ),
+      ),
       body: ListView(
         padding: const EdgeInsets.all(24),
         children: [

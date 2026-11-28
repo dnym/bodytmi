@@ -5,13 +5,16 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'catalog_names.dart';
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
 
 /// Picks a CSV file; null when cancelled. Tests replace it.
 Future<({String name, Uint8List bytes})?> Function() pickCsvFile = () async {
-  final file = await FilePicker.pickFile(dialogTitle: 'Choose a CSV file');
+  // No dialog title: Android's picker shows its own.
+  final file = await FilePicker.pickFile();
   if (file == null) return null;
   return (name: file.xFile.name, bytes: await file.xFile.readAsBytes());
 };
@@ -105,8 +108,10 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
       measures.where((m) => m['id'] == id).firstOrNull;
 
   String _columnTitle(int i) => header && rows.isNotEmpty && i < rows[0].length
-      ? (rows[0][i].trim().isEmpty ? 'Column ${i + 1}' : rows[0][i].trim())
-      : 'Column ${i + 1}';
+      ? (rows[0][i].trim().isEmpty
+            ? S.of(context).column(i + 1)
+            : rows[0][i].trim())
+      : S.of(context).column(i + 1);
 
   Future<void> _pick() async {
     final file = await pickCsvFile();
@@ -240,13 +245,13 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         if (choices[i].role == 'measure' && choices[i].measure != null) i,
     ];
     String? problem;
-    if (dates.length != 1) problem = 'Choose exactly one date column.';
-    if (times.length > 1) problem = 'Choose at most one time column.';
-    if (values.isEmpty) problem ??= 'Choose at least one column to import.';
+    if (dates.length != 1) problem = S.of(context).oneDateColumn;
+    if (times.length > 1) problem = S.of(context).atMostOneTime;
+    if (values.isEmpty) problem ??= S.of(context).oneColumnToImport;
     if ((times.isNotEmpty || _needsTime) && zone.text.trim().isEmpty) {
-      problem ??= 'Enter the time zone of the times (e.g. Europe/Stockholm).';
+      problem ??= S.of(context).enterTimeZone;
     }
-    if (name.text.trim().isEmpty) problem ??= 'Give the import a name.';
+    if (name.text.trim().isEmpty) problem ??= S.of(context).nameImport;
     if (problem != null) {
       setState(() => error = problem);
       return null;
@@ -342,7 +347,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
       }
       error = missing.isEmpty
           ? null
-          : 'This file has no column ${missing.join(', ')} from the saved mapping.';
+          : S.of(context).missingColumns(missing.join(', '));
     });
   }
 
@@ -371,6 +376,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
     if (mapping == null) return;
     setState(() => busy = true);
     final messenger = ScaffoldMessenger.of(context);
+    final imported = S.of(context).csvImported;
     try {
       final r = await _profile.write<Map<String, Object?>>('csv apply', {
         'csv': text,
@@ -384,8 +390,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
       messenger.showSnackBar(
         SnackBar(
           content: Text(
-            'Imported ${c['new']} new and ${c['changed']} updated values; '
-            '${c['unchanged']} were already there.',
+            imported(c['new'] ?? 0, c['changed'] ?? 0, c['unchanged'] ?? 0),
           ),
         ),
       );
@@ -413,7 +418,11 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Saved mapping ${r['name'] ?? r['id']}.')),
+          SnackBar(
+            content: Text(
+              S.of(context).savedMappingNamed('${r['name'] ?? r['id']}'),
+            ),
+          ),
         );
       }
     } on BodyTmiException catch (e) {
@@ -429,25 +438,23 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Delete $title?'),
-        content: const Text(
-          'Only the saved mapping is deleted. Values already imported with '
-          'it stay.',
-        ),
+        title: Text(S.of(context).deleteNamed(title)),
+        content: Text(S.of(context).mappingDeleteNote),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(S.of(context).cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
+            child: Text(S.of(context).delete),
           ),
         ],
       ),
     );
     if (ok != true || !mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final deleted = S.of(context).deletedMapping(title);
     try {
       await _profile.write<Object?>('csv mapping-delete', {
         'id': savedId,
@@ -461,9 +468,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         savedVersion = 0;
         error = null;
       });
-      messenger.showSnackBar(
-        SnackBar(content: Text('Deleted mapping $title.')),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(deleted)));
     } on BodyTmiException catch (e) {
       setState(() => error = e.message);
     }
@@ -471,20 +476,16 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Import CSV')),
+    appBar: AppBar(title: Text(S.of(context).importCsv)),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
         SectionCard(
-          title: 'File',
+          title: S.of(context).file,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Muted(
-                'A spreadsheet download (CSV) with one row per day: a date '
-                'column and columns of values such as weight or body fat. '
-                'Importing a newer download again only adds and updates.',
-              ),
+              Muted(S.of(context).csvFileNote),
               const SizedBox(height: 8),
               if (saved.isNotEmpty)
                 Row(
@@ -493,8 +494,8 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
                       child: DropdownButtonFormField<String>(
                         key: ValueKey('saved/$savedId/${saved.length}'),
                         initialValue: savedId,
-                        decoration: const InputDecoration(
-                          labelText: 'Saved mapping',
+                        decoration: InputDecoration(
+                          labelText: S.of(context).savedMapping,
                         ),
                         items: [
                           for (final m in saved)
@@ -509,7 +510,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
                     ),
                     if (savedId != null)
                       IconButton(
-                        tooltip: 'Delete saved mapping',
+                        tooltip: S.of(context).deleteSavedMapping,
                         icon: const Icon(Icons.delete_outline),
                         onPressed: busy ? null : _delete,
                       ),
@@ -519,9 +520,9 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
               OutlinedButton.icon(
                 onPressed: busy ? null : _pick,
                 icon: const Icon(Icons.upload_file),
-                label: Text(fileName ?? 'Choose CSV file'),
+                label: Text(fileName ?? S.of(context).chooseCsvFileButton),
               ),
-              if (text != null) Muted('$rowCount rows'),
+              if (text != null) Muted(S.of(context).rows(rowCount)),
             ],
           ),
         ),
@@ -539,18 +540,18 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
   );
 
   Widget _formatCard() => SectionCard(
-    title: 'Format',
+    title: S.of(context).format,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
-            const Expanded(child: Text('Separator')),
+            Expanded(child: Text(S.of(context).separator)),
             SegmentedButton<String>(
-              segments: const [
+              segments: [
                 ButtonSegment(value: ',', label: Text(',')),
                 ButtonSegment(value: ';', label: Text(';')),
-                ButtonSegment(value: '\t', label: Text('tab')),
+                ButtonSegment(value: '\t', label: Text(S.of(context).tab)),
               ],
               selected: {delimiter},
               showSelectedIcon: false,
@@ -565,7 +566,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         const SizedBox(height: 8),
         Row(
           children: [
-            const Expanded(child: Text('Decimal mark')),
+            Expanded(child: Text(S.of(context).decimalMark)),
             SegmentedButton<String>(
               segments: const [
                 ButtonSegment(value: '.', label: Text('84.6')),
@@ -582,7 +583,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('First row is a header'),
+          title: Text(S.of(context).headerRow),
           value: header,
           onChanged: (v) => setState(() {
             header = v;
@@ -591,7 +592,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         ),
         DropdownButtonFormField<String>(
           initialValue: dateFormat,
-          decoration: const InputDecoration(labelText: 'Date format'),
+          decoration: InputDecoration(labelText: S.of(context).dateFormat),
           items: [
             for (final f in csvDateFormats)
               DropdownMenuItem(value: f, child: Text(f)),
@@ -603,7 +604,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         ),
         TextField(
           controller: name,
-          decoration: const InputDecoration(labelText: 'Name of this import'),
+          decoration: InputDecoration(labelText: S.of(context).importName),
         ),
       ],
     ),
@@ -614,7 +615,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
         ? rows.skip(1).take(3).toList()
         : rows.take(3).toList();
     return SectionCard(
-      title: 'Columns',
+      title: S.of(context).columns,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -638,16 +639,16 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
           if (_needsTime)
             TextField(
               controller: fixedTime,
-              decoration: const InputDecoration(
-                labelText: 'Time of day for every row (HH:MM)',
-                helperText: 'Body mass is recorded at a time of day.',
+              decoration: InputDecoration(
+                labelText: S.of(context).timeForEveryRow,
+                helperText: S.of(context).bodyMassNeedsTime,
               ),
             ),
           if (_hasTimeColumn || _needsTime)
             TextField(
               controller: zone,
-              decoration: const InputDecoration(
-                labelText: 'Time zone',
+              decoration: InputDecoration(
+                labelText: S.of(context).timeZone,
                 hintText: 'Europe/Stockholm',
               ),
             ),
@@ -666,39 +667,50 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
     final conflicts = (plan['conflict'] as int?) ?? 0;
     final nothing = (plan['new'] ?? 0) == 0 && changed == 0;
     return SectionCard(
-      title: 'Import',
+      title: S.of(context).import,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (p != null) ...[
             Text(
-              '${counts['ok']} rows to import · ${counts['blank']} empty · '
-              '$errorRows with errors',
+              S
+                  .of(context)
+                  .csvCounts(
+                    counts['ok'] ?? 0,
+                    counts['blank'] ?? 0,
+                    errorRows,
+                  ),
             ),
             Muted(
-              '${plan['new'] ?? 0} new · ${plan['unchanged'] ?? 0} unchanged · '
-              '$changed changed · $conflicts conflicts',
+              S
+                  .of(context)
+                  .planCounts(
+                    plan['new'] ?? 0,
+                    plan['unchanged'] ?? 0,
+                    changed,
+                    conflicts,
+                  ),
             ),
             for (final e in errors.take(5))
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  'Row ${e['row']}: ${e['reason']}',
+                  S.of(context).rowError(e['row'] ?? '', e['reason'] ?? ''),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               ),
-            if (errorRows > 5) Muted('… and ${errorRows - 5} more rows'),
+            if (errorRows > 5) Muted(S.of(context).moreRows(errorRows - 5)),
             if (errorRows > 0)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Skip rows with errors'),
+                title: Text(S.of(context).skipErrorRows),
                 value: skipInvalid,
                 onChanged: (v) => setState(() => skipInvalid = v!),
               ),
             if (changed > 0)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text('Update $changed values changed in the file'),
+                title: Text(S.of(context).updateChanged(changed)),
                 value: updateChanged,
                 onChanged: (v) => setState(() => updateChanged = v!),
               ),
@@ -709,14 +721,16 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
               OutlinedButton(
                 onPressed: busy ? null : _save,
                 child: Text(
-                  savedId == null ? 'Save mapping' : 'Update mapping',
+                  savedId == null
+                      ? S.of(context).saveMapping
+                      : S.of(context).updateMapping,
                 ),
               ),
               const Spacer(),
               if (p == null)
                 FilledButton(
                   onPressed: busy ? null : _preview,
-                  child: const Text('Preview'),
+                  child: Text(S.of(context).preview),
                 )
               else
                 FilledButton(
@@ -728,7 +742,7 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
                           (changed > 0 && !updateChanged)
                       ? null
                       : _import,
-                  child: const Text('Import'),
+                  child: Text(S.of(context).import),
                 ),
             ],
           ),
@@ -779,15 +793,21 @@ final class _ColumnEditor extends StatelessWidget {
           key: ValueKey('$title/$value'),
           initialValue: value,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Import as'),
+          decoration: InputDecoration(labelText: S.of(context).importAs),
           items: [
-            const DropdownMenuItem(value: 'ignore', child: Text('Ignore')),
-            const DropdownMenuItem(value: 'date', child: Text('Date')),
-            const DropdownMenuItem(value: 'time', child: Text('Time of day')),
+            DropdownMenuItem(
+              value: 'ignore',
+              child: Text(S.of(context).ignore),
+            ),
+            DropdownMenuItem(value: 'date', child: Text(S.of(context).date)),
+            DropdownMenuItem(
+              value: 'time',
+              child: Text(S.of(context).timeOfDay),
+            ),
             for (final x in measures)
               DropdownMenuItem(
                 value: 'm:${x['id']}',
-                child: Text('${x['name']}'),
+                child: Text(localName(context, x)),
               ),
           ],
           onChanged: (v) {
@@ -807,7 +827,7 @@ final class _ColumnEditor extends StatelessWidget {
           DropdownButtonFormField<String>(
             key: ValueKey('$title/unit/${choice.measure}'),
             initialValue: choice.unit,
-            decoration: const InputDecoration(labelText: 'Unit'),
+            decoration: InputDecoration(labelText: S.of(context).unit),
             items: [
               for (final u in units) DropdownMenuItem(value: u, child: Text(u)),
             ],

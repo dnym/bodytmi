@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -157,11 +158,11 @@ final class _GlobePickerState extends State<GlobePicker> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Pick location'),
+      title: Text(S.of(context).pickLocation),
       actions: [
         TextButton(
           onPressed: pin == null ? null : () => Navigator.pop(context, pin),
-          child: const Text('Use'),
+          child: Text(S.of(context).use),
         ),
       ],
     ),
@@ -221,15 +222,13 @@ final class _GlobePickerState extends State<GlobePicker> {
                 children: [
                   Text(
                     pin == null
-                        ? 'Tap where you live'
-                        : '${_degrees(pin!.lat, 'N', 'S')}, '
-                              '${_degrees(pin!.lon, 'E', 'W')}'
+                        ? S.of(context).tapWhereYouLive
+                        : '${_degrees(pin!.lat, S.of(context).north, S.of(context).south)}, '
+                              '${_degrees(pin!.lon, S.of(context).east, S.of(context).west)}'
                               '${country == null ? '' : ' · $country'}',
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
-                  const Muted(
-                    'Drag to turn, pinch to zoom in. Outlines: Natural Earth.',
-                  ),
+                  Muted(S.of(context).globeHelp),
                 ],
               ),
             ),

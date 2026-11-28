@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/gym_start.dart';
+import 'package:bodytmi_app/src/health_connect.dart' show stepsSource;
 import 'package:bodytmi_app/src/language.dart';
 import 'package:bodytmi_app/src/lock.dart';
 import 'package:bodytmi_app/src/profile.dart';
@@ -12,6 +13,7 @@ import 'package:bodytmi_app/src/unlock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'health_connect_test.dart' show FakeSteps;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
 
 /// The saved language translates the lock screen and the app, and the
@@ -147,6 +149,47 @@ void main() {
       await tester.tap(find.text('Spara'));
       await settle(tester);
       expect(find.text('Ge receptet ett namn.'), findsOneWidget);
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+        await profile.close();
+      });
+    }
+  });
+
+  testWidgets('Swedish: every More area opens without overflow at 360 px', (
+    tester,
+  ) async {
+    late ProfileClient profile;
+    stepsSource = FakeSteps();
+    await tester.runAsync(() async => profile = await ProfileClient.open(path));
+    appLanguage.value = AppLanguage.swedish;
+    try {
+      await tester.binding.setSurfaceSize(const Size(360, 2600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      await tester.tap(find.text('Mer'));
+      await settle(tester);
+      for (final (tile, expected) in [
+        ('Sömn', 'SENASTE 14 NÄTTERNA'),
+        ('Dagbok', 'JUST NU'),
+        ('Övningar', 'SENASTE PASSEN'),
+        ('Mål och försök', 'Rutiner'),
+        ('Kostplan', 'UNDERHÅLLSENERGI'),
+        ('Om dig', 'KÖN'),
+        ('Gym och utrustning', 'Lägg till'),
+        ('Steg från Health Connect', 'STEG'),
+        ('Importera CSV', 'FIL'),
+      ]) {
+        await tester.ensureVisible(find.text(tile));
+        await tester.tap(find.text(tile));
+        await settle(tester);
+        expect(find.text(expected), findsWidgets, reason: tile);
+        expect(tester.takeException(), isNull, reason: tile);
+        await tester.tap(find.byType(BackButton));
+        await settle(tester);
+      }
+      expect(find.text('SÄKERHETSKOPIA OCH EXPORT'), findsOneWidget);
     } finally {
       await tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());

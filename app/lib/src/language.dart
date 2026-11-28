@@ -60,3 +60,12 @@ Widget localizedApp(Widget Function(Locale? locale) build) =>
 /// Language parameters every [MaterialApp] of the app takes.
 const appSupportedLocales = S.supportedLocales;
 const appLocalizationsDelegates = S.delegates;
+
+/// The strings for the chosen language, or the phone's, for text shown
+/// outside any screen (notifications, the system unlock prompt).
+S currentStrings() {
+  final locale =
+      appLanguage.value.locale ??
+      WidgetsBinding.instance.platformDispatcher.locale;
+  return locale.languageCode == 'sv' ? const StringsSv() : const StringsEn();
+}

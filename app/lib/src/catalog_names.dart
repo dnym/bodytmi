@@ -35,17 +35,7 @@ final class CatalogNames {
 
   String _name(BuildContext context, String kind, String id) {
     final entry = _entries[kind]?[id];
-    final language = Localizations.localeOf(context).languageCode;
-    final labels = (entry?['labels'] as Map?) ?? const {};
-    for (final MapEntry(:key, :value) in labels.entries) {
-      final tag = '$key'.toLowerCase();
-      if ((tag == language || tag.startsWith('$language-')) &&
-          value is Map &&
-          value['name'] is String) {
-        return value['name'] as String;
-      }
-    }
-    return entry?['name'] as String? ?? prettyId(id);
+    return entry == null ? prettyId(id) : localName(context, entry);
   }
 
   String exercise(BuildContext context, String id) =>
@@ -68,4 +58,20 @@ final class CatalogNames {
     }
     return id;
   }
+}
+
+/// A catalog or measure entry's name for the app's language: its label
+/// (`labels.<lang>.name`), else its root name, else its id made readable.
+String localName(BuildContext context, Map<Object?, Object?> entry) {
+  final language = Localizations.localeOf(context).languageCode;
+  final labels = (entry['labels'] as Map?) ?? const {};
+  for (final MapEntry(:key, :value) in labels.entries) {
+    final tag = '$key'.toLowerCase();
+    if ((tag == language || tag.startsWith('$language-')) &&
+        value is Map &&
+        value['name'] is String) {
+      return value['name'] as String;
+    }
+  }
+  return entry['name'] as String? ?? prettyId('${entry['id'] ?? ''}');
 }

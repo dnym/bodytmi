@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import 'language.dart';
+
 import 'dart:io';
 import 'dart:math';
 
@@ -133,22 +136,27 @@ abstract interface class DeviceKeyStore {
 /// store (the plugin's default would silently delete the key, making the
 /// profile unreadable).
 final class KeystoreDeviceKeyStore implements DeviceKeyStore {
-  KeystoreDeviceKeyStore()
-    : _storage = const FlutterSecureStorage(
-        aOptions: AndroidOptions.biometric(
-          enforceBiometrics: true,
-          requireBiometricsPerOperation: true,
-          resetOnError: false,
-          // Migration preserves an existing key; never reset (delete) it.
-          migrateOnAlgorithmChange: true,
-          storageNamespace: 'bodytmi-profile-key',
-          biometricPromptTitle: 'Unlock BodyTMI',
-          biometricPromptSubtitle: 'Your health data is locked',
-          biometricPromptNegativeButton: 'Cancel',
-        ),
-      );
+  KeystoreDeviceKeyStore();
 
-  final FlutterSecureStorage _storage;
+  /// Built per use so the system prompt is in the app's current language;
+  /// every other option (and so the stored key) stays the same.
+  FlutterSecureStorage get _storage {
+    final s = currentStrings();
+    return FlutterSecureStorage(
+      aOptions: AndroidOptions.biometric(
+        enforceBiometrics: true,
+        requireBiometricsPerOperation: true,
+        resetOnError: false,
+        // Migration preserves an existing key; never reset (delete) it.
+        migrateOnAlgorithmChange: true,
+        storageNamespace: 'bodytmi-profile-key',
+        biometricPromptTitle: s.unlockBodyTmi,
+        biometricPromptSubtitle: s.healthDataLocked,
+        biometricPromptNegativeButton: s.cancel,
+      ),
+    );
+  }
+
   static const _name = 'profile-key';
 
   @override
@@ -168,9 +176,9 @@ final class KeystoreDeviceKeyStore implements DeviceKeyStore {
       final detail = '$e'.split('\n').first;
       throw BodyTmiException(
         'locked',
-        'Device unlock failed or was cancelled. A screen lock (PIN, pattern '
-            'or password) must be set on the phone. '
-            '(${detail.length > 160 ? '${detail.substring(0, 160)}…' : detail})',
+        currentStrings().deviceUnlockFailed(
+          detail.length > 160 ? '${detail.substring(0, 160)}…' : detail,
+        ),
       );
     }
   }

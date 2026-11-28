@@ -881,6 +881,125 @@ abstract class S {
 
   // Gyms additions 2.
   String get interchangeableSuffix;
+
+  // CSV import (csv_import.dart).
+  String column(int number);
+  String get oneDateColumn;
+  String get atMostOneTime;
+  String get oneColumnToImport;
+  String get enterTimeZone;
+  String get nameImport;
+  String missingColumns(String columns);
+  String deleteNamed(String name);
+  String get mappingDeleteNote;
+  String deletedMapping(String name);
+  String get file;
+  String get csvFileNote;
+  String get savedMapping;
+  String get deleteSavedMapping;
+  String get chooseCsvFileButton;
+  String rows(int count);
+  String get format;
+  String get separator;
+  String get tab;
+  String get decimalMark;
+  String get headerRow;
+  String get dateFormat;
+  String get importName;
+  String get columns;
+  String get timeForEveryRow;
+  String get bodyMassNeedsTime;
+  String get timeZone;
+  String csvCounts(Object ok, Object blank, int errors);
+  String planCounts(Object fresh, Object same, int changed, int conflicts);
+  String rowError(Object row, Object reason);
+  String moreRows(int count);
+  String get skipErrorRows;
+  String updateChanged(int count);
+  String get saveMapping;
+  String get updateMapping;
+  String get importAs;
+  String get ignore;
+  String get date;
+  String get timeOfDay;
+  String get unit;
+
+  // CSV additions.
+  String csvImported(Object fresh, Object changed, Object same);
+  String savedMappingNamed(String name);
+
+  // About you (profile_facts.dart) and the globe (globe.dart).
+  String get birthDate;
+  String get heightStepNumbers;
+  String get locationNeedsAll;
+  String get saved;
+  String get aboutYouNote;
+  String get sex;
+  String get female;
+  String get male;
+  String get notGiven;
+  String get chooseBirthDate;
+  String ageYears(Object age);
+  String get body;
+  String get height;
+  String heightRecorded(String day);
+  String get stepLengthOptional;
+  String get locationHint;
+  String get latitude;
+  String get longitude;
+  String get pickOnGlobe;
+  String get timeZoneHint;
+  String get pickLocation;
+  String get tapWhereYouLive;
+  String get globeHelp;
+  String get north;
+  String get south;
+  String get east;
+  String get west;
+
+  // Backup (backup.dart), Health Connect, reminders and the lock prompt.
+  String get backupAndExport;
+  String get backupNote;
+  String get exportEllipsis;
+  String get restoreFromExport;
+  String fileError(String message);
+  String exportSaved(bool encrypted, int kb);
+  String get fileTooLargeExport;
+  String get notAnExport;
+  String get restored;
+  String get replaceProfileTitle;
+  String get replaceProfileBody;
+  String get exportEmpty;
+  String exportHolds(String counts);
+  String get export;
+  String get encryptWithPassphrase;
+  String get exportPassphraseNote;
+  String get plainExportNote;
+  String get encryptedExport;
+  String get exportPassphrase;
+  String get open;
+  String get healthConnectDenied;
+  String get healthConnectNoSteps;
+  String get upToDate;
+  String importedStepDays(int count);
+  String get healthConnectNote;
+  String get healthConnectUnavailable;
+  String get connectHealthConnect;
+  String get importLast30;
+  String get noStepsRecorded;
+  String get reminderChannel;
+  String get reminderChannelDescription;
+  String get routine;
+  String reminderDue(String clock);
+  String get unlockBodyTmi;
+  String get healthDataLocked;
+
+  // Device unlock failure.
+  String deviceUnlockFailed(String detail);
+
+  // Last leftovers.
+  String loggedPractice(Object minutes, String name);
+  String get bpm;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

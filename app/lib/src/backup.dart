@@ -8,6 +8,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
 
@@ -81,26 +82,22 @@ final class _BackupSectionState extends State<BackupSection> {
 
   @override
   Widget build(BuildContext context) => SectionCard(
-    title: 'Backup and export',
+    title: S.of(context).backupAndExport,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Muted(
-          'A full export of everything in this profile, saved where you '
-          'choose. Encrypt it with its own passphrase, or save plain JSON '
-          'that any app can read.',
-        ),
+        Muted(S.of(context).backupNote),
         const SizedBox(height: 12),
         FilledButton.tonalIcon(
           onPressed: busy ? null : _export,
           icon: const Icon(Icons.upload_file),
-          label: const Text('Export…'),
+          label: Text(S.of(context).exportEllipsis),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: busy ? null : _restore,
           icon: const Icon(Icons.restore),
-          label: const Text('Restore from export…'),
+          label: Text(S.of(context).restoreFromExport),
         ),
         if (busy)
           const Padding(
@@ -122,7 +119,7 @@ final class _BackupSectionState extends State<BackupSection> {
     } on BodyTmiException catch (e) {
       if (mounted) _show(e.message);
     } on FileSystemException catch (e) {
-      if (mounted) _show('The file could not be read or written: ${e.message}');
+      if (mounted) _show(S.of(context).fileError(e.message));
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -147,8 +144,12 @@ final class _BackupSectionState extends State<BackupSection> {
       );
       if (saved && mounted) {
         _show(
-          '${choice.passphrase == null ? 'Plain' : 'Encrypted'} export saved '
-          '(${(result.bytes.length / 1024).ceil()} KB)',
+          S
+              .of(context)
+              .exportSaved(
+                choice.passphrase != null,
+                (result.bytes.length / 1024).ceil(),
+              ),
         );
       }
     });
@@ -158,15 +159,14 @@ final class _BackupSectionState extends State<BackupSection> {
     final profile = ProfileScope.of(context);
     final bytes = await fileTransfer.pick();
     if (bytes == null || !mounted) return;
+    final s = S.of(context);
     await _run(() async {
-      if (bytes.length > _maxExportBytes) {
-        invalid('The file is larger than any BodyTMI export.');
-      }
+      if (bytes.length > _maxExportBytes) invalid(s.fileTooLargeExport);
       final Object? json;
       try {
         json = jsonDecode(utf8.decode(bytes));
       } on FormatException {
-        invalid('This is not a BodyTMI export file.');
+        invalid(s.notAnExport);
       }
       String? passphrase;
       if (EncryptedFile.recognises(json)) {
@@ -197,9 +197,7 @@ final class _BackupSectionState extends State<BackupSection> {
           recoveryDestination: recovery,
         );
         if (mounted) {
-          _show(
-            'Restored. The previous profile was kept as a recovery backup.',
-          );
+          _show(s.restored);
         }
       } finally {
         await dir.delete(recursive: true);
@@ -217,22 +215,18 @@ final class _BackupSectionState extends State<BackupSection> {
     return await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Replace this profile?'),
+            title: Text(S.of(context).replaceProfileTitle),
             content: SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Everything in this profile is replaced by the export. '
-                    'A recovery backup of the current profile is kept in the '
-                    "app's storage. The profile keeps its own lock.",
-                  ),
+                  Text(S.of(context).replaceProfileBody),
                   const SizedBox(height: 12),
                   Muted(
                     counts.isEmpty
-                        ? 'The export is empty.'
-                        : 'The export holds ${counts.join(', ')}.',
+                        ? S.of(context).exportEmpty
+                        : S.of(context).exportHolds(counts.join(', ')),
                   ),
                 ],
               ),
@@ -240,11 +234,11 @@ final class _BackupSectionState extends State<BackupSection> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
-                child: const Text('Cancel'),
+                child: Text(S.of(context).cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Replace'),
+                child: Text(S.of(context).replace),
               ),
             ],
           ),
@@ -284,9 +278,9 @@ final class _ExportDialogState extends State<_ExportDialog> {
     if (!encrypt) {
       Navigator.pop(context, const _ExportChoice(null));
     } else if (first.text.runes.length < 8) {
-      setState(() => problem = 'Use at least 8 characters.');
+      setState(() => problem = S.of(context).passphraseTooShort);
     } else if (first.text != second.text) {
-      setState(() => problem = 'The passphrases differ.');
+      setState(() => problem = S.of(context).passphrasesDiffer);
     } else {
       Navigator.pop(context, _ExportChoice(first.text));
     }
@@ -294,7 +288,7 @@ final class _ExportDialogState extends State<_ExportDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Export'),
+    title: Text(S.of(context).export),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -302,7 +296,7 @@ final class _ExportDialogState extends State<_ExportDialog> {
         children: [
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Encrypt with a passphrase'),
+            title: Text(S.of(context).encryptWithPassphrase),
             value: encrypt,
             onChanged: (v) => setState(() {
               encrypt = v;
@@ -313,24 +307,20 @@ final class _ExportDialogState extends State<_ExportDialog> {
             TextField(
               controller: first,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Passphrase'),
+              decoration: InputDecoration(labelText: S.of(context).passphrase),
             ),
             TextField(
               controller: second,
               obscureText: true,
               onSubmitted: (_) => _done(),
-              decoration: const InputDecoration(labelText: 'Repeat passphrase'),
+              decoration: InputDecoration(
+                labelText: S.of(context).repeatPassphrase,
+              ),
             ),
             const SizedBox(height: 12),
-            const Muted(
-              'This passphrase belongs to the file only; it can differ from '
-              'the profile lock. Without it the file cannot be opened.',
-            ),
+            Muted(S.of(context).exportPassphraseNote),
           ] else
-            const Muted(
-              'A plain export is readable by anyone who gets the file, '
-              'including cloud services it is saved to.',
-            ),
+            Muted(S.of(context).plainExportNote),
           if (problem != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -345,9 +335,9 @@ final class _ExportDialogState extends State<_ExportDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(S.of(context).cancel),
       ),
-      FilledButton(onPressed: _done, child: const Text('Export')),
+      FilledButton(onPressed: _done, child: Text(S.of(context).export)),
     ],
   );
 }
@@ -370,22 +360,22 @@ final class _AskPassphraseDialogState extends State<_AskPassphraseDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Encrypted export'),
+    title: Text(S.of(context).encryptedExport),
     content: TextField(
       controller: text,
       obscureText: true,
       autofocus: true,
       onSubmitted: (_) => Navigator.pop(context, text.text),
-      decoration: const InputDecoration(labelText: "The export's passphrase"),
+      decoration: InputDecoration(labelText: S.of(context).exportPassphrase),
     ),
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(S.of(context).cancel),
       ),
       FilledButton(
         onPressed: () => Navigator.pop(context, text.text),
-        child: const Text('Open'),
+        child: Text(S.of(context).open),
       ),
     ],
   );
