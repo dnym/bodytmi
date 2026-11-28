@@ -1043,4 +1043,186 @@ final class StringsSv extends S {
   String get remindRoutines => 'Påminn mig när rutiner ska göras';
   String get remindNote =>
       'Bara på den här telefonen. En rutin som redan är gjord påminns inte.';
+
+  // Diet plan (diet_plan.dart).
+  String programmeField(String key, String english) => switch (key) {
+    'deficit' => 'Underskott under underhåll',
+    'proteinPerKg' => 'Protein, g per kg kroppsvikt',
+    'activity' => 'Aktivitet',
+    'carbohydrate' =>
+      'Kolhydrat per ${english.contains('ERFL') ? 'ERFL' : 'RFL'}-dag',
+    'fat' => 'Fett per ${english.contains('ERFL') ? 'ERFL' : 'RFL'}-dag',
+    'breakActivity' => 'Aktivitet under pauser',
+    'breakDays' => 'Dagar dietpaus (7–14)',
+    'dietDays' => 'Dietdagar före pausen (11–12)',
+    'refeedDays' => 'Påfyllningsdagar (2–3)',
+    'refeedCarbohydratePerKg' =>
+      'Kolhydrat vid påfyllning, g per kg fettfri massa (12–16)',
+    'dietWeeks' => 'Dietveckor',
+    'refeedCarbohydratePerLb' =>
+      'Kolhydrat vid veckans påfyllning, g per lb fettfri massa (1,5–3)',
+    'walking' => 'Promenad per ERFL-dag',
+    'afterDays' => 'Dagar med normal kost efteråt (1–28)',
+    'pattern' => 'Mönster (underhålls-:RFL-dagar)',
+    'arrangement' => 'Dagarnas ordning, M och R',
+    'fatPerLb' => 'Fett på underhållsdagar, g per lb (0,25–0,5)',
+    'maintenanceAdjustment' =>
+      'Energiändring på underhållsdagar (−0,1 till 0,1)',
+    'fullVolumeTrainingDays' => 'Dagar med full träningsvolym per vecka',
+    _ => key,
+  };
+  String programmeChoice(String value) => switch (value) {
+    'inactive' => 'inaktiv',
+    'aerobic' => 'kondition',
+    'weights' => 'styrketräning',
+    'none' => 'ingen',
+    'sedentary' => 'stillasittande',
+    'light' => 'lätt',
+    'moderate' => 'måttlig',
+    'very' => 'mycket aktiv',
+    'extreme' => 'extrem',
+    _ => value,
+  };
+  (String, String) bwpWork(String id, (String, String) english) => switch (id) {
+    'very-light' => (
+      'Mycket lätt',
+      'Sitter vid datorn eller ett skrivbord större delen av dagen.',
+    ),
+    'light' => (
+      'Lätt',
+      'Lätt industriarbete, försäljning eller kontorsarbete med lätta '
+          'sysslor.',
+    ),
+    'moderate' => (
+      'Måttlig',
+      'Städning, köksarbete eller att dela ut post till fots eller på '
+          'cykel.',
+    ),
+    'heavy' => ('Tung', 'Tungt industriarbete, byggarbete eller jordbruk.'),
+    _ => english,
+  };
+  (String, String) bwpLeisure(String id, (String, String) english) =>
+      switch (id) {
+        'very-light' => ('Mycket lätt', 'Nästan ingen aktivitet alls.'),
+        'light' => (
+          'Lätt',
+          'Promenader, lugn cykling eller trädgårdsarbete ungefär en gång i '
+              'veckan.',
+        ),
+        'moderate' => (
+          'Måttlig',
+          'Regelbunden aktivitet minst en gång i veckan, t.ex. promenader, '
+              'cykling (även till jobbet) eller trädgårdsarbete.',
+        ),
+        'active' => (
+          'Aktiv',
+          'Regelbundna aktiviteter mer än en gång i veckan, t.ex. rask '
+              'promenad, cykling eller sport.',
+        ),
+        'very-active' => (
+          'Mycket aktiv',
+          'Ansträngande aktiviteter flera gånger i veckan.',
+        ),
+        _ => english,
+      };
+  String get noGoalsLower => 'inga mål';
+  String get yourOwnCycle => 'Egen cykel';
+  String get startAPlan => 'Starta en plan';
+  String get maintenanceEnergy => 'Underhållsenergi';
+  String get chooseMethod => 'Välj metod';
+  String get kcalADay => 'kcal om dagen';
+  String get chooseMethodHint =>
+      'Välj hur energin du gör av med per dag ska uppskattas; program och '
+      'utvärderingar använder den.';
+  String get notAvailable => 'Inte tillgängligt.';
+  String get plan => 'Plan';
+  String category(Object number) => 'kategori $number';
+  String since(String day) => 'sedan $day';
+  String planTargetLine(String measure, String relation, String value) =>
+      'Mål: $measure $relation $value';
+  String get massLower => 'vikt';
+  String get bodyFatLower => 'kroppsfett';
+  String get setTarget => 'Ange mål';
+  String get endPlanTitle => 'Avsluta planen?';
+  String get endPlan => 'Avsluta planen';
+  String get dietRun => 'Dietomgång';
+  String ownCycle(String id) => 'Egen cykel: $id';
+  String endBeforeProgramme(String since) =>
+      '$since. Avsluta den innan du startar en programplan.';
+  String get endRunTitle => 'Avsluta dietomgången?';
+  String get endRun => 'Avsluta omgången';
+  String get endsAfterToday =>
+      'Den slutar efter idag. Idag och tidigare dagar behåller sina mål.';
+  String get end => 'Avsluta';
+  String trendFinding(
+    String from,
+    String to,
+    String period,
+    String lost,
+    String planned,
+  ) =>
+      'Trend $from → $to kg ($period): minskade $lost kg, planen räknade '
+      'med $planned kg.';
+  String targetFinding(String status) => 'Mål: $status.';
+  String proposedChanges(int count) => count == 0
+      ? 'Inga nya ändringar föreslås.'
+      : plural(
+          count,
+          '1 ny ändring föreslås nedan.',
+          '$count nya ändringar föreslås nedan.',
+        );
+  String proposed(String kind) => 'Förslag: $kind';
+  String get acceptFromToday => 'Godkänn från idag';
+  String get next7Days => 'Kommande 7 dagar';
+  String get noDayType => 'Ingen dagtyp';
+  String activityTimes(Object pal) => ' × aktivitet $pal';
+  String adjusted(Object value) => ', justerat $value';
+  String enteredKcal(Object value) => 'Angivet: $value kcal';
+  String get enterMaintenance => 'Ange din underhållsenergi.';
+  String get enterActivityFactor => 'Ange en aktivitetsfaktor från 1 till 3.';
+  String get methodSaved => 'Metoden för underhållsenergi sparad';
+  String get enter => 'Ange';
+  String get activityFactor13 => 'Aktivitetsfaktor (1–3)';
+  String get estimateFromWork => 'Uppskatta från arbete och fritid';
+  String get mifflinNote =>
+      'Viloenergi från vikt, längd, ålder och kön, gånger '
+      'aktivitetsfaktorn (ungefär 1,4 för stillasittande arbete, 1,6 aktiv).';
+  String get katchNote =>
+      'Viloenergi från fettfri massa (kräver en källa för kroppsfett), '
+      'gånger aktivitetsfaktorn.';
+  String get appliesFromToday =>
+      'Gäller från idag; tidigare dagar behåller sin metod.';
+  String get enterValue => 'Ange ett värde.';
+  String get planTargetReviewNote =>
+      'En utvärdering föreslår att planen avslutas när trenden når målet; '
+      'inget avslutas av sig självt.';
+  String fieldWholeNumber(String label) => '$label ska vara ett heltal.';
+  String get planStarted => 'Planen har startat';
+  String dietRunOpen(String id) =>
+      'Dietomgången $id pågår fortfarande; bara en kan pågå åt gången. '
+      'Avsluta den på Kostplan först.';
+  String dietCategoryNow(Object category) =>
+      'Din dietkategori nu: $category (efter kroppsfett).';
+  String get startDate => 'Startdatum';
+  String get preview => 'Förhandsgranska';
+  String get notReady => 'Inte klart';
+  String get inputsMissing => 'Några uppgifter saknas.';
+  String get dayTypes => 'Dagtyper';
+  String get estimate => 'Uppskattning';
+  String simulationLine(Object days, String mass, String fat, String lean) =>
+      'Under $days dagar: $mass kg (fett $fat, fettfritt $lean).';
+  String get noSimulation => 'Ingen simulering.';
+  String fatPerWeek(String label, String lb) => '$label $lb lb fett i veckan.';
+  String get also => 'Dessutom';
+  String get usePlanSteps => 'Använd planens stegmål';
+  String pauseRun(String id) => 'Pausa träningsomgången $id';
+  String get training => 'Träning';
+  String get startPlan => 'Starta planen';
+  String get activityFactor => 'Aktivitetsfaktor';
+  String get bwpNote =>
+      'Som i NIDDK:s Body Weight Planner: vanliga värden ligger mellan 1,4 '
+      '(stillasittande) och 2,5 (mycket aktiv).';
+  String get atWorkOrSchool => 'På jobbet eller i skolan';
+  String get inLeisure => 'På fritiden';
+  String get use => 'Använd';
 }

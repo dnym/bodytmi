@@ -1026,4 +1026,121 @@ final class StringsEn extends S {
   String get remindRoutines => 'Remind me when routines are due';
   String get remindNote =>
       'On this phone only. A routine already done is not reminded.';
+
+  // Diet plan (diet_plan.dart).
+  String programmeField(String key, String english) => english;
+  String programmeChoice(String value) => switch (value) {
+    'inactive' => 'inactive',
+    'aerobic' => 'aerobic',
+    'weights' => 'weights',
+    'none' => 'none',
+    'sedentary' => 'sedentary',
+    'light' => 'light',
+    'moderate' => 'moderate',
+    'very' => 'very active',
+    'extreme' => 'extreme',
+    _ => value,
+  };
+  (String, String) bwpWork(String id, (String, String) english) => english;
+  (String, String) bwpLeisure(String id, (String, String) english) => english;
+  String get noGoalsLower => 'no goals';
+  String get yourOwnCycle => 'Your own cycle';
+  String get startAPlan => 'Start a plan';
+  String get maintenanceEnergy => 'Maintenance energy';
+  String get chooseMethod => 'Choose method';
+  String get kcalADay => 'kcal a day';
+  String get chooseMethodHint =>
+      'Choose how to estimate the energy you burn in a day; programmes and '
+      'reviews use it.';
+  String get notAvailable => 'Not available.';
+  String get plan => 'Plan';
+  String category(Object number) => 'category $number';
+  String since(String day) => 'since $day';
+  String planTargetLine(String measure, String relation, String value) =>
+      'Target: $measure $relation $value';
+  String get massLower => 'mass';
+  String get bodyFatLower => 'body fat';
+  String get setTarget => 'Set target';
+  String get endPlanTitle => 'End the plan?';
+  String get endPlan => 'End plan';
+  String get dietRun => 'Diet run';
+  String ownCycle(String id) => 'Own cycle: $id';
+  String endBeforeProgramme(String since) =>
+      '$since. End it before starting a programme plan.';
+  String get endRunTitle => 'End the diet run?';
+  String get endRun => 'End run';
+  String get endsAfterToday =>
+      'It ends after today. Today and earlier days keep their targets.';
+  String get end => 'End';
+  String trendFinding(
+    String from,
+    String to,
+    String period,
+    String lost,
+    String planned,
+  ) =>
+      'Trend $from → $to kg ($period): lost $lost kg, the plan expected '
+      '$planned kg.';
+  String targetFinding(String status) => 'Target $status.';
+  String proposedChanges(int count) => count == 0
+      ? 'No new changes proposed.'
+      : plural(
+          count,
+          '1 new change proposed below.',
+          '$count new changes proposed below.',
+        );
+  String proposed(String kind) => 'Proposed: $kind';
+  String get acceptFromToday => 'Accept from today';
+  String get next7Days => 'Next 7 days';
+  String get noDayType => 'No day type';
+  String activityTimes(Object pal) => ' × activity $pal';
+  String adjusted(Object value) => ', adjusted $value';
+  String enteredKcal(Object value) => 'Entered: $value kcal';
+  String get enterMaintenance => 'Enter your maintenance energy.';
+  String get enterActivityFactor => 'Enter an activity factor from 1 to 3.';
+  String get methodSaved => 'Maintenance method saved';
+  String get enter => 'Enter';
+  String get activityFactor13 => 'Activity factor (1–3)';
+  String get estimateFromWork => 'Estimate from work and leisure';
+  String get mifflinNote =>
+      'Resting energy from mass, height, age and sex, times the activity '
+      'factor (about 1.4 desk work, 1.6 active).';
+  String get katchNote =>
+      'Resting energy from fat-free mass (needs a body-fat source), times '
+      'the activity factor.';
+  String get appliesFromToday =>
+      'Applies from today; earlier days keep the method they had.';
+  String get enterValue => 'Enter a value.';
+  String get planTargetReviewNote =>
+      'A review proposes ending the plan once the trend reaches it; nothing '
+      'ends on its own.';
+  String fieldWholeNumber(String label) => '$label is a whole number.';
+  String get planStarted => 'Plan started';
+  String dietRunOpen(String id) =>
+      'Diet run $id is still open; only one runs at a time. End it on the '
+      'Diet plan screen first.';
+  String dietCategoryNow(Object category) =>
+      'Your diet category now: $category (by body fat).';
+  String get startDate => 'Start date';
+  String get preview => 'Preview';
+  String get notReady => 'Not ready';
+  String get inputsMissing => 'Some inputs are missing.';
+  String get dayTypes => 'Day types';
+  String get estimate => 'Estimate';
+  String simulationLine(Object days, String mass, String fat, String lean) =>
+      'Over $days days: $mass kg (fat $fat, lean $lean).';
+  String get noSimulation => 'No simulation.';
+  String fatPerWeek(String label, String lb) => '$label $lb lb fat a week.';
+  String get also => 'Also';
+  String get usePlanSteps => 'Use the plan step goals';
+  String pauseRun(String id) => 'Pause training run $id';
+  String get training => 'Training';
+  String get startPlan => 'Start plan';
+  String get activityFactor => 'Activity factor';
+  String get bwpNote =>
+      'As in the NIDDK Body Weight Planner: typical values run from 1.4 '
+      '(sedentary) to 2.5 (very active).';
+  String get atWorkOrSchool => 'At work or school';
+  String get inLeisure => 'In leisure time';
+  String get use => 'Use';
 }

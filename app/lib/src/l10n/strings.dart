@@ -718,6 +718,86 @@ abstract class S {
   String remindersScheduled(int count);
   String get remindRoutines;
   String get remindNote;
+
+  // Diet plan (diet_plan.dart).
+  String programmeField(String key, String english);
+  String programmeChoice(String value);
+  (String, String) bwpWork(String id, (String, String) english);
+  (String, String) bwpLeisure(String id, (String, String) english);
+  String get noGoalsLower;
+  String get yourOwnCycle;
+  String get startAPlan;
+  String get maintenanceEnergy;
+  String get chooseMethod;
+  String get kcalADay;
+  String get chooseMethodHint;
+  String get notAvailable;
+  String get plan;
+  String category(Object number);
+  String since(String day);
+  String planTargetLine(String measure, String relation, String value);
+  String get massLower;
+  String get bodyFatLower;
+  String get setTarget;
+  String get endPlanTitle;
+  String get endPlan;
+  String get dietRun;
+  String ownCycle(String id);
+  String endBeforeProgramme(String since);
+  String get endRunTitle;
+  String get endRun;
+  String get endsAfterToday;
+  String get end;
+  String trendFinding(
+    String from,
+    String to,
+    String period,
+    String lost,
+    String planned,
+  );
+  String targetFinding(String status);
+  String proposedChanges(int count);
+  String proposed(String kind);
+  String get acceptFromToday;
+  String get next7Days;
+  String get noDayType;
+  String activityTimes(Object pal);
+  String adjusted(Object value);
+  String enteredKcal(Object value);
+  String get enterMaintenance;
+  String get enterActivityFactor;
+  String get methodSaved;
+  String get enter;
+  String get activityFactor13;
+  String get estimateFromWork;
+  String get mifflinNote;
+  String get katchNote;
+  String get appliesFromToday;
+  String get enterValue;
+  String get planTargetReviewNote;
+  String fieldWholeNumber(String label);
+  String get planStarted;
+  String dietRunOpen(String id);
+  String dietCategoryNow(Object category);
+  String get startDate;
+  String get preview;
+  String get notReady;
+  String get inputsMissing;
+  String get dayTypes;
+  String get estimate;
+  String simulationLine(Object days, String mass, String fat, String lean);
+  String get noSimulation;
+  String fatPerWeek(String label, String lb);
+  String get also;
+  String get usePlanSteps;
+  String pauseRun(String id);
+  String get training;
+  String get startPlan;
+  String get activityFactor;
+  String get bwpNote;
+  String get atWorkOrSchool;
+  String get inLeisure;
+  String get use;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
@@ -24,6 +25,9 @@ final class ChoiceField {
   final String label;
   final String kind; // decimal | integer | choice | text | deficit | steps
   final List<String> values;
+
+  /// [label] in the app's language.
+  String shown(S s) => s.programmeField(key, label);
 }
 
 const programmeFields = <String, List<ChoiceField>>{
@@ -127,9 +131,9 @@ String _goalText(Fmt f, Map<String, Object?> goals) {
   final parts = <String>[];
   for (final (key, label, unit) in [
     ('energy', '', 'kcal'),
-    ('protein', 'protein ', 'g'),
-    ('carbohydrate', 'carbs ', 'g'),
-    ('fat', 'fat ', 'g'),
+    ('protein', '${f.s.protein} ', 'g'),
+    ('carbohydrate', '${f.s.carbs} ', 'g'),
+    ('fat', '${f.s.fat} ', 'g'),
   ]) {
     final g = goals[key];
     if (g is! Map || g['status'] != 'resolved') continue;
@@ -145,7 +149,7 @@ String _goalText(Fmt f, Map<String, Object?> goals) {
       );
     }
   }
-  return parts.isEmpty ? 'no goals' : parts.join(' · ');
+  return parts.isEmpty ? f.s.noGoalsLower : parts.join(' · ');
 }
 
 const _programmeNames = {
@@ -233,7 +237,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Diet plan')),
+    appBar: AppBar(title: Text(S.of(context).areaDietPlan)),
     body: ProfileLoader<_PlanData>(
       load: _load,
       builder: (context, d) => ListView(
@@ -257,7 +261,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
                   ),
                 ),
                 icon: const Icon(Icons.add),
-                label: const Text('Start a plan'),
+                label: Text(S.of(context).startAPlan),
               ),
             ),
           if (review != null) _reviewCard(context),
@@ -270,19 +274,20 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   Widget _maintenance(BuildContext context, _PlanData d) {
     final f = Fmt.of(context);
+    final s = f.s;
     final m = d.estimate['maintenance'] as Map?;
     final method = d.methods.isEmpty
         ? null
         : (d.methods.last! as Map)['method'] as Map?;
     return SectionCard(
-      title: 'Maintenance energy',
+      title: s.maintenanceEnergy,
       trailing: TextButton(
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
           builder: (_) => MethodSheet(today: _now),
         ),
-        child: Text(method == null ? 'Choose method' : 'Change'),
+        child: Text(method == null ? s.chooseMethod : s.change),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -290,16 +295,15 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
           if (m?['status'] == 'resolved')
             BigFigure(
               f.number(at(m, ['value', 'value']), digits: 0),
-              unit: 'kcal a day',
+              unit: s.kcalADay,
             )
           else
             Muted(
               method == null
-                  ? 'Choose how to estimate the energy you burn in a day; '
-                        'programmes and reviews use it.'
-                  : '${m?['reason'] ?? d.estimate['reason'] ?? 'Not available.'}',
+                  ? s.chooseMethodHint
+                  : '${m?['reason'] ?? d.estimate['reason'] ?? s.notAvailable}',
             ),
-          if (method != null) Muted(methodName(method)),
+          if (method != null) Muted(methodName(method, s)),
         ],
       ),
     );
@@ -307,26 +311,29 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   Widget _planCard(BuildContext context, _PlanData d) {
     final f = Fmt.of(context);
+    final s = f.s;
     final plan = d.plan!;
     final programme = '${at(plan, ['programme', 'id']) ?? ''}';
     final target = plan['target'] as Map?;
     return SectionCard(
-      title: 'Plan',
-      trailing: Pill('category ${at(plan, ['programme', 'category']) ?? '?'}'),
+      title: s.plan,
+      trailing: Pill(s.category(at(plan, ['programme', 'category']) ?? '?')),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            _programmeNames[programme] ?? 'Your own cycle',
+            _programmeNames[programme] ?? s.yourOwnCycle,
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
-          Muted('since ${f.shortDate('${plan['startDate']}')}'),
+          Muted(s.since(f.shortDate('${plan['startDate']}'))),
           if (target != null)
             Text(
-              'Target: ${target['measure'] == 'mass' ? 'mass' : 'body fat'} '
-              '${target['relation'] == 'atMost' ? '≤' : '≥'} '
-              '${f.number(at(target, ['value', 'value']))} '
-              '${at(target, ['value', 'unit']) == 'percent' ? '%' : at(target, ['value', 'unit'])}',
+              s.planTargetLine(
+                target['measure'] == 'mass' ? s.massLower : s.bodyFatLower,
+                target['relation'] == 'atMost' ? '≤' : '≥',
+                '${f.number(at(target, ['value', 'value']))} '
+                '${at(target, ['value', 'unit']) == 'percent' ? '%' : at(target, ['value', 'unit'])}',
+              ),
             ),
           const SizedBox(height: 8),
           Wrap(
@@ -334,24 +341,24 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
             children: [
               FilledButton.tonal(
                 onPressed: () => _review(context, plan),
-                child: const Text('Review'),
+                child: Text(s.review),
               ),
               OutlinedButton(
                 onPressed: () => showDialog<void>(
                   context: context,
                   builder: (_) => _TargetDialog(plan: plan),
                 ),
-                child: Text(target == null ? 'Set target' : 'Target'),
+                child: Text(target == null ? s.setTarget : s.target),
               ),
               TextButton(
                 onPressed: () => _end(
                   context,
-                  'End the plan?',
+                  s.endPlanTitle,
                   'plan end',
                   plan['id'],
                   plan['contentVersion'],
                 ),
-                child: const Text('End plan'),
+                child: Text(s.endPlan),
               ),
             ],
           ),
@@ -362,30 +369,30 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   Widget _runCard(BuildContext context, Map<String, Object?> run) {
     final f = Fmt.of(context);
+    final s = f.s;
     return SectionCard(
-      title: 'Diet run',
+      title: s.dietRun,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Own cycle: ${at(run, ['cycle', 'id'])}',
+            s.ownCycle('${at(run, ['cycle', 'id'])}'),
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           Muted(
-            'since ${f.shortDate('${run['startDate']}')}. '
-            'End it before starting a programme plan.',
+            s.endBeforeProgramme(s.since(f.shortDate('${run['startDate']}'))),
           ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => _end(
                 context,
-                'End the diet run?',
+                s.endRunTitle,
                 'diet end',
                 run['id'],
                 run['contentVersion'],
               ),
-              child: const Text('End run'),
+              child: Text(s.endRun),
             ),
           ),
         ],
@@ -402,21 +409,20 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
   ) async {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final s = S.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(title),
-        content: const Text(
-          'It ends after today. Today and earlier days keep their targets.',
-        ),
+        content: Text(s.endsAfterToday),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
+            child: Text(s.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('End'),
+            child: Text(s.end),
           ),
         ],
       ),
@@ -450,24 +456,27 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   Widget _reviewCard(BuildContext context) {
     final f = Fmt.of(context);
+    final s = f.s;
     final findings = [
       for (final x in (review!['findings'] as List?) ?? const [])
         x as Map<String, Object?>,
     ];
     String line(Map<String, Object?> x) => switch (x['kind']) {
-      'trend' when x['status'] == 'resolved' =>
-        'Trend ${f.number(x['trendFrom'])} → ${f.number(x['trendTo'])} kg '
-            '(${f.shortDate('${x['from']}')}–${f.shortDate('${x['to']}')}): '
-            'lost ${f.number(x['actualLossKg'])} kg, the plan expected '
-            '${f.number(x['plannedLossKg'])} kg.',
-      'target' => 'Target ${x['status']}.',
+      'trend' when x['status'] == 'resolved' => s.trendFinding(
+        f.number(x['trendFrom']),
+        f.number(x['trendTo']),
+        '${f.shortDate('${x['from']}')}–${f.shortDate('${x['to']}')}',
+        f.number(x['actualLossKg']),
+        f.number(x['plannedLossKg']),
+      ),
+      'target' => s.targetFinding(s.goalStatus('${x['status']}')),
       _ =>
         '${x['kind']}: ${x['status'] ?? ''} ${x['reason'] ?? x['explanation'] ?? ''}'
             .trim(),
     };
     final created = (review!['created'] as List?)?.length ?? 0;
     return SectionCard(
-      title: 'Review',
+      title: s.review,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -476,11 +485,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
               padding: const EdgeInsets.only(bottom: 4),
               child: Text(line(x)),
             ),
-          Muted(
-            created == 0
-                ? 'No new changes proposed.'
-                : '$created new change${created == 1 ? '' : 's'} proposed below.',
-          ),
+          Muted(s.proposedChanges(created)),
         ],
       ),
     );
@@ -496,8 +501,9 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
       }
     }
 
+    final s = S.of(context);
     return SectionCard(
-      title: 'Proposed: ${p['kind']}',
+      title: s.proposed('${p['kind']}'),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -507,12 +513,12 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
             children: [
               TextButton(
                 onPressed: () => act('plan decline', {'proposalId': p['id']}),
-                child: const Text('Decline'),
+                child: Text(s.decline),
               ),
               FilledButton(
                 onPressed: () =>
                     act('plan accept', {'proposalId': p['id'], 'from': _today}),
-                child: const Text('Accept from today'),
+                child: Text(s.acceptFromToday),
               ),
             ],
           ),
@@ -524,7 +530,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
   Widget _scheduleCard(BuildContext context, List<Map<String, Object?>> days) {
     final f = Fmt.of(context);
     return SectionCard(
-      title: 'Next 7 days',
+      title: f.s.next7Days,
       child: Column(
         children: [
           for (final d in days)
@@ -537,7 +543,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
                     width: 72,
                     child: Text(
                       d['date'] == _today
-                          ? 'Today'
+                          ? f.s.tabToday
                           : f.shortDate('${d['date']}'),
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
@@ -546,7 +552,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${at(d, ['dayType', 'name']) ?? 'No day type'}'),
+                        Text('${at(d, ['dayType', 'name']) ?? f.s.noDayType}'),
                         Muted(
                           _goalText(
                             f,
@@ -566,16 +572,17 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 }
 
 /// A short description of a maintenance method.
-String methodName(Map<Object?, Object?> m) => switch (m['formula']) {
-  'mifflin-st-jeor' =>
-    'Mifflin-St Jeor × activity ${m['pal']}'
-        '${m['adjustment'] == null ? '' : ', adjusted ${m['adjustment']}'}',
-  'katch-mcardle' =>
-    'Katch-McArdle × activity ${m['pal']}'
-        '${m['adjustment'] == null ? '' : ', adjusted ${m['adjustment']}'}',
-  'manual' => 'Entered: ${at(m, ['energy', 'value'])} kcal',
-  final other => '$other',
-};
+String methodName(Map<Object?, Object?> m, [S s = const StringsEn()]) {
+  String rest() =>
+      '${s.activityTimes(m['pal'] ?? '')}'
+      '${m['adjustment'] == null ? '' : s.adjusted(m['adjustment']!)}';
+  return switch (m['formula']) {
+    'mifflin-st-jeor' => 'Mifflin-St Jeor${rest()}',
+    'katch-mcardle' => 'Katch-McArdle${rest()}',
+    'manual' => s.enteredKcal(at(m, ['energy', 'value']) ?? ''),
+    final other => '$other',
+  };
+}
 
 /// Chooses the maintenance method from today on.
 final class MethodSheet extends StatefulWidget {
@@ -601,11 +608,12 @@ final class _MethodSheetState extends State<MethodSheet> {
 
   Future<void> _save() async {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     final Map<String, Object?> method;
     if (formula == 'manual') {
       final e = parseDecimal(locale, energy.text.trim());
       if (e == null) {
-        setState(() => problem = 'Enter your maintenance energy.');
+        setState(() => problem = s.enterMaintenance);
         return;
       }
       method = {
@@ -615,7 +623,7 @@ final class _MethodSheetState extends State<MethodSheet> {
     } else {
       final p = parseDecimal(locale, pal.text.trim());
       if (p == null) {
-        setState(() => problem = 'Enter an activity factor from 1 to 3.');
+        setState(() => problem = s.enterActivityFactor);
         return;
       }
       method = {'formula': formula, 'pal': p};
@@ -627,7 +635,7 @@ final class _MethodSheetState extends State<MethodSheet> {
       if (!mounted) return;
       await saveAndClose(
         context,
-        'Maintenance method saved',
+        s.methodSaved,
         (p) => p.write('energy method', {
           'from': isoDate(widget.today),
           'method': method,
@@ -653,46 +661,46 @@ final class _MethodSheetState extends State<MethodSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => EntrySheet(
-    title: 'Maintenance energy',
-    action: 'Save',
-    onAction: _save,
-    children: [
-      SegmentedButton<String>(
-        segments: const [
-          ButtonSegment(value: 'mifflin-st-jeor', label: Text('Mifflin')),
-          ButtonSegment(value: 'katch-mcardle', label: Text('Katch')),
-          ButtonSegment(value: 'manual', label: Text('Enter')),
-        ],
-        selected: {formula},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) => setState(() => formula = s.single),
-      ),
-      const SizedBox(height: 10),
-      if (formula == 'manual')
-        DecimalField(controller: energy, label: 'Energy', suffix: 'kcal')
-      else ...[
-        DecimalField(controller: pal, label: 'Activity factor (1–3)'),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: _estimate,
-            icon: const Icon(Icons.directions_walk),
-            label: const Text('Estimate from work and leisure'),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.maintenanceEnergy,
+      action: s.save,
+      onAction: _save,
+      children: [
+        SegmentedButton<String>(
+          segments: [
+            const ButtonSegment(
+              value: 'mifflin-st-jeor',
+              label: Text('Mifflin'),
+            ),
+            const ButtonSegment(value: 'katch-mcardle', label: Text('Katch')),
+            ButtonSegment(value: 'manual', label: Text(s.enter)),
+          ],
+          selected: {formula},
+          showSelectedIcon: false,
+          onSelectionChanged: (v) => setState(() => formula = v.single),
+        ),
+        const SizedBox(height: 10),
+        if (formula == 'manual')
+          DecimalField(controller: energy, label: s.energy, suffix: 'kcal')
+        else ...[
+          DecimalField(controller: pal, label: s.activityFactor13),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _estimate,
+              icon: const Icon(Icons.directions_walk),
+              label: Text(s.estimateFromWork),
+            ),
           ),
-        ),
-        Muted(
-          formula == 'mifflin-st-jeor'
-              ? 'Resting energy from mass, height, age and sex, times the '
-                    'activity factor (about 1.4 desk work, 1.6 active).'
-              : 'Resting energy from fat-free mass (needs a body-fat '
-                    'source), times the activity factor.',
-        ),
+          Muted(formula == 'mifflin-st-jeor' ? s.mifflinNote : s.katchNote),
+        ],
+        Muted(s.appliesFromToday),
+        if (problem != null) ProblemText(problem!),
       ],
-      const Muted('Applies from today; earlier days keep the method they had.'),
-      if (problem != null) ProblemText(problem!),
-    ],
-  );
+    );
+  }
 }
 
 final class _TargetDialog extends StatefulWidget {
@@ -719,7 +727,7 @@ final class _TargetDialogState extends State<_TargetDialog> {
   Future<void> _save({bool clear = false}) async {
     final v = parseDecimal(Fmt.of(context).locale, value.text.trim());
     if (!clear && v == null) {
-      setState(() => problem = 'Enter a value.');
+      setState(() => problem = S.of(context).enterValue);
       return;
     }
     try {
@@ -744,56 +752,53 @@ final class _TargetDialogState extends State<_TargetDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Plan target'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'mass', label: Text('Mass')),
-            ButtonSegment(value: 'bodyFat', label: Text('Body fat')),
-          ],
-          selected: {measure},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => measure = s.single),
-        ),
-        const SizedBox(height: 8),
-        SegmentedButton<String>(
-          segments: const [
-            ButtonSegment(value: 'atMost', label: Text('at most')),
-            ButtonSegment(value: 'atLeast', label: Text('at least')),
-          ],
-          selected: {relation},
-          showSelectedIcon: false,
-          onSelectionChanged: (s) => setState(() => relation = s.single),
-        ),
-        DecimalField(
-          controller: value,
-          label: 'Target',
-          suffix: measure == 'mass' ? 'kg' : '%',
-        ),
-        const Muted(
-          'A review proposes ending the plan once the trend reaches it; '
-          'nothing ends on its own.',
-        ),
-        if (problem != null) ProblemText(problem!),
-      ],
-    ),
-    actions: [
-      if (widget.plan['target'] != null)
-        TextButton(
-          onPressed: () => _save(clear: true),
-          child: const Text('Clear'),
-        ),
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.planTarget),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'mass', label: Text(s.mass)),
+              ButtonSegment(value: 'bodyFat', label: Text(s.bodyFat)),
+            ],
+            selected: {measure},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => measure = v.single),
+          ),
+          const SizedBox(height: 8),
+          SegmentedButton<String>(
+            segments: [
+              ButtonSegment(value: 'atMost', label: Text(s.atMost)),
+              ButtonSegment(value: 'atLeast', label: Text(s.atLeast)),
+            ],
+            selected: {relation},
+            showSelectedIcon: false,
+            onSelectionChanged: (v) => setState(() => relation = v.single),
+          ),
+          DecimalField(
+            controller: value,
+            label: s.target,
+            suffix: measure == 'mass' ? 'kg' : '%',
+          ),
+          Muted(s.planTargetReviewNote),
+          if (problem != null) ProblemText(problem!),
+        ],
       ),
-      FilledButton(onPressed: _save, child: const Text('Save')),
-    ],
-  );
+      actions: [
+        if (widget.plan['target'] != null)
+          TextButton(onPressed: () => _save(clear: true), child: Text(s.clear)),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(onPressed: _save, child: Text(s.save)),
+      ],
+    );
+  }
 }
 
 /// Chooses a programme and its choices, previews the guide from current
@@ -864,6 +869,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
   /// The entered choices, or a message naming the one that is not a number.
   (Map<String, Object?>, String?) _choices() {
     final locale = Fmt.of(context).locale;
+    final s = S.of(context);
     final out = <String, Object?>{};
     for (final f in fieldsFor(programme, _descriptions, category)) {
       if (f.kind == 'choice') {
@@ -878,11 +884,11 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
           out[f.key] = text.toUpperCase();
         case 'integer' || 'steps':
           final n = int.tryParse(text);
-          if (n == null) return (out, '${f.label} is a whole number.');
+          if (n == null) return (out, s.fieldWholeNumber(f.shown(s)));
           out[f.key] = f.kind == 'steps' ? {'steps': n} : n;
         default:
           final d = parseDecimal(locale, text);
-          if (d == null) return (out, '${f.label} is not a number.');
+          if (d == null) return (out, s.notANumber(f.shown(s)));
           out[f.key] = f.kind == 'deficit'
               ? {percent ? 'percent' : 'kcal': d}
               : d;
@@ -946,6 +952,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
     if (error != null) return;
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final planStarted = S.of(context).planStarted;
     setState(() => busy = true);
     try {
       final id = 'plan-${stamp(DateTime.now())}';
@@ -965,7 +972,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
         },
       });
       navigator.pop();
-      messenger.showSnackBar(const SnackBar(content: Text('Plan started')));
+      messenger.showSnackBar(SnackBar(content: Text(planStarted)));
     } on BodyTmiException catch (e) {
       setState(() {
         busy = false;
@@ -975,6 +982,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
   }
 
   Widget _field(ChoiceField f) {
+    final s = S.of(context);
     final description = '${_descriptions[f.key] ?? ''}';
     if (f.kind == 'choice') {
       final key = '$programme.${f.key}';
@@ -983,13 +991,13 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(f.label),
+            Text(f.shown(s)),
             Wrap(
               spacing: 6,
               children: [
                 for (final v in f.values)
                   ChoiceChip(
-                    label: Text(v),
+                    label: Text(s.programmeChoice(v)),
                     selected: choiceValues[key] == v,
                     onSelected: (on) => setState(() {
                       if (on) {
@@ -1019,8 +1027,8 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
               ],
               selected: {percent},
               showSelectedIcon: false,
-              onSelectionChanged: (s) => setState(() {
-                percent = s.single;
+              onSelectionChanged: (v) => setState(() {
+                percent = v.single;
                 preview = null;
               }),
             ),
@@ -1031,14 +1039,14 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
                 : const TextInputType.numberWithOptions(decimal: true),
             onChanged: (_) => setState(() => preview = null),
             decoration: InputDecoration(
-              labelText: f.label,
+              labelText: f.shown(s),
               helperText: description.isEmpty || f.kind == 'deficit'
                   ? null
                   : description,
               helperMaxLines: 3,
               suffixText: switch (f.kind) {
                 'deficit' => percent ? '%' : 'kcal',
-                'steps' => 'steps',
+                'steps' => s.metricUnit('steps'),
                 _ when f.key == 'carbohydrate' || f.key == 'fat' => 'g',
                 _ => null,
               },
@@ -1052,18 +1060,14 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
   @override
   Widget build(BuildContext context) {
     final current = programmes.where((p) => p['id'] == programme).firstOrNull;
+    final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Start a plan')),
+      appBar: AppBar(title: Text(s.startAPlan)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
         children: [
           if (widget.openRun != null)
-            SectionCard(
-              child: Muted(
-                'Diet run ${widget.openRun} is still open; only one runs at '
-                'a time. End it on the Diet plan screen first.',
-              ),
-            ),
+            SectionCard(child: Muted(s.dietRunOpen('${widget.openRun}'))),
           Wrap(
             spacing: 6,
             children: [
@@ -1084,13 +1088,12 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
             Muted('${current['source']}'),
             Text('${current['notes']}'),
           ],
-          if (category != null)
-            Muted('Your diet category now: $category (by body fat).'),
+          if (category != null) Muted(s.dietCategoryNow(category!)),
           for (final f in fieldsFor(programme, _descriptions, category))
             _field(f),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Start date'),
+            title: Text(s.startDate),
             trailing: Text(Fmt.of(context).longDate(start)),
             onTap: () async {
               final picked = await showDatePicker(
@@ -1111,7 +1114,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
           const SizedBox(height: 8),
           FilledButton.tonal(
             onPressed: busy ? null : _preview,
-            child: const Text('Preview'),
+            child: Text(s.preview),
           ),
           if (preview != null) ..._previewCards(context, preview!),
         ],
@@ -1121,12 +1124,13 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
 
   List<Widget> _previewCards(BuildContext context, Map<String, Object?> p) {
     final f = Fmt.of(context);
+    final s = f.s;
     final guide = (p['guide'] as Map<String, Object?>?) ?? const {};
     if (guide['status'] != 'resolved') {
       return [
         SectionCard(
-          title: 'Not ready',
-          child: Text('${guide['reason'] ?? 'Some inputs are missing.'}'),
+          title: s.notReady,
+          child: Text('${guide['reason'] ?? s.inputsMissing}'),
         ),
       ];
     }
@@ -1139,7 +1143,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
     ];
     return [
       SectionCard(
-        title: 'Plan',
+        title: s.plan,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1157,7 +1161,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
         ),
       ),
       SectionCard(
-        title: 'Day types',
+        title: s.dayTypes,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1177,7 +1181,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
                           f,
                           (t['goals'] as Map<String, Object?>?) ?? const {},
                         ),
-                        if (t['steps'] != null) '${t['steps']} steps',
+                        if (t['steps'] != null) s.steps('${t['steps']}'),
                       ].join(' · '),
                     ),
                   ],
@@ -1187,23 +1191,27 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
         ),
       ),
       SectionCard(
-        title: 'Estimate',
+        title: s.estimate,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (sim['status'] == 'resolved')
               Text(
-                'Over ${sim['days']} days: '
-                '${f.number(at(sim, ['change', 'mass']))} kg '
-                '(fat ${f.number(at(sim, ['change', 'fatMass']))}, '
-                'lean ${f.number(at(sim, ['change', 'fatFreeMass']))}).',
+                s.simulationLine(
+                  sim['days'] ?? '',
+                  f.number(at(sim, ['change', 'mass'])),
+                  f.number(at(sim, ['change', 'fatMass'])),
+                  f.number(at(sim, ['change', 'fatFreeMass'])),
+                ),
               )
             else
-              Muted('${sim['reason'] ?? 'No simulation.'}'),
+              Muted('${sim['reason'] ?? s.noSimulation}'),
             if (book['status'] == 'resolved')
               Muted(
-                '${book['label']} '
-                '${f.number(at(book, ['fatPerWeek', 'value']))} lb fat a week.',
+                s.fatPerWeek(
+                  '${book['label']}',
+                  f.number(at(book, ['fatPerWeek', 'value'])),
+                ),
               ),
             for (final l in (sim['limits'] as List?) ?? const []) Muted('• $l'),
           ],
@@ -1211,7 +1219,7 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
       ),
       if (offers.isNotEmpty)
         SectionCard(
-          title: 'Also',
+          title: s.also,
           child: Column(
             children: [
               for (final o in offers)
@@ -1220,8 +1228,8 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       o['kind'] == 'steps'
-                          ? 'Use the plan step goals'
-                          : 'Pause training run ${o['runId']}',
+                          ? s.usePlanSteps
+                          : s.pauseRun('${o['runId']}'),
                     ),
                     subtitle: Text('${o['description'] ?? ''}'),
                     value: companions[_offerKey(o)] ?? false,
@@ -1231,17 +1239,14 @@ final class _PlanBuilderScreenState extends State<PlanBuilderScreen> {
                 else
                   ListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Training'),
+                    title: Text(s.training),
                     subtitle: Text('${o['description'] ?? ''}'),
                   ),
             ],
           ),
         ),
       const SizedBox(height: 8),
-      FilledButton(
-        onPressed: busy ? null : _start,
-        child: const Text('Start plan'),
-      ),
+      FilledButton(onPressed: busy ? null : _start, child: Text(s.startPlan)),
     ];
   }
 
@@ -1276,6 +1281,7 @@ final class _ActivityLevelDialogState extends State<ActivityLevelDialog> {
     Map<String, (String, String)> levels,
     String? selected,
     void Function(String) choose,
+    (String, String) Function(String id, (String, String) english) localized,
   ) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -1291,15 +1297,14 @@ final class _ActivityLevelDialogState extends State<ActivityLevelDialog> {
         },
         child: Column(
           children: [
-            for (final MapEntry(key: id, value: (name, description))
-                in levels.entries)
+            for (final MapEntry(key: id, value: english) in levels.entries)
               RadioListTile<String>(
                 key: ValueKey('$title/$id'),
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: id,
-                title: Text(name),
-                subtitle: Text(description),
+                title: Text(localized(id, english).$1),
+                subtitle: Text(localized(id, english).$2),
               ),
           ],
         ),
@@ -1308,54 +1313,56 @@ final class _ActivityLevelDialogState extends State<ActivityLevelDialog> {
   );
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Activity factor'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Muted(
-            'As in the NIDDK Body Weight Planner: typical values run from '
-            '1.4 (sedentary) to 2.5 (very active).',
-          ),
-          _choices(
-            'At work or school',
-            bwpWorkLevels,
-            work,
-            (v) => setState(() => work = v),
-          ),
-          _choices(
-            'In leisure time',
-            bwpLeisureLevels,
-            leisure,
-            (v) => setState(() => leisure = v),
-          ),
-          if (estimate != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: BigFigure(
-                Fmt.of(context).number(
-                  double.parse('${estimate!['pal']}'),
-                  digits: 1,
-                  pad: true,
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(s.activityFactor),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Muted(s.bwpNote),
+            _choices(
+              s.atWorkOrSchool,
+              bwpWorkLevels,
+              work,
+              (v) => setState(() => work = v),
+              s.bwpWork,
+            ),
+            _choices(
+              s.inLeisure,
+              bwpLeisureLevels,
+              leisure,
+              (v) => setState(() => leisure = v),
+              s.bwpLeisure,
+            ),
+            if (estimate != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: BigFigure(
+                  Fmt.of(context).number(
+                    double.parse('${estimate!['pal']}'),
+                    digits: 1,
+                    pad: true,
+                  ),
                 ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: estimate == null
-            ? null
-            : () => Navigator.pop(context, '${estimate!['pal']}'),
-        child: const Text('Use'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: estimate == null
+              ? null
+              : () => Navigator.pop(context, '${estimate!['pal']}'),
+          child: Text(s.use),
+        ),
+      ],
+    );
+  }
 }
