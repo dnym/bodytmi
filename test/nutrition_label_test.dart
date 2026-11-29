@@ -15,6 +15,44 @@ Map<String, Object?> _statuses(Map<String, Object?> r) => {
 };
 
 void nutritionLabelTests() {
+  test('nutrition label: a "g" read as "9" (OCR misread)', () {
+    Map<String, Object?> misread(Map<String, Object?> r) =>
+        (r['checks']! as List).cast<Map<String, Object?>>().singleWhere(
+          (c) => c['check'] == 'unit-misread',
+        );
+    const rest =
+        'Kolhydrat 59 g\n'
+        'Fiber 10 g\n'
+        'Protein 13 g\n';
+    // Impossible per 100 g: 129 g of fat is 12 g.
+    var r = _read('Näringsvärde per 100 g\nFett 129\n$rest');
+    equal(_n(r, 'fat'), '12');
+    equal(misread(r)['status'], 'corrected');
+    equal(misread(r)['nutrient'], 'fat');
+    // Plausible on its own, but only 7 g matches the energy.
+    r = _read(
+      'Näringsvärde per 100 g\nEnergi 1550 kJ / 370 kcal\nFett 79\n$rest',
+    );
+    equal(_n(r, 'fat'), '7');
+    equal(misread(r)['status'], 'corrected');
+    equal(_statuses(r)['energy-macros'], 'ok');
+    // Nothing decides it: kept as read, reported for review.
+    r = _read('Näringsvärde per 100 g\nFett 7,0 g\n${rest}Salt 0,59');
+    equal(_n(r, 'salt'), '0.59');
+    equal(misread(r)['status'], 'review');
+    check(
+      '${misread(r)['detail']}'.contains('0.5 g'),
+      '${misread(r)['detail']}',
+    );
+    // Units only in the header: unitless values are normal there.
+    r = _read('Näringsvärde per 100 g (g)\nFett 19\nKolhydrat 59\nProtein 13');
+    equal(_n(r, 'fat'), '19');
+    check(
+      !_statuses(r).containsKey('unit-misread'),
+      'no misread check: ${r['checks']}',
+    );
+  });
+
   test('nutrition label: Swedish table, value types, checks', () {
     final r = _read(
       'Näringsvärde per 100 g\n'
@@ -151,7 +189,7 @@ void nutritionLabelTests() {
     );
     check(r.code == 0, r.error);
     final data = jsonDecode(r.output)['data'] as Map;
-    equal(data['policy'], 'bodytmi-nutrition-label/1');
+    equal(data['policy'], 'bodytmi-nutrition-label/2');
     final both = await invoke([
       'food',
       'label-read',

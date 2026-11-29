@@ -159,7 +159,13 @@ final class LabelReadingCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(s.labelCheck('${k['check']}')),
+                        Text(
+                          k['check'] == 'unit-misread'
+                              ? s.unitMisread(
+                                  s.nutrientInText('${k['nutrient']}'),
+                                )
+                              : s.labelCheck('${k['check']}'),
+                        ),
                         if (k['status'] != 'ok') Muted('${k['detail']}'),
                       ],
                     ),

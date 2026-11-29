@@ -305,10 +305,18 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
     try {
       final saved = await StepsOrigin.load(path);
       final merged = await stepsSource.total(weekAgo, now);
-      final byOrigin = stepsByOrigin(await stepsSource.records(weekAgo, now));
+      final records = await stepsSource.records(weekAgo, now);
+      // Counted like the imported days: records crossing the window's
+      // edge only add their share inside it.
       final named = <String, (String, int)>{
-        for (final e in byOrigin.entries)
-          e.key: (await stepsSource.label(e.key) ?? e.key, e.value),
+        for (final origin in stepsByOrigin(records).keys)
+          origin: (
+            await stepsSource.label(origin) ?? origin,
+            dailyStepTotals(records, origin, [
+                  ('week', weekAgo, now),
+                ])['week'] ??
+                0,
+          ),
       };
       if (!mounted) return;
       setState(() {

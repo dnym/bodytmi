@@ -1177,6 +1177,9 @@ abstract class S {
   String get countStepsFromNote;
   String get allStepSources;
   String stepsLastWeek(String steps);
+
+  // Label photo unit misreads (label_photo.dart).
+  String unitMisread(String nutrient);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

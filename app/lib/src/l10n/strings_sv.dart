@@ -1719,4 +1719,8 @@ final class StringsSv extends S {
       'Health Connect lägger ihop alla appar och enheter som räknar steg, så en telefon och ett armband kan tillsammans visa fler steg än du gick. Om en av dem är din riktiga räkning, välj den. Dagarna importeras igen när du ändrar detta.';
   String get allStepSources => 'Alla källor (Health Connects summa)';
   String stepsLastWeek(String steps) => '$steps steg de senaste 7 dagarna';
+
+  // Label photo unit misreads (label_photo.dart).
+  String unitMisread(String nutrient) =>
+      'Enheten för $nutrient kan vara feltolkad';
 }

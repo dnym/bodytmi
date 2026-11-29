@@ -26,15 +26,26 @@ import 'errors.dart';
 ///   ≤ carbohydrate; fat + carbohydrate + protein + fibre + salt ≤ 101 g
 ///   per 100 g. A mismatch points at a misread digit (or at alcohol or
 ///   polyols, which labels may not list); it is reported, never corrected.
-const nutritionLabelPolicy = 'bodytmi-nutrition-label/1';
+const nutritionLabelPolicy = 'bodytmi-nutrition-label/2';
 
 typedef OcrLine = ({String text, List<double>? box});
+
+/// One nutrient value as read: [explicit] when a unit was printed beside
+/// it, and [alt] the value without a trailing 9 when there was none (OCR
+/// often reads "12g" as "129").
+typedef _Value = ({
+  String value,
+  String unit,
+  String? type,
+  bool explicit,
+  String? alt,
+});
 
 /// Reads OCR lines (each `{text, box?: [left, top, right, bottom]}`).
 Map<String, Object?> readNutritionLabel(List<OcrLine> lines) {
   if (lines.length > 2000) invalid('At most 2000 OCR lines.');
   final rows = _rows(lines);
-  final found = <String, ({String value, String unit, String? type})>{};
+  final found = <String, _Value>{};
   final evidence = <String, String>{};
   String? kj, kcal;
   String? basis;
@@ -66,6 +77,8 @@ Map<String, Object?> readNutritionLabel(List<OcrLine> lines) {
     evidence[id] = row;
   }
 
+  final misreads = _resolveMisreads(found, kj, kcal, basis);
+
   final nutrients = <String, Object?>{};
   final types = <String, Object?>{};
   if (kcal != null) {
@@ -79,7 +92,7 @@ Map<String, Object?> readNutritionLabel(List<OcrLine> lines) {
     nutrients[id] = {'value': v.value, 'unit': v.unit};
     if (v.type != null) types[id] = v.type;
   }
-  final checks = _checks(kj, kcal, found);
+  final checks = [...misreads, ..._checks(kj, kcal, found)];
   return {
     'policy': nutritionLabelPolicy,
     'basis': basis,
@@ -209,7 +222,7 @@ final _number = RegExp(
   r'([<>≤≥])?\s*(\d+(?:[.,]\d+)?)\s*(mg|µg|ug|g|kj|kcal)?',
 );
 
-({String value, String unit, String? type})? _firstValue(String row, int from) {
+_Value? _firstValue(String row, int from) {
   final text = _fixDigits(row.substring(from)).toLowerCase();
   for (final m in _number.allMatches(text)) {
     final unit = m[3];
@@ -221,9 +234,19 @@ final _number = RegExp(
     } else if (unit == 'µg' || unit == 'ug') {
       outUnit = 'mcg';
     }
+    final digits = m[2]!;
+    final alt =
+        unit == null &&
+            digits.endsWith('9') &&
+            RegExp(r'\d').hasMatch(digits.substring(0, digits.length - 1)) &&
+            !RegExp(r'[.,]$').hasMatch(digits.substring(0, digits.length - 1))
+        ? _plain(digits.substring(0, digits.length - 1))
+        : null;
     value = _plain(value);
     final mod = m[1];
     return (
+      explicit: unit != null,
+      alt: alt,
       value: value,
       unit: outUnit,
       type: mod == null
@@ -303,10 +326,7 @@ String _plain(String v) {
   return s.isEmpty ? '0' : s;
 }
 
-double? _g(
-  Map<String, ({String value, String unit, String? type})> found,
-  String id,
-) {
+double? _g(Map<String, _Value> found, String id) {
   final v = found[id];
   if (v == null) return null;
   final x = double.parse(v.value);
@@ -317,10 +337,76 @@ double? _g(
   };
 }
 
+/// Values that may be a "g" read as "9": only on labels that print units
+/// beside their values (at least two others did), and only a unitless
+/// value ending in 9. The shorter value is used when the read one is
+/// impossible (over 100 g per 100) or when it alone makes the energy
+/// check pass; every suspect is reported either way.
+List<Map<String, Object?>> _resolveMisreads(
+  Map<String, _Value> found,
+  String? kj,
+  String? kcal,
+  String? basis,
+) {
+  final out = <Map<String, Object?>>[];
+  String name(String id) => id.replaceAll('-', ' ');
+  for (final id in [...found.keys]) {
+    final v = found[id]!;
+    if (v.alt == null || v.unit != 'g') continue;
+    final others = found.entries.where((e) => e.key != id && e.value.explicit);
+    if (others.length < 2) continue;
+    final read = double.parse(v.value);
+    var use = false;
+    var why = '';
+    if (basis != null && read > 100) {
+      use = true;
+      why = 'over 100 g per 100';
+    } else {
+      bool energyOk(Map<String, _Value> values) => _checks(kj, kcal, values)
+          .where((c) => c['check'] == 'energy-macros')
+          .any((c) => c['status'] == 'ok');
+      final corrected = {...found, id: _with(v, v.alt!)};
+      final hasEnergyCheck = _checks(
+        kj,
+        kcal,
+        found,
+      ).any((c) => c['check'] == 'energy-macros');
+      if (hasEnergyCheck && !energyOk(found) && energyOk(corrected)) {
+        use = true;
+        why = 'only then do the macronutrients match the energy';
+      }
+    }
+    if (use) {
+      found[id] = _with(v, v.alt!);
+      out.add({
+        'check': 'unit-misread',
+        'status': 'corrected',
+        'nutrient': id,
+        'detail':
+            '${name(id)} read as ${v.value} without a unit; used ${v.alt} g '
+            '($why). OCR often reads "g" as "9": check against the label.',
+      });
+    } else {
+      out.add({
+        'check': 'unit-misread',
+        'status': 'review',
+        'nutrient': id,
+        'detail':
+            '${name(id)} read as ${v.value} without a unit; if the label '
+            'says ${v.alt} g, correct it. OCR often reads "g" as "9".',
+      });
+    }
+  }
+  return out;
+}
+
+_Value _with(_Value v, String value) =>
+    (value: value, unit: v.unit, type: v.type, explicit: false, alt: null);
+
 List<Map<String, Object?>> _checks(
   String? kj,
   String? kcal,
-  Map<String, ({String value, String unit, String? type})> found,
+  Map<String, _Value> found,
 ) {
   String r(double v) => v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '');
   final checks = <Map<String, Object?>>[];

@@ -1636,4 +1636,7 @@ final class StringsEn extends S {
       'Health Connect adds up every app and device that counts steps, so a phone and a band can together show more steps than you walked. If one of them is your real count, choose it. Days are imported again when you change this.';
   String get allStepSources => 'All sources (Health Connect\'s total)';
   String stepsLastWeek(String steps) => '$steps steps in the last 7 days';
+
+  // Label photo unit misreads (label_photo.dart).
+  String unitMisread(String nutrient) => 'The unit on $nutrient may be misread';
 }
