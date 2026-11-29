@@ -9,6 +9,130 @@ WorkoutDefinition _workout() =>
     WorkoutDefinition.fromJson(example('rest-range-practice')['definition']);
 
 void restRangeTests() {
+  test('rests suggest a length by how the set went', () async {
+    final def = WorkoutDefinition.fromJson({
+      'id': 'press',
+      'name': 'Press',
+      'slots': [
+        {
+          'id': 'press',
+          'exercise': 'press',
+          'implementation': 'barbell',
+          'targets': {
+            'mass': {'value': '50', 'unit': 'kg'},
+            'reps': {'value': '8', 'unit': 'rep'},
+          },
+          'effort': {'scale': 'rpe', 'hard': '9'},
+        },
+      ],
+      'plan': {
+        'id': 'sets',
+        'type': 'repeat',
+        'count': 4,
+        'restBetweenSeconds': 120,
+        'restBetweenHardSeconds': 180,
+        'restBetweenFailedSeconds': 240,
+        'child': {'id': 'set', 'type': 'effort', 'slot': 'press'},
+      },
+    });
+    jsonEqual(WorkoutDefinition.fromJson(def.toJson()).toJson(), def.toJson());
+    rejects(
+      () => Activity.fromJson({
+        'id': 'r',
+        'type': 'rest',
+        'manual': true,
+        'hardSeconds': 60,
+      }),
+    );
+    rejects(
+      () => ExerciseSlot.fromJson({
+        ...(def.toJson()['slots']! as List).single as Map<String, Object?>,
+        'effort': {'scale': 'rpe', 'hard': '11'},
+      }),
+    );
+
+    final dir = await Directory.systemTemp.createTemp('bodytmi-rest-out-');
+    final store = await TrainingStore.open('${dir.path}/db.sqlite');
+    try {
+      final training = StoredTrainingService(store);
+      final timing = TimingService(store);
+      final execution = ExecutionService(store);
+      await training.publish(def, 0);
+      var session = await training.start('s', 'press', 1, instant(1));
+      var e = await execution.start('x', 's', instant(1));
+      var n = 0;
+      Future<int> logAndRest({
+        Map<String, Object?> actuals = const {},
+        Map<String, Object?>? observations,
+      }) async {
+        e = await execution.step(
+          e.id,
+          e.version,
+          session.contentVersion,
+          'r${n++}',
+          instant(1),
+          action: 'complete',
+          actuals: metricsFromJson(actuals),
+          acceptSuggested: true,
+          observations: observations == null
+              ? null
+              : SetObservations.fromJson(observations),
+        );
+        session = await training.session('s');
+        final clock = (await store.timingActivity(e.clockId('rest')))!;
+        // Every outcome rest counts on to twice the longest length.
+        equal(clock.plan.restMaximumMilliseconds, 480000);
+        final suggested = clock.plan.restMilliseconds;
+        // Ending the rest after the suggestion moves on.
+        var c = await timing.resume(clock.id, clock.version, 'o$n', instant(1));
+        c = (await timing.advance(
+          c.id,
+          c.version,
+          'o$n',
+          suggested,
+          instant(1),
+          action: 'pause',
+        )).activity;
+        e = await execution.step(
+          e.id,
+          e.version,
+          session.contentVersion,
+          'r${n++}',
+          instant(1),
+        );
+        return suggested;
+      }
+
+      // Rated RPE 9: hard.
+      equal(
+        await logAndRest(
+          observations: {
+            'rpe': {'value': '9', 'scale': '0-10'},
+          },
+        ),
+        180000,
+      );
+      equal(session.sets.first.observations!.rpe.toString(), '9');
+      // Six of eight reps: failed.
+      equal(
+        await logAndRest(
+          actuals: {
+            'reps': {'value': '6', 'unit': 'rep'},
+          },
+        ),
+        240000,
+      );
+      // As planned, unrated: the normal rest.
+      equal(await logAndRest(), 120000);
+
+      // The archive validates outcome rest clocks.
+      await store.archive();
+    } finally {
+      await store.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('rest ranges validate and round-trip', () {
     final definition = _workout();
     jsonEqual(

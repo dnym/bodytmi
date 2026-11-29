@@ -34,6 +34,7 @@ final class ExerciseSlot {
     this.convention,
     this.categories,
     this.progression,
+    this.effort,
   );
 
   factory ExerciseSlot.fromJson(Object? input) {
@@ -52,6 +53,7 @@ final class ExerciseSlot {
       'convention',
       'categories',
       'progression',
+      'effort',
     });
     final targets = metricsFromJson(json['targets']);
     final prefill = json['prefill'] ?? <Object?>[];
@@ -97,8 +99,13 @@ final class ExerciseSlot {
       json['progression'] == null
           ? null
           : slotProgressionFromJson(json['progression']),
+      json['effort'] == null ? null : EffortRecording.fromJson(json['effort']),
     );
   }
+
+  /// How sets of this exercise are rated (RPE or RIR) and where a rating
+  /// counts as hard (for the rest that follows); null records no rating.
+  final EffortRecording? effort;
 
   /// The progression preset revision this slot's working sets progress
   /// with, when the workout names one; `progression propose` uses it when
@@ -168,7 +175,44 @@ final class ExerciseSlot {
       'progression': {
         'preset': {'id': p.id, 'revision': p.revision},
       },
+    if (effort != null) 'effort': effort!.toJson(),
   };
+}
+
+/// A slot's effort rating: RPE (0–10, hard at or above [hard]) or RIR
+/// (reps in reserve, hard at or below [hard]).
+final class EffortRecording {
+  const EffortRecording._(this.scale, this.hard);
+  factory EffortRecording.fromJson(Object? input) {
+    final j = jsonObject(input, 'effort');
+    checkKeys(j, {'scale', 'hard'});
+    final scale = requiredString(j, 'scale');
+    if (scale != 'rpe' && scale != 'rir')
+      invalid('effort.scale is rpe or rir.');
+    final hard = Decimal.parse(requiredString(j, 'hard'));
+    if (hard.compareTo(Decimal.zero) < 0 ||
+        (scale == 'rpe' && hard.compareTo(Decimal.parse('10')) > 0) ||
+        (scale == 'rir' && hard.compareTo(Decimal.parse('100')) > 0))
+      invalid('effort.hard is outside the scale.');
+    return EffortRecording._(scale, hard);
+  }
+  final String scale;
+  final Decimal hard;
+
+  /// The set's rating counts as hard; null when it has no rating on this
+  /// scale.
+  bool? isHard(SetObservations? o) {
+    if (scale == 'rpe') {
+      final r = o?.rpe;
+      if (r == null || o!.rpeScale != '0-10') return null;
+      return r.compareTo(hard) >= 0;
+    }
+    final r = o?.rir;
+    if (r == null) return null;
+    return r.compareTo(hard) <= 0;
+  }
+
+  Map<String, Object?> toJson() => {'scale': scale, 'hard': hard.toString()};
 }
 
 /// A pinned progression preset revision named by a workout slot.

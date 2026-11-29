@@ -183,10 +183,13 @@ final class ExecutionService {
     bool confirm = false,
     String? timerId,
     int? timerVersion,
+    SetObservations? observations,
   }) => repository.transaction(() async {
     identifier({'id': requestId}, 'id');
     if (!{'advance', 'complete', 'confirm', 'skip'}.contains(action))
       invalid('Invalid execution operation.');
+    if (observations != null && action != 'complete' && action != 'confirm')
+      invalid('Only completing or confirming a set takes observations.');
     final request = <String, Object?>{
       'action': action,
       'version': version,
@@ -196,6 +199,7 @@ final class ExecutionService {
         'actuals': metricsToJson(actuals),
       if (action == 'complete' || action == 'confirm')
         'acceptSuggested': acceptSuggested,
+      if (observations != null) 'observations': observations.toJson(),
       if (action == 'skip') 'confirm': confirm,
       if (action == 'confirm') ...{
         'timerId': timerId,
@@ -316,6 +320,14 @@ final class ExecutionService {
         );
         s = await training.session(s.id);
       }
+      // The rating goes with the result, before the rest is chosen.
+      if (observations != null)
+        s = await training.edit(
+          s.id,
+          s.contentVersion,
+          (s) =>
+              const TrainingService().annotate(s, occurrence.id, observations),
+        );
       if (s.set(occurrence.id).status == SetStatus.planned)
         invalid('Confirm or explicitly skip effort before advancing.');
       sourceTimer = s.set(occurrence.id).timing?.timerId;
@@ -648,8 +660,17 @@ List<ActivityOccurrence> executionPlan(TrainingSession s) {
       'Execution requires at most 10000 uniquely identified occurrences.',
     );
   for (final o in plan)
-    if (o.activity case Rest(:final durationSeconds, :final isManual)) {
-      if (!isManual && (durationSeconds! < 1 || durationSeconds > 86400))
+    if (o.activity case Rest(
+      :final durationSeconds,
+      :final isManual,
+      :final hardSeconds,
+      :final failedSeconds,
+    )) {
+      if (!isManual &&
+          (durationSeconds! < 1 ||
+              durationSeconds > 86400 ||
+              (hardSeconds ?? 0) > 86400 ||
+              (failedSeconds ?? 0) > 86400))
         invalid('Execution rest duration exceeds the 24-hour clock limit.');
     }
   return plan;
@@ -720,6 +741,7 @@ void validateExecutionData(
         if (action == 'complete' || action == 'confirm') ...{
           'actuals',
           'acceptSuggested',
+          'observations',
         },
         if (action == 'confirm') ...{'timerId', 'timerVersion'},
       };

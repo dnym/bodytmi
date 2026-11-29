@@ -295,6 +295,7 @@ Future<Map<String, Object?>> executeStored(
       'at',
       'actuals',
       'acceptSuggested',
+      'observations',
     },
     'execution confirm' => {
       'id',
@@ -306,6 +307,7 @@ Future<Map<String, Object?>> executeStored(
       'timerVersion',
       'actuals',
       'acceptSuggested',
+      'observations',
     },
     'execution skip' => {
       'id',
@@ -1744,6 +1746,9 @@ Future<Map<String, Object?>> executeStored(
               : null,
           timerVersion: request.containsKey('timerVersion')
               ? integer('timerVersion')
+              : null,
+          observations: request.containsKey('observations')
+              ? SetObservations.fromJson(request['observations'])
               : null,
         );
         data = await execution.view(e.id);

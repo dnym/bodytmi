@@ -81,12 +81,12 @@ final class TimingService {
     final rest = occurrence!.activity as Rest;
     if (rest.isManual)
       invalid('Manual rest has no duration clock; use execution advance.');
+    final max = restMaximumSeconds(rest);
     final plan = TimingPlan.fromJson({
       'restOnly': true,
       'effortMilliseconds': 0,
-      'restMilliseconds': rest.durationSeconds! * 1000,
-      if (rest.maxDurationSeconds != null)
-        'restMaximumMilliseconds': rest.maxDurationSeconds! * 1000,
+      'restMilliseconds': restAfter(s, occurrenceId, rest).seconds * 1000,
+      if (max != null) 'restMaximumMilliseconds': max * 1000,
     });
     final existing = await repository.timingActivity(id);
     if (existing != null) {
@@ -352,9 +352,10 @@ void validateTimingData(
           occurrences.single.activity is! Rest ||
           _insideWindow(s, t.setId) ||
           (occurrences.single.activity as Rest).isManual ||
-          (occurrences.single.activity as Rest).durationSeconds! * 1000 !=
-              t.plan.restMilliseconds ||
-          switch ((occurrences.single.activity as Rest).maxDurationSeconds) {
+          !restOptionSeconds(
+            occurrences.single.activity as Rest,
+          ).any((seconds) => seconds * 1000 == t.plan.restMilliseconds) ||
+          switch (restMaximumSeconds(occurrences.single.activity as Rest)) {
                 final max? => max * 1000,
                 null => null,
               } !=
@@ -474,3 +475,60 @@ Never _conflict([
   String message =
       'Timing or session content changed; refresh before retrying.',
 ]) => throw BodyTmiException('conflict', message);
+
+/// The lengths an authored rest may run at: normal, hard and failed.
+Set<int> restOptionSeconds(Rest rest) => {
+  rest.durationSeconds!,
+  ?rest.hardSeconds,
+  ?rest.failedSeconds,
+};
+
+/// The end of a rest clock: the authored maximum, and for a rest with hard
+/// or failed lengths at least twice the longest of them, so the clock
+/// counts on past the suggestion and you go on when ready.
+int? restMaximumSeconds(Rest rest) {
+  if (!rest.hasOutcomes) return rest.maxDurationSeconds;
+  final longest = restOptionSeconds(rest).reduce((a, b) => a > b ? a : b);
+  final doubled = longest * 2;
+  final authored = rest.maxDurationSeconds ?? 0;
+  return authored > doubled ? authored : doubled;
+}
+
+/// Which rest the set before [restOccurrence] calls for: `failed` when it
+/// fell short of a count or duration target, `hard` when its rating is at
+/// or past the exercise's hard threshold (a failed set without a failed
+/// length counts as hard), else `normal`.
+({int seconds, String basis}) restAfter(
+  TrainingSession s,
+  String restOccurrence,
+  Rest rest,
+) {
+  final plan = s.definition.plan.occurrences().toList();
+  final at = plan.indexWhere((o) => o.id == restOccurrence);
+  TrainingSet? before;
+  for (var i = at - 1; i >= 0; i--) {
+    if (plan[i].activity is Effort) {
+      before = s.sets.where((x) => x.id == plan[i].id).firstOrNull;
+      break;
+    }
+  }
+  var failed = false, hard = false;
+  if (before != null && before.status == SetStatus.completed) {
+    for (final e in before.suggested.entries) {
+      final dim = e.value.dimension;
+      if (dim != Dimension.count && dim != Dimension.duration) continue;
+      final actual = before.actuals[e.key];
+      if (actual != null && actual.compareTo(e.value) < 0) failed = true;
+    }
+    hard =
+        s.definition.slot(before.slotId).effort?.isHard(before.observations) ==
+        true;
+  }
+  if (failed && rest.failedSeconds != null) {
+    return (seconds: rest.failedSeconds!, basis: 'failed');
+  }
+  if ((failed || hard) && rest.hardSeconds != null) {
+    return (seconds: rest.hardSeconds!, basis: 'hard');
+  }
+  return (seconds: rest.durationSeconds!, basis: 'normal');
+}

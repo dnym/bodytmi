@@ -1388,6 +1388,31 @@ abstract class S {
   String get deloadOnNote;
   String get deloadOffNote;
   String withoutDeload(String name);
+
+  // Rest by outcome.
+  String hardRest(String rest);
+  String failedRest(String rest);
+  String get restByOutcome;
+  String get restByOutcomeNote;
+  String get afterHardSet;
+  String get afterFailedSet;
+  String get recordEffort;
+  String get recordEffortNote;
+  String get effortNone;
+  String get hardAtRpe;
+  String get hardAtRir;
+  String get hardAtHelp;
+  String get enterHardAt;
+  String get howHardRpe;
+  String get howHardRir;
+  String get rpeHint;
+  String get rirHint;
+  String get logWithoutRating;
+  String restElapsed(String time);
+  String restReadyElapsed(String time);
+  String suggestRest(String time);
+  String suggestAfterHard(String time);
+  String suggestAfterFailed(String time);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

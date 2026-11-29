@@ -347,6 +347,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
           seconds: (n['durationSeconds'] as int?) ?? 0,
           max: n['maxDurationSeconds'] as int?,
           manual: n['manual'] == true,
+          hard: n['hardSeconds'] as int?,
+          failed: n['failedSeconds'] as int?,
         ),
         follows: false,
         between: null,
@@ -366,6 +368,7 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
       'type': 'rest',
       if (v.manual) 'manual': true else 'durationSeconds': v.seconds,
       if (!v.manual && v.max != null) 'maxDurationSeconds': v.max,
+      if (!v.manual) ...{'hardSeconds': ?v.hard, 'failedSeconds': ?v.failed},
     };
   }
 
@@ -408,7 +411,16 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
         return [
           s.timesCount(n['count']! as int),
           if (rest > 0)
-            s.restLower(restLabel(s, rest, n['restBetweenMaxSeconds'] as int?)),
+            s.restLower(
+              restLabel(
+                s,
+                rest,
+                n['restBetweenMaxSeconds'] as int?,
+                false,
+                n['restBetweenHardSeconds'] as int?,
+                n['restBetweenFailedSeconds'] as int?,
+              ),
+            ),
           if (n['bout'] == true) s.oneSetLower,
         ].join(' · ');
       case 'window':
@@ -421,6 +433,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
               (n['durationSeconds'] as int?) ?? 0,
               n['maxDurationSeconds'] as int?,
               n['manual'] == true,
+              n['hardSeconds'] as int?,
+              n['failedSeconds'] as int?,
             ),
           ),
         );
@@ -934,6 +948,8 @@ final class _RepeatNodeSheetState extends State<_RepeatNodeSheet> {
     seconds: (widget.node['restBetweenSeconds'] as int?) ?? 0,
     max: widget.node['restBetweenMaxSeconds'] as int?,
     manual: false,
+    hard: widget.node['restBetweenHardSeconds'] as int?,
+    failed: widget.node['restBetweenFailedSeconds'] as int?,
   ));
   late bool bout = widget.node['bout'] == true;
   String? problem;
@@ -962,9 +978,15 @@ final class _RepeatNodeSheetState extends State<_RepeatNodeSheet> {
           ..['count'] = n
           ..['restBetweenSeconds'] = r.seconds
           ..remove('restBetweenMaxSeconds')
+          ..remove('restBetweenHardSeconds')
+          ..remove('restBetweenFailedSeconds')
           ..remove('bout');
         if (r.max != null && r.seconds > 0) {
           next['restBetweenMaxSeconds'] = r.max;
+        }
+        if (r.seconds > 0) {
+          if (r.hard != null) next['restBetweenHardSeconds'] = r.hard;
+          if (r.failed != null) next['restBetweenFailedSeconds'] = r.failed;
         }
         if (bout) next['bout'] = true;
         Navigator.pop(context, next);

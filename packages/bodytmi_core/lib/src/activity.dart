@@ -102,20 +102,26 @@ sealed class Activity {
           'durationSeconds',
           'maxDurationSeconds',
           'manual',
+          'hardSeconds',
+          'failedSeconds',
         });
         if (json.containsKey('manual')) {
           if (json['manual'] != true ||
               json.containsKey('durationSeconds') ||
-              json.containsKey('maxDurationSeconds')) {
+              json.containsKey('maxDurationSeconds') ||
+              json.containsKey('hardSeconds') ||
+              json.containsKey('failedSeconds')) {
             invalid('Manual rest requires manual:true and no duration.');
           }
           return Rest.manual(id);
         }
         final minimum = _positiveInt(json, 'durationSeconds');
-        return Rest(
+        return Rest.withOutcomes(
           id,
           minimum,
           _restMaximum(json, 'maxDurationSeconds', minimum),
+          hardSeconds: _optionalPositive(json, 'hardSeconds'),
+          failedSeconds: _optionalPositive(json, 'failedSeconds'),
         );
       case 'sequence':
         checkKeys(json, {'id', 'type', 'children', 'bout'});
@@ -132,6 +138,8 @@ sealed class Activity {
           'child',
           'restBetweenSeconds',
           'restBetweenMaxSeconds',
+          'restBetweenHardSeconds',
+          'restBetweenFailedSeconds',
           'bout',
         });
         final rest = json['restBetweenSeconds'] ?? 0;
@@ -139,6 +147,10 @@ sealed class Activity {
           invalid('Rest between rounds must be nonnegative.');
         if (rest == 0 && json.containsKey('restBetweenMaxSeconds'))
           invalid('A rest range needs a positive restBetweenSeconds minimum.');
+        if (rest == 0 &&
+            (json.containsKey('restBetweenHardSeconds') ||
+                json.containsKey('restBetweenFailedSeconds')))
+          invalid('Hard or failed rests need a positive restBetweenSeconds.');
         return Repeat.withBout(
           id,
           _positiveInt(json, 'count'),
@@ -149,6 +161,14 @@ sealed class Activity {
             json,
             'restBetweenMaxSeconds',
             rest,
+          ),
+          restBetweenHardSeconds: _optionalPositive(
+            json,
+            'restBetweenHardSeconds',
+          ),
+          restBetweenFailedSeconds: _optionalPositive(
+            json,
+            'restBetweenFailedSeconds',
           ),
         );
       case 'window':
@@ -197,6 +217,10 @@ sealed class Activity {
     return value;
   }
 
+  /// An optional positive whole number of seconds (null when absent).
+  static int? _optionalPositive(Map<String, Object?> json, String key) =>
+      json.containsKey(key) ? _positiveInt(json, key) : null;
+
   static int _positiveInt(Map<String, Object?> json, String key) {
     final value = json[key];
     if (value is! int || value <= 0 || value > 1000000) {
@@ -225,18 +249,13 @@ sealed class Activity {
         for (final child in items) {
           yield* child.occurrences(path);
         }
-      case Repeat(
-        :final count,
-        :final child,
-        :final restBetweenSeconds,
-        :final restBetweenMaxSeconds,
-      ):
+      case Repeat(:final count, :final child, :final restBetweenSeconds):
         for (var i = 0; i < count; i++) {
           yield* child.occurrences('$path[$i]');
           if (i + 1 < count && restBetweenSeconds > 0) {
             yield ActivityOccurrence(
               '$path[$i]/between',
-              Rest('between', restBetweenSeconds, restBetweenMaxSeconds),
+              (this as Repeat).betweenRest,
             );
           }
         }
@@ -276,20 +295,12 @@ imposedOccurrences(
     case Sequence(:final items):
       for (final child in items)
         yield* imposedOccurrences(child, path, imposed);
-    case Repeat(
-      :final count,
-      :final child,
-      :final restBetweenSeconds,
-      :final restBetweenMaxSeconds,
-    ):
+    case Repeat(:final count, :final child, :final restBetweenSeconds):
       for (var i = 0; i < count; i++) {
         yield* imposedOccurrences(child, '$path[$i]', imposed);
         if (i + 1 < count && restBetweenSeconds > 0)
           yield (
-            ActivityOccurrence(
-              '$path[$i]/between',
-              Rest('between', restBetweenSeconds, restBetweenMaxSeconds),
-            ),
+            ActivityOccurrence('$path[$i]/between', node.betweenRest),
             imposed,
           );
       }
@@ -404,6 +415,8 @@ Activity resolveVariantActivity(
         restBetweenSeconds,
         bout: node.bout,
         restBetweenMaxSeconds: node.restBetweenMaxSeconds,
+        restBetweenHardSeconds: node.restBetweenHardSeconds,
+        restBetweenFailedSeconds: node.restBetweenFailedSeconds,
       );
     case TimeWindow(:final durationSeconds, :final child):
       return TimeWindow(node.id, durationSeconds, walk(child));
@@ -561,11 +574,31 @@ final class Effort extends Activity {
 final class Rest extends Activity {
   const Rest(super.id, int durationSeconds, [this.maxDurationSeconds])
     : durationSeconds = durationSeconds,
+      hardSeconds = null,
+      failedSeconds = null,
       isManual = false;
+  const Rest.withOutcomes(
+    super.id,
+    int durationSeconds,
+    this.maxDurationSeconds, {
+    this.hardSeconds,
+    this.failedSeconds,
+  }) : durationSeconds = durationSeconds,
+       isManual = false;
   const Rest.manual(super.id)
     : durationSeconds = null,
       maxDurationSeconds = null,
+      hardSeconds = null,
+      failedSeconds = null,
       isManual = true;
+
+  /// The rest suggested after a hard set (rated at or past the exercise's
+  /// hard threshold) and after a failed set (short of its target); null
+  /// uses [durationSeconds].
+  final int? hardSeconds, failedSeconds;
+
+  /// The authored lengths in seconds: normal, hard, failed (when given).
+  bool get hasOutcomes => hardSeconds != null || failedSeconds != null;
 
   /// The authored rest, or the minimum of a rest range.
   final int? durationSeconds;
@@ -579,6 +612,8 @@ final class Rest extends Activity {
     'id': id,
     if (isManual) 'manual': true else 'durationSeconds': durationSeconds,
     if (maxDurationSeconds != null) 'maxDurationSeconds': maxDurationSeconds,
+    'hardSeconds': ?hardSeconds,
+    'failedSeconds': ?failedSeconds,
   };
 }
 
@@ -604,7 +639,9 @@ final class Sequence extends Activity {
 final class Repeat extends Activity {
   const Repeat(super.id, this.count, this.child, [this.restBetweenSeconds = 0])
     : bout = false,
-      restBetweenMaxSeconds = null;
+      restBetweenMaxSeconds = null,
+      restBetweenHardSeconds = null,
+      restBetweenFailedSeconds = null;
   const Repeat.withBout(
     super.id,
     this.count,
@@ -612,7 +649,21 @@ final class Repeat extends Activity {
     this.restBetweenSeconds, {
     required this.bout,
     this.restBetweenMaxSeconds,
+    this.restBetweenHardSeconds,
+    this.restBetweenFailedSeconds,
   });
+
+  /// Rest suggested between rounds after a hard or failed set.
+  final int? restBetweenHardSeconds, restBetweenFailedSeconds;
+
+  /// The rest between rounds as a rest of its own.
+  Rest get betweenRest => Rest.withOutcomes(
+    'between',
+    restBetweenSeconds,
+    restBetweenMaxSeconds,
+    hardSeconds: restBetweenHardSeconds,
+    failedSeconds: restBetweenFailedSeconds,
+  );
   final int count;
   final Activity child;
   final int restBetweenSeconds;
@@ -634,6 +685,8 @@ final class Repeat extends Activity {
     'restBetweenSeconds': restBetweenSeconds,
     if (restBetweenMaxSeconds != null)
       'restBetweenMaxSeconds': restBetweenMaxSeconds,
+    'restBetweenHardSeconds': ?restBetweenHardSeconds,
+    'restBetweenFailedSeconds': ?restBetweenFailedSeconds,
   };
 }
 

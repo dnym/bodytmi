@@ -92,6 +92,10 @@ final class SetGroup {
     this.restBetweenMax,
     this.restAfterMax,
     this.restAfterManual = false,
+    this.restBetweenHard,
+    this.restBetweenFailed,
+    this.restAfterHard,
+    this.restAfterFailed,
     Map<String, Object?>? objectives,
     this.eachSide = false,
     this.sideSequenceId = '',
@@ -117,6 +121,9 @@ final class SetGroup {
 
   /// The upper end of a rest range ("2–3 min"), else null.
   int? restBetweenMax, restAfterMax;
+
+  /// The rest suggested after a hard or failed set, else null.
+  int? restBetweenHard, restBetweenFailed, restAfterHard, restAfterFailed;
 
   /// The rest after this group lasts until you are ready (no clock).
   bool restAfterManual;
@@ -173,12 +180,12 @@ final class BlockDraft {
   String? sequenceId;
   int rounds;
   int restBetween;
-  int? restBetweenMax;
+  int? restBetweenMax, restBetweenHard, restBetweenFailed;
 
   /// Rest before the next block, in seconds (0 = none), up to
   /// [restAfterMax] when a range, or until ready when [restAfterManual].
   int restAfter = 0;
-  int? restAfterMax;
+  int? restAfterMax, restAfterHard, restAfterFailed;
   bool restAfterManual = false;
   String? restAfterId;
 
@@ -186,16 +193,34 @@ final class BlockDraft {
   /// (or rounds) instead of its own value, also when that changes.
   bool restAfterFollows = false;
 
-  /// The rest between this block's sets (its last group's) or rounds.
-  (int, int?) get restBetweenSets => superset
-      ? (restBetween, restBetweenMax)
-      : (groups.last.restBetween, groups.last.restBetweenMax);
+  /// The rest between this block's sets (its last group's) or rounds:
+  /// (seconds, range end, after a hard set, after a failed set).
+  (int, int?, int?, int?) get restBetweenSets => superset
+      ? (restBetween, restBetweenMax, restBetweenHard, restBetweenFailed)
+      : (
+          groups.last.restBetween,
+          groups.last.restBetweenMax,
+          groups.last.restBetweenHard,
+          groups.last.restBetweenFailed,
+        );
 
   /// The rest before the next block in force: its own, or the one between
   /// sets when it follows that.
-  (int, int?, bool) get effectiveRestAfter => restAfterFollows
-      ? (restBetweenSets.$1, restBetweenSets.$2, false)
-      : (restAfter, restAfterMax, restAfterManual);
+  (int, int?, bool, int?, int?) get effectiveRestAfter => restAfterFollows
+      ? (
+          restBetweenSets.$1,
+          restBetweenSets.$2,
+          false,
+          restBetweenSets.$3,
+          restBetweenSets.$4,
+        )
+      : (
+          restAfter,
+          restAfterMax,
+          restAfterManual,
+          restAfterHard,
+          restAfterFailed,
+        );
 }
 
 final class WorkoutDraft {
@@ -343,12 +368,14 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
       if (last == null || last.restAfterId != null) {
         throw const NotEditable('rest');
       }
-      final (seconds, max, manual) = _restNode(node);
+      final (seconds, max, manual, hard, failed) = _restNode(node);
       last
         ..restAfterId = '${node['id']}'
         ..restAfter = seconds
         ..restAfterMax = max
-        ..restAfterManual = manual;
+        ..restAfterManual = manual
+        ..restAfterHard = hard
+        ..restAfterFailed = failed;
       continue;
     }
     blocks.add(_block(node, slot));
@@ -357,12 +384,14 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
     throw const NotEditable('plan');
   }
   for (final b in blocks) {
-    final (between, max) = b.restBetweenSets;
+    final (between, max, hard, failed) = b.restBetweenSets;
     b.restAfterFollows =
         !b.restAfterManual &&
         between > 0 &&
         b.restAfter == between &&
-        b.restAfterMax == max;
+        b.restAfterMax == max &&
+        b.restAfterHard == hard &&
+        b.restAfterFailed == failed;
   }
   final draft = WorkoutDraft(
     id: '${definition['id']}',
@@ -378,19 +407,25 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
   return draft;
 }
 
-/// A rest node: (seconds, range end, until ready).
-(int, int?, bool) _restNode(Map<String, Object?> node) {
-  if (node['manual'] == true) return (0, null, true);
+/// A rest node: (seconds, range end, until ready, hard, failed).
+(int, int?, bool, int?, int?) _restNode(Map<String, Object?> node) {
+  if (node['manual'] == true) return (0, null, true, null, null);
   final d = node['durationSeconds'];
   if (d is! int) throw const NotEditable('rest');
-  return (d, node['maxDurationSeconds'] as int?, false);
+  return (
+    d,
+    node['maxDurationSeconds'] as int?,
+    false,
+    node['hardSeconds'] as int?,
+    node['failedSeconds'] as int?,
+  );
 }
 
 /// One set group: a repeat of one effort, or a bare effort.
 SetGroup? _group(Map<String, Object?> node) {
   Map<String, Object?> effort;
   var count = 1, rest = 0, bare = false;
-  int? restMax;
+  int? restMax, restHard, restFailed;
   List<Map<String, Object?>>? sides;
   String sideSequence = '';
   if (node['type'] == 'effort') {
@@ -411,6 +446,8 @@ SetGroup? _group(Map<String, Object?> node) {
     count = node['count']! as int;
     rest = (node['restBetweenSeconds'] as int?) ?? 0;
     restMax = node['restBetweenMaxSeconds'] as int?;
+    restHard = node['restBetweenHardSeconds'] as int?;
+    restFailed = node['restBetweenFailedSeconds'] as int?;
   }
   return SetGroup(
     id: bare ? '' : '${node['id']}',
@@ -419,6 +456,8 @@ SetGroup? _group(Map<String, Object?> node) {
     count: count,
     restBetween: rest,
     restBetweenMax: restMax,
+    restBetweenHard: restHard,
+    restBetweenFailed: restFailed,
     targets: _quantities(effort['targets']),
     objectives: {...((effort['objectives'] as Map?) ?? const {}).cast()},
     bare: bare,
@@ -474,13 +513,16 @@ BlockDraft _block(
       throw const NotEditable('superset');
     }
     return BlockDraft.superset(
-      id: '${node['id']}',
-      sequenceId: '${seq['id']}',
-      exercises: [for (final e in efforts) slot(e['slot'])],
-      effortIds: [for (final e in efforts) '${e['id']}'],
-      rounds: node['count']! as int,
-      restBetween: (node['restBetweenSeconds'] as int?) ?? 0,
-    )..restBetweenMax = node['restBetweenMaxSeconds'] as int?;
+        id: '${node['id']}',
+        sequenceId: '${seq['id']}',
+        exercises: [for (final e in efforts) slot(e['slot'])],
+        effortIds: [for (final e in efforts) '${e['id']}'],
+        rounds: node['count']! as int,
+        restBetween: (node['restBetweenSeconds'] as int?) ?? 0,
+      )
+      ..restBetweenMax = node['restBetweenMaxSeconds'] as int?
+      ..restBetweenHard = node['restBetweenHardSeconds'] as int?
+      ..restBetweenFailed = node['restBetweenFailedSeconds'] as int?;
   }
   final single = _group(node);
   if (single != null) {
@@ -501,12 +543,14 @@ BlockDraft _block(
       if (last == null || last.restAfterId != null) {
         throw const NotEditable('rest');
       }
-      final (seconds, max, manual) = _restNode(child);
+      final (seconds, max, manual, hard, failed) = _restNode(child);
       last
         ..restAfterId = '${child['id']}'
         ..restAfter = seconds
         ..restAfterMax = max
-        ..restAfterManual = manual;
+        ..restAfterManual = manual
+        ..restAfterHard = hard
+        ..restAfterFailed = failed;
       continue;
     }
     final g = _group(child);
@@ -601,12 +645,23 @@ Map<String, Object?> _groupNode(SetGroup g, String slot) {
     'count': g.count,
     'restBetweenSeconds': g.count > 1 ? g.restBetween : 0,
     if (ranged) 'restBetweenMaxSeconds': g.restBetweenMax,
+    if (g.count > 1 && g.restBetween > 0) ...{
+      'restBetweenHardSeconds': ?g.restBetweenHard,
+      'restBetweenFailedSeconds': ?g.restBetweenFailed,
+    },
     'child': child,
   };
 }
 
 /// A rest node, or null when there is no rest.
-Map<String, Object?>? _rest(String? id, int seconds, int? max, bool manual) {
+Map<String, Object?>? _rest(
+  String? id,
+  int seconds,
+  int? max,
+  bool manual, [
+  int? hard,
+  int? failed,
+]) {
   if (manual) return {'id': id, 'type': 'rest', 'manual': true};
   if (seconds <= 0) return null;
   return {
@@ -614,6 +669,8 @@ Map<String, Object?>? _rest(String? id, int seconds, int? max, bool manual) {
     'type': 'rest',
     'durationSeconds': seconds,
     if (max != null && max > seconds) 'maxDurationSeconds': max,
+    'hardSeconds': ?hard,
+    'failedSeconds': ?failed,
   };
 }
 
@@ -661,7 +718,7 @@ void assignIds(WorkoutDraft draft) {
         b.id = fresh('$name-sets');
       }
     }
-    final (after, _, afterManual) = b.effectiveRestAfter;
+    final (after, _, afterManual, _, _) = b.effectiveRestAfter;
     if (_rests(after, afterManual) && (b.restAfterId ?? '').isEmpty) {
       b.restAfterId = fresh('$name-rest');
     }
@@ -688,6 +745,10 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
         'restBetweenSeconds': b.rounds > 1 ? b.restBetween : 0,
         if (b.rounds > 1 && b.restBetween > 0 && b.restBetweenMax != null)
           'restBetweenMaxSeconds': b.restBetweenMax,
+        if (b.rounds > 1 && b.restBetween > 0) ...{
+          'restBetweenHardSeconds': ?b.restBetweenHard,
+          'restBetweenFailedSeconds': ?b.restBetweenFailed,
+        },
         'child': {
           'id': b.sequenceId,
           'type': 'sequence',
@@ -714,6 +775,8 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
                   g.restAfter,
                   g.restAfterMax,
                   g.restAfterManual,
+                  g.restAfterHard,
+                  g.restAfterFailed,
                 ),
             ],
           ],
@@ -721,8 +784,8 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
       }
     }
     if (bi < draft.blocks.length - 1) {
-      final (seconds, max, manual) = b.effectiveRestAfter;
-      final rest = _rest(b.restAfterId, seconds, max, manual);
+      final (seconds, max, manual, hard, failed) = b.effectiveRestAfter;
+      final rest = _rest(b.restAfterId, seconds, max, manual, hard, failed);
       if (rest != null) children.add(rest);
     }
   }

@@ -561,6 +561,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                             g.restAfter,
                             g.restAfterMax,
                             g.restAfterManual,
+                            g.restAfterHard,
+                            g.restAfterFailed,
                           ),
                         ),
                       )
@@ -585,15 +587,17 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
 
   Widget _blockRestTile(BlockDraft b) {
     final s = S.of(context);
-    final (seconds, max, manual) = b.effectiveRestAfter;
-    final (between, betweenMax) = b.restBetweenSets;
+    final (seconds, max, manual, hard, failed) = b.effectiveRestAfter;
+    final (between, betweenMax, betweenHard, betweenFailed) = b.restBetweenSets;
     return ListTile(
       contentPadding: EdgeInsets.zero,
       dense: true,
       leading: const Icon(Icons.timer_outlined, size: 20),
       title: Text(
         seconds > 0 || manual
-            ? s.restBeforeNext(restLabel(s, seconds, max, manual)) +
+            ? s.restBeforeNext(
+                    restLabel(s, seconds, max, manual, hard, failed),
+                  ) +
                   (b.restAfterFollows ? s.sameRestSuffix : '')
             : s.noRestBeforeNext,
       ),
@@ -608,9 +612,20 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               seconds: b.restAfter,
               max: b.restAfterMax,
               manual: b.restAfterManual,
+              hard: b.restAfterHard,
+              failed: b.restAfterFailed,
             ),
             follows: b.restAfterFollows,
-            between: between > 0 ? restLabel(s, between, betweenMax) : null,
+            between: between > 0
+                ? restLabel(
+                    s,
+                    between,
+                    betweenMax,
+                    false,
+                    betweenHard,
+                    betweenFailed,
+                  )
+                : null,
           ),
         );
         if (v == null) return;
@@ -620,6 +635,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
             b.restAfter = v.$1.seconds;
             b.restAfterMax = v.$1.max;
             b.restAfterManual = v.$1.manual;
+            b.restAfterHard = v.$1.hard;
+            b.restAfterFailed = v.$1.failed;
           }
         });
       },
@@ -666,7 +683,16 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       '${_capital(s.role(g.role))} · ${g.count} × $what',
       if (g.eachSide) s.eachSideLower,
       if (g.count > 1 && g.restBetween > 0)
-        s.restLower(restLabel(s, g.restBetween, g.restBetweenMax)),
+        s.restLower(
+          restLabel(
+            s,
+            g.restBetween,
+            g.restBetweenMax,
+            false,
+            g.restBetweenHard,
+            g.restBetweenFailed,
+          ),
+        ),
     ].join(' · ');
   }
 
@@ -699,6 +725,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       b.rounds = r.$1;
       b.restBetween = r.$2.seconds;
       b.restBetweenMax = r.$2.max;
+      b.restBetweenHard = r.$2.hard;
+      b.restBetweenFailed = r.$2.failed;
       if (r.$3 && b.exercises.length > 2) {
         b.exercises.removeLast();
         if (b.effortIds.length > b.exercises.length) b.effortIds.removeLast();
@@ -733,9 +761,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         ..count = r.count
         ..restBetween = r.restBetween.seconds
         ..restBetweenMax = r.restBetween.max
+        ..restBetweenHard = r.restBetween.hard
+        ..restBetweenFailed = r.restBetween.failed
         ..restAfter = r.restAfter.seconds
         ..restAfterMax = r.restAfter.max
         ..restAfterManual = r.restAfter.manual
+        ..restAfterHard = r.restAfter.hard
+        ..restAfterFailed = r.restAfter.failed
         ..targets = r.targets
         ..objectives = r.objectives
         ..eachSide = r.eachSide;
@@ -875,6 +907,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       if (at(extra, ['timing', 'tempo']) != null) s.tempoLabel,
       if (extra['effectiveMass'] != null) s.bodyweightLoad,
       if (extra['convention'] != null) s.weightEntered,
+      if (at(extra, ['effort', 'scale']) case final String scale)
+        scale.toUpperCase(),
     ];
     return parts.isEmpty ? s.moreOptionsNote : parts.join(' · ');
   }
@@ -1335,16 +1369,46 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
 // ---------------------------------------------------------------- rests
 
 /// A rest: seconds (0 = none), the upper end of a range, or until ready.
-typedef RestValue = ({int seconds, int? max, bool manual});
+typedef RestValue = ({
+  int seconds,
+  int? max,
+  bool manual,
+  int? hard,
+  int? failed,
+});
 
-/// "2 min", "2–3 min", "90 s–2 min" or "until ready".
-String restLabel(S s, int seconds, int? max, [bool manual = false]) {
+const RestValue noRest = (
+  seconds: 0,
+  max: null,
+  manual: false,
+  hard: null,
+  failed: null,
+);
+
+/// "2 min", "2–3 min", "90 s–2 min" or "until ready", with the lengths
+/// after a hard or failed set: "2 min (hard 3 min · failed 4 min)".
+String restLabel(
+  S s,
+  int seconds,
+  int? max, [
+  bool manual = false,
+  int? hard,
+  int? failed,
+]) {
   if (manual) return s.untilReady;
-  if (max == null || max <= seconds) return restText(s, seconds);
-  if (seconds % 60 == 0 && max % 60 == 0) {
-    return s.minutesRange(seconds ~/ 60, max ~/ 60);
+  final String base;
+  if (max == null || max <= seconds) {
+    base = restText(s, seconds);
+  } else if (seconds % 60 == 0 && max % 60 == 0) {
+    base = s.minutesRange(seconds ~/ 60, max ~/ 60);
+  } else {
+    base = '${restText(s, seconds)}–${restText(s, max)}';
   }
-  return '${restText(s, seconds)}–${restText(s, max)}';
+  final more = [
+    if (hard != null) s.hardRest(restText(s, hard)),
+    if (failed != null) s.failedRest(restText(s, failed)),
+  ];
+  return more.isEmpty ? base : '$base (${more.join(' · ')})';
 }
 
 /// Rest input: seconds and an optional "up to" for a range, and optionally
@@ -1355,24 +1419,44 @@ final class _RestInput {
         text: v.seconds > 0 ? '${v.seconds}' : '',
       ),
       max = TextEditingController(text: v.max == null ? '' : '${v.max}'),
-      manual = v.manual;
-  final TextEditingController seconds, max;
+      hard = TextEditingController(text: v.hard == null ? '' : '${v.hard}'),
+      failed = TextEditingController(
+        text: v.failed == null ? '' : '${v.failed}',
+      ),
+      manual = v.manual,
+      outcomes = v.hard != null || v.failed != null;
+  final TextEditingController seconds, max, hard, failed;
   bool manual;
+
+  /// The fields for longer rests after a hard or failed set are shown.
+  bool outcomes;
 
   void dispose() {
     seconds.dispose();
     max.dispose();
+    hard.dispose();
+    failed.dispose();
   }
 
   /// The value, or null when the fields don't make a rest.
   RestValue? read() {
-    if (manual) return (seconds: 0, max: null, manual: true);
+    if (manual) {
+      return (seconds: 0, max: null, manual: true, hard: null, failed: null);
+    }
     final a = seconds.text.trim(), b = max.text.trim();
     final low = a.isEmpty ? 0 : int.tryParse(a);
     final high = b.isEmpty ? null : int.tryParse(b);
     if (low == null || low < 0 || (b.isNotEmpty && high == null)) return null;
     if (high != null && (low == 0 || high <= low)) return null;
-    return (seconds: low, max: high, manual: false);
+    int? optional(TextEditingController c) {
+      final text = c.text.trim();
+      return text.isEmpty || !outcomes ? null : int.tryParse(text) ?? -1;
+    }
+
+    final h = optional(hard), f = optional(failed);
+    if ((h ?? 1) < 1 || (f ?? 1) < 1) return null;
+    if ((h != null || f != null) && low == 0) return null;
+    return (seconds: low, max: high, manual: false, hard: h, failed: f);
   }
 
   Widget fields(
@@ -1396,7 +1480,7 @@ final class _RestInput {
               changed();
             },
           ),
-        if (!manual)
+        if (!manual) ...[
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1413,6 +1497,33 @@ final class _RestInput {
               ),
             ],
           ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.restByOutcome),
+            subtitle: Text(s.restByOutcomeNote),
+            value: outcomes,
+            onChanged: (v) {
+              outcomes = v;
+              changed();
+            },
+          ),
+          if (outcomes)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: CountField(controller: hard, label: s.afterHardSet),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CountField(
+                    controller: failed,
+                    label: s.afterFailedSet,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ],
     );
   }
@@ -1433,8 +1544,8 @@ final class _GroupResult {
   _GroupResult.deleted()
     : role = '',
       count = 0,
-      restBetween = (seconds: 0, max: null, manual: false),
-      restAfter = (seconds: 0, max: null, manual: false),
+      restBetween = noRest,
+      restAfter = noRest,
       targets = const {},
       objectives = const {},
       eachSide = false,
@@ -1476,11 +1587,15 @@ final class _GroupSheetState extends State<_GroupSheet> {
     seconds: widget.group.restBetween,
     max: widget.group.restBetweenMax,
     manual: false,
+    hard: widget.group.restBetweenHard,
+    failed: widget.group.restBetweenFailed,
   ));
   late final restAfter = _RestInput((
     seconds: widget.group.restAfter,
     max: widget.group.restAfterMax,
     manual: widget.group.restAfterManual,
+    hard: widget.group.restAfterHard,
+    failed: widget.group.restAfterFailed,
   ));
   late bool eachSide = widget.group.eachSide;
 
@@ -1540,9 +1655,7 @@ final class _GroupSheetState extends State<_GroupSheet> {
       return;
     }
     final between = rest.read();
-    final after = widget.hasNext
-        ? restAfter.read()
-        : (seconds: 0, max: null, manual: false);
+    final after = widget.hasNext ? restAfter.read() : noRest;
     if (between == null || after == null) {
       setState(() => problem = s.enterRestRange);
       return;
@@ -1729,6 +1842,8 @@ final class _SupersetSheetState extends State<_SupersetSheet> {
     seconds: widget.block.restBetween,
     max: widget.block.restBetweenMax,
     manual: false,
+    hard: widget.block.restBetweenHard,
+    failed: widget.block.restBetweenFailed,
   ));
   String? problem;
 

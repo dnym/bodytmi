@@ -672,13 +672,30 @@ final class _SessionScreenState extends State<SessionScreen>
     Map<String, Object?> set,
     Map<String, Object?> what,
   ) async {
+    // Exercises that record effort ask for a quick rating (skippable);
+    // the rest that follows can depend on it.
+    Map<String, Object?>? observations;
+    final effort = at(_slot('${set['slot']}'), ['effort']) as Map?;
+    if (effort != null && set['role'] != 'warmup') {
+      final rating = await askEffort(context, '${effort['scale']}');
+      if (rating == null) return; // cancelled
+      if (rating.isNotEmpty) observations = rating;
+    }
     if (set['id'] == _currentEffort &&
         set['status'] == 'planned' &&
         clock == null) {
-      await _guard(() => _exec('complete', what));
+      await _guard(
+        () => _exec('complete', {...what, 'observations': ?observations}),
+      );
       await _settle();
     } else {
       await _change('store complete', {'setId': set['id'], ...what});
+      if (observations != null) {
+        await _change('store annotate', {
+          'setId': set['id'],
+          'observations': observations,
+        });
+      }
     }
   }
 
@@ -817,15 +834,36 @@ final class _SessionScreenState extends State<SessionScreen>
       final max = c.plan['restMaximumMilliseconds'] as int?;
       final min = c.plan['restMilliseconds'] as int? ?? 0;
       final ready = max != null && c.elapsed >= min;
+      // A rest with lengths for hard and failed sets counts up and shows
+      // the suggestion for how the set went; you go on when ready.
+      final activity = cur?['activity'] as Map?;
+      final hard = activity?['hardSeconds'] as int?;
+      final failed = activity?['failedSeconds'] as int?;
+      final outcome = hard != null || failed != null;
+      final paused = c.running ? '' : ' · ${s.pausedLower}';
+      final String title, sub;
+      if (outcome) {
+        title = ready
+            ? s.restReadyElapsed(countdown(c.elapsed))
+            : s.restElapsed(countdown(c.elapsed));
+        sub =
+            (failed != null && min == failed * 1000
+                ? s.suggestAfterFailed(countdown(min))
+                : hard != null && min == hard * 1000
+                ? s.suggestAfterHard(countdown(min))
+                : [
+                    s.suggestRest(countdown(min)),
+                    if (hard != null) s.hardRest(countdown(hard * 1000)),
+                    if (failed != null) s.failedRest(countdown(failed * 1000)),
+                  ].join(' · ')) +
+            paused;
+      } else {
+        title = ready ? s.restReady : s.restLeft(countdown(c.remaining ?? 0));
+        sub = '${s.ofTotal(countdown(min))}$paused';
+      }
       return Row(
         children: [
-          Expanded(
-            child: big(
-              ready ? s.restReady : s.restLeft(countdown(c.remaining ?? 0)),
-              '${s.ofTotal(countdown(min))}'
-              '${c.running ? '' : ' · ${s.pausedLower}'}',
-            ),
-          ),
+          Expanded(child: big(title, sub)),
           if (!c.running)
             IconButton(
               tooltip: s.resumeRest,
@@ -1361,3 +1399,63 @@ String? parseDecimal(PresentationLocale locale, String text) {
   }
   return null;
 }
+
+/// Asks how hard a set was on [scale] (rpe or rir). Returns observations
+/// with the rating, an empty map to log without one, or null to cancel.
+Future<Map<String, Object?>?> askEffort(BuildContext context, String scale) =>
+    showModalBottomSheet<Map<String, Object?>>(
+      context: context,
+      builder: (context) {
+        final s = S.of(context);
+        final rpe = scale == 'rpe';
+        final values = rpe
+            ? const ['6', '7', '7.5', '8', '8.5', '9', '9.5', '10']
+            : const ['5', '4', '3', '2', '1', '0'];
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  rpe ? s.howHardRpe : s.howHardRir,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Muted(rpe ? s.rpeHint : s.rirHint),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final v in values)
+                      ActionChip(
+                        label: Text(rpe ? v : (v == '5' ? '5+' : v)),
+                        onPressed: () =>
+                            Navigator.pop(context, <String, Object?>{
+                              if (rpe)
+                                'rpe': {'value': v, 'scale': '0-10'}
+                              else
+                                'rir': v,
+                            }),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () =>
+                        Navigator.pop(context, <String, Object?>{}),
+                    child: Text(s.logWithoutRating),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );

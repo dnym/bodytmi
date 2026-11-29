@@ -2003,4 +2003,32 @@ final class StringsSv extends S {
   String get deloadOffNote =>
       'Misslyckade pass räknas och visas ändå, men vikten minskas aldrig.';
   String withoutDeload(String name) => '$name, ingen avlastning';
+
+  // Rest by outcome.
+  String hardRest(String rest) => 'tungt $rest';
+  String failedRest(String rest) => 'misslyckat $rest';
+  String get restByOutcome => 'Längre efter ett tungt eller misslyckat set';
+  String get restByOutcomeNote =>
+      'Vilan föreslår då dessa i stället; du fortsätter ändå när du är redo.';
+  String get afterHardSet => 'Efter tungt set (s)';
+  String get afterFailedSet => 'Efter misslyckat set (s)';
+  String get recordEffort => 'Ange ansträngning vid loggning';
+  String get recordEffortNote =>
+      'När du loggar ett set kan du snabbt ange ansträngning. Tunga set får den längre vila du angett.';
+  String get effortNone => 'Ingen';
+  String get hardAtRpe => 'Tungt från RPE';
+  String get hardAtRir => 'Tungt vid RIR eller lägre';
+  String get hardAtHelp => 'Ett set med detta betyg räknas som tungt';
+  String get enterHardAt =>
+      'Ange var tungt börjar (RPE 0–10, RIR 0 eller mer).';
+  String get howHardRpe => 'Hur tungt var det? (RPE)';
+  String get howHardRir => 'Reps kvar i tanken? (RIR)';
+  String get rpeHint => '10 = inget kvar, 9 = en rep till, 8 = två till';
+  String get rirHint => 'Hur många reps till du hade klarat';
+  String get logWithoutRating => 'Logga utan betyg';
+  String restElapsed(String time) => 'Vila $time';
+  String restReadyElapsed(String time) => 'Vila $time · redo';
+  String suggestRest(String time) => 'Förslag $time';
+  String suggestAfterHard(String time) => 'Tungt set: förslag $time';
+  String suggestAfterFailed(String time) => 'Misslyckat set: förslag $time';
 }
