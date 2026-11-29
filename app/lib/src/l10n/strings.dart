@@ -1239,6 +1239,64 @@ abstract class S {
   String get setupNoteHelp;
   String get prepSeconds;
   String get prepSecondsHelp;
+
+  // Workout editor, advanced view (workout_outline.dart).
+  String get simpleView;
+  String get advancedView;
+  String get needsAdvancedView;
+  String get exercisesTitle;
+  String get planTitle;
+  String get outlineNote;
+  String get addPart;
+  String get addAfter;
+  String get addInside;
+  String get wrapRepeat;
+  String get wrapGroup;
+  String get wrapWindow;
+  String get unwrap;
+  String get newExerciseEllipsis;
+  String get secondExercise;
+  String get partSet;
+  String get partSetNote;
+  String get partSets;
+  String get partSetsNote;
+  String get partRest;
+  String get partRestNote;
+  String get partSupersetNote;
+  String get partDropSet;
+  String get partDropSetNote;
+  String get partCluster;
+  String get partClusterNote;
+  String get partRestPause;
+  String get partRestPauseNote;
+  String get partEmom;
+  String get partEmomNote;
+  String get partAmrap;
+  String get partAmrapNote;
+  String get partGroup;
+  String get partOneSet;
+  String get partRepeat;
+  String get partWindow;
+  String get oneSetLower;
+  String timesCount(int n);
+  String withinTime(String time);
+  String amrapFor(String time);
+  String lockedPart(String type);
+  String sideName(String side);
+  String get bothSides;
+  String get timesLabel;
+  String get restBetweenSeconds;
+  String get countsAsOneSet;
+  String get countsAsOneSetRepeatNote;
+  String get countsAsOneSetGroupNote;
+  String get groupNote;
+  String get windowNote;
+  String get restNeedsTime;
+  String get amrapNote;
+  String get minutesLabel;
+  String get editRound;
+  String get enterAmrapMinutes;
+  String get amrapRound;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

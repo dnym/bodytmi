@@ -271,6 +271,32 @@ Map<String, QuantityJson> _quantities(Object? v) => {
     '${e.key}': {...(e.value as Map).cast<String, Object?>()},
 };
 
+/// One published slot as a draft; fields the editor does not show stay in
+/// `extra` unchanged.
+ExerciseDraft exerciseFromJson(Map<String, Object?> s) {
+  final extra = {...s}
+    ..remove('id')
+    ..remove('exercise')
+    ..remove('implementation')
+    ..remove('equipment')
+    ..remove('targets')
+    ..remove('prefill')
+    ..remove('progression');
+  final preset = (s['progression'] as Map?)?['preset'] as Map?;
+  return ExerciseDraft(
+    slotId: '${s['id']}',
+    exercise: '${s['exercise']}',
+    implementation: '${s['implementation']}',
+    equipment: s['equipment'] as String?,
+    targets: _quantities(s['targets']),
+    prefill: [for (final p in (s['prefill'] as List?) ?? const []) '$p'],
+    preset: preset == null
+        ? null
+        : (id: '${preset['id']}', revision: preset['revision']! as int),
+    extra: extra,
+  );
+}
+
 /// Reads [definition] (a workout definition as published) into a draft.
 /// Throws [NotEditable] when the definition uses anything the app's editor
 /// cannot write back unchanged.
@@ -279,29 +305,10 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
   final slots = <String, ExerciseDraft>{};
   final order = <String>[];
   for (final raw in (definition['slots'] as List?) ?? const []) {
-    final s = _map(raw);
-    final extra = {...s}
-      ..remove('id')
-      ..remove('exercise')
-      ..remove('implementation')
-      ..remove('equipment')
-      ..remove('targets')
-      ..remove('prefill')
-      ..remove('progression');
-    if (extra.containsKey('categories')) throw const NotEditable('settings');
-    final preset = (s['progression'] as Map?)?['preset'] as Map?;
-    final draft = ExerciseDraft(
-      slotId: '${s['id']}',
-      exercise: '${s['exercise']}',
-      implementation: '${s['implementation']}',
-      equipment: s['equipment'] as String?,
-      targets: _quantities(s['targets']),
-      prefill: [for (final p in (s['prefill'] as List?) ?? const []) '$p'],
-      preset: preset == null
-          ? null
-          : (id: '${preset['id']}', revision: preset['revision']! as int),
-      extra: extra,
-    );
+    final draft = exerciseFromJson(_map(raw));
+    if (draft.extra.containsKey('categories')) {
+      throw const NotEditable('settings');
+    }
     slots[draft.slotId] = draft;
     order.add(draft.slotId);
   }

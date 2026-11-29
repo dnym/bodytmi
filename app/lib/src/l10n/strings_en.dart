@@ -1722,4 +1722,77 @@ final class StringsEn extends S {
       'E.g. bench at 30°, seat at 4. Changing it later starts separate history for the exercise.';
   String get prepSeconds => 'Get ready (s)';
   String get prepSecondsHelp => 'Countdown before each timed set; 0 for none';
+
+  // Workout editor, advanced view (workout_outline.dart).
+  String get simpleView => 'Simple';
+  String get advancedView => 'Advanced';
+  String get needsAdvancedView =>
+      'This workout uses parts only the advanced view shows.';
+  String get exercisesTitle => 'Exercises';
+  String get planTitle => 'Plan';
+  String get outlineNote =>
+      'Parts are done from top to bottom; indented parts belong to the one above. Tap a part to change it, ⋮ for more.';
+  String get addPart => 'Add a part';
+  String get addAfter => 'Add a part after';
+  String get addInside => 'Add a part inside';
+  String get wrapRepeat => 'Repeat this';
+  String get wrapGroup => 'Put in a group';
+  String get wrapWindow => 'Put in a time window';
+  String get unwrap => 'Take out of this';
+  String get newExerciseEllipsis => 'New exercise…';
+  String get secondExercise => 'Second exercise';
+  String get partSet => 'Set';
+  String get partSetNote => 'One set of an exercise';
+  String get partSets => 'Sets';
+  String get partSetsNote => '3 sets with 2 min between';
+  String get partRest => 'Rest';
+  String get partRestNote => 'A rest of its own, timed or until ready';
+  String get partSupersetNote => 'Two exercises back to back, 3 rounds';
+  String get partDropSet => 'Drop set';
+  String get partDropSetNote =>
+      'A set, then two lighter drops (about 80 % and 60 %) without rest; counted as one set';
+  String get partCluster => 'Cluster';
+  String get partClusterNote =>
+      '4 mini-sets with 20 s between; counted as one set';
+  String get partRestPause => 'Rest-pause';
+  String get partRestPauseNote =>
+      'A set, then two as-many-as-possible mini-sets after 15 s; counted as one set';
+  String get partEmom => 'EMOM';
+  String get partEmomNote =>
+      'Every minute on the minute for 10 minutes; the rest of each minute is rest';
+  String get partAmrap => 'AMRAP';
+  String get partAmrapNote =>
+      'As many rounds as possible in 10 minutes; the score is the rounds';
+  String get partGroup => 'Group';
+  String get partOneSet => 'Counted as one set';
+  String get partRepeat => 'Repeat';
+  String get partWindow => 'Time window';
+  String get oneSetLower => 'one set';
+  String timesCount(int n) => '$n ×';
+  String withinTime(String time) => 'Within $time';
+  String amrapFor(String time) => 'AMRAP $time';
+  String lockedPart(String type) => '$type (edit with the command-line tool)';
+  String sideName(String side) => side == 'left'
+      ? 'left'
+      : side == 'right'
+      ? 'right'
+      : side;
+  String get bothSides => 'Both';
+  String get timesLabel => 'Times';
+  String get restBetweenSeconds => 'Rest between (s)';
+  String get countsAsOneSet => 'Counts as one set';
+  String get countsAsOneSetRepeatNote =>
+      'For clusters: the repeats together are one set in history.';
+  String get countsAsOneSetGroupNote =>
+      'For drop sets and rest-pause: the parts together are one set in history.';
+  String get groupNote => 'The parts inside are done in order.';
+  String get windowNote =>
+      'What is inside is done within this time; what is left of it is rest. Repeat a 60 s window for EMOM.';
+  String get restNeedsTime => 'A rest needs a time or Until ready.';
+  String get amrapNote =>
+      'As many rounds as possible within the time. The round is a small workout of its own.';
+  String get minutesLabel => 'Minutes';
+  String get editRound => 'Edit the round';
+  String get enterAmrapMinutes => 'Enter the time in minutes.';
+  String get amrapRound => 'AMRAP round';
 }

@@ -7,8 +7,11 @@ import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
+import 'outline_model.dart';
 import 'widgets.dart';
 import 'workout_model.dart';
+
+part 'workout_outline.dart';
 
 /// The latest revision of each id in a `<kind> list` result.
 Map<String, Map<String, Object?>> latestRows(List<Object?> rows, String kind) {
@@ -81,16 +84,26 @@ final class WorkoutsCard extends StatelessWidget {
 }
 
 /// Opens the editor on a new workout, or on [existing] (a `store list`
-/// row). A workout using structures the editor cannot write back is not
-/// opened; a dialog says why.
+/// row): in the simple view when it fits, else in the advanced view. Only
+/// a workout neither can read is refused, with a dialog.
 Future<void> openWorkoutEditor(
   BuildContext context, {
   Map<String, Object?>? existing,
 }) async {
   WorkoutDraft? draft;
+  Outline? outline;
   if (existing != null) {
     draft = _editable(existing);
     if (draft == null) {
+      try {
+        outline = Outline.fromDefinition(
+          existing['definition']! as Map<String, Object?>,
+        );
+      } on Object {
+        outline = null;
+      }
+    }
+    if (draft == null && outline == null) {
       final s = S.of(context);
       await showDialog<void>(
         context: context,
@@ -113,7 +126,9 @@ Future<void> openWorkoutEditor(
     MaterialPageRoute<void>(
       builder: (_) => WorkoutEditorScreen(
         draft: draft,
+        outline: outline,
         revision: existing?['revision'] as int?,
+        existing: existing != null,
       ),
     ),
   );
@@ -150,10 +165,23 @@ final class _EditorData {
 }
 
 final class WorkoutEditorScreen extends StatefulWidget {
-  const WorkoutEditorScreen({super.key, this.draft, this.revision});
+  const WorkoutEditorScreen({
+    super.key,
+    this.draft,
+    this.outline,
+    this.revision,
+    this.existing = false,
+  });
 
-  /// The workout to edit; null starts a new one.
+  /// The workout to edit in the simple view; with neither this nor
+  /// [outline] a new one starts.
   final WorkoutDraft? draft;
+
+  /// The workout to edit in the advanced view.
+  final Outline? outline;
+
+  /// Editing a published workout (not a new one).
+  final bool existing;
 
   /// Its published revision (the compare-and-set base), null when new.
   final int? revision;
@@ -163,8 +191,16 @@ final class WorkoutEditorScreen extends StatefulWidget {
 }
 
 final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
-  late final WorkoutDraft draft =
-      widget.draft ?? WorkoutDraft(id: '', name: '', blocks: []);
+  late WorkoutDraft draft =
+      widget.draft ??
+      WorkoutDraft(
+        id: widget.outline?.id ?? '',
+        name: widget.outline?.name ?? '',
+        blocks: [],
+      );
+
+  /// Non-null in the advanced view.
+  late Outline? outline = widget.outline;
   late final name = TextEditingController(text: draft.name);
 
   /// Exercises typed in by name, not in the catalog: id → name. They are
@@ -216,19 +252,39 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       messenger.showSnackBar(SnackBar(content: Text(s.workoutNeedsName)));
       return;
     }
-    if (draft.blocks.isEmpty) {
+    if (outline == null && draft.blocks.isEmpty) {
       messenger.showSnackBar(SnackBar(content: Text(s.workoutNeedsExercise)));
       return;
     }
     draft.name = name.text.trim();
-    if (draft.id.isEmpty) {
-      draft.id = freshId(draft.name, d.templateIds, fallback: 'workout');
+    final id = outline?.id ?? draft.id;
+    final newId = id.isEmpty
+        ? freshId(draft.name, d.templateIds, fallback: 'workout')
+        : id;
+    draft.id = newId;
+    outline
+      ?..id = newId
+      ..name = draft.name;
+    final Map<String, Object?> definition;
+    try {
+      definition = outline?.definition() ?? encodeWorkout(draft);
+      WorkoutDefinition.fromJson(definition);
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      return;
     }
+    final used = {
+      for (final e in outline?.slots ?? draft.exercises) e.exercise,
+      for (final a in outline?.amraps ?? const <Node>[])
+        for (final x
+            in (at(a, ['roundDefinition', 'slots']) as List?) ?? const [])
+          '${(x as Map)['exercise']}',
+    };
     final profile = ProfileScope.of(context);
     setState(() => busy = true);
     try {
       for (final e in custom.entries) {
-        if (!draft.exercises.any((x) => x.exercise == e.key)) continue;
+        if (!used.contains(e.key)) continue;
         if (d.exercises.containsKey(e.key)) continue;
         await profile.write('exercise publish', {
           'exercise': {'id': e.key, 'name': e.value},
@@ -236,7 +292,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         });
       }
       final r = await profile.write<Map<String, Object?>>('store publish', {
-        'definition': encodeWorkout(draft),
+        'definition': definition,
         'expectedRevision': widget.revision ?? 0,
       });
       navigator.pop();
@@ -303,12 +359,46 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     );
   }
 
+  /// Switches between the simple and the advanced view. The simple view
+  /// takes the workout only when it fits its shape.
+  void _setAdvanced(bool advanced) {
+    final s = S.of(context);
+    if (advanced == (outline != null)) return;
+    if (advanced) {
+      if (draft.blocks.isEmpty) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(s.workoutNeedsExercise)));
+        return;
+      }
+      setState(
+        () =>
+            outline = Outline.fromDefinition(encodeWorkout(draft))
+              ..name = name.text,
+      );
+      return;
+    }
+    try {
+      final o = outline!;
+      final simple = decodeWorkout({
+        ...o.definition(),
+        'id': o.id.isEmpty ? 'workout' : o.id,
+      })..id = o.id;
+      setState(() {
+        draft = simple;
+        outline = null;
+      });
+    } on NotEditable {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.needsAdvancedView)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.draft == null ? s.newWorkout : s.editWorkout),
+        title: Text(widget.existing ? s.editWorkout : s.newWorkout),
       ),
       body: ProfileLoader<_EditorData>(
         load: _load,
@@ -328,25 +418,44 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Muted(s.editPublishesRevision(widget.revision! + 1)),
               ),
-            const SizedBox(height: 8),
-            for (final (i, b) in draft.blocks.indexed) _blockCard(d, i, b),
-            if (draft.blocks.isEmpty)
-              SectionCard(child: EmptyNote(s.workoutEmpty)),
-            Wrap(
-              spacing: 8,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => _addExercise(d),
-                  icon: const Icon(Icons.add),
-                  label: Text(s.addExercise),
-                ),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => _addSuperset(d),
-                  icon: const Icon(Icons.swap_vert),
-                  label: Text(s.addSuperset),
-                ),
+            const SizedBox(height: 10),
+            SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(value: false, label: Text(s.simpleView)),
+                ButtonSegment(value: true, label: Text(s.advancedView)),
               ],
+              selected: {outline != null},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => _setAdvanced(v.single),
             ),
+            const SizedBox(height: 8),
+            if (outline case final o?)
+              _OutlineEditor(
+                outline: o,
+                data: d,
+                custom: custom,
+                changed: () => setState(() {}),
+              )
+            else ...[
+              for (final (i, b) in draft.blocks.indexed) _blockCard(d, i, b),
+              if (draft.blocks.isEmpty)
+                SectionCard(child: EmptyNote(s.workoutEmpty)),
+              Wrap(
+                spacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : () => _addExercise(d),
+                    icon: const Icon(Icons.add),
+                    label: Text(s.addExercise),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: busy ? null : () => _addSuperset(d),
+                    icon: const Icon(Icons.swap_vert),
+                    label: Text(s.addSuperset),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
             FilledButton(
               onPressed: busy ? null : () => _save(d),

@@ -1806,4 +1806,78 @@ final class StringsSv extends S {
   String get prepSeconds => 'Gör dig redo (s)';
   String get prepSecondsHelp =>
       'Nedräkning före varje tidsatt set; 0 för ingen';
+
+  // Workout editor, advanced view (workout_outline.dart).
+  String get simpleView => 'Enkel';
+  String get advancedView => 'Avancerad';
+  String get needsAdvancedView =>
+      'Passet använder delar som bara den avancerade vyn visar.';
+  String get exercisesTitle => 'Övningar';
+  String get planTitle => 'Upplägg';
+  String get outlineNote =>
+      'Delarna görs uppifrån och ned; indragna delar hör till den ovanför. Tryck på en del för att ändra den, ⋮ för mer.';
+  String get addPart => 'Lägg till en del';
+  String get addAfter => 'Lägg till en del efter';
+  String get addInside => 'Lägg till en del inuti';
+  String get wrapRepeat => 'Upprepa detta';
+  String get wrapGroup => 'Lägg i en grupp';
+  String get wrapWindow => 'Lägg i ett tidsfönster';
+  String get unwrap => 'Ta ut ur detta';
+  String get newExerciseEllipsis => 'Ny övning…';
+  String get secondExercise => 'Andra övningen';
+  String get partSet => 'Set';
+  String get partSetNote => 'Ett set av en övning';
+  String get partSets => 'Set';
+  String get partSetsNote => '3 set med 2 min emellan';
+  String get partRest => 'Vila';
+  String get partRestNote => 'En egen vila, tidsatt eller tills du är redo';
+  String get partSupersetNote => 'Två övningar direkt efter varandra, 3 varv';
+  String get partDropSet => 'Dropset';
+  String get partDropSetNote =>
+      'Ett set, sedan två lättare (cirka 80 % och 60 %) utan vila; räknas som ett set';
+  String get partCluster => 'Kluster';
+  String get partClusterNote =>
+      '4 minisets med 20 s emellan; räknas som ett set';
+  String get partRestPause => 'Vila-paus';
+  String get partRestPauseNote =>
+      'Ett set, sedan två minisets med så många som möjligt efter 15 s; räknas som ett set';
+  String get partEmom => 'EMOM';
+  String get partEmomNote =>
+      'Varje minut på minuten i 10 minuter; resten av minuten är vila';
+  String get partAmrap => 'AMRAP';
+  String get partAmrapNote =>
+      'Så många varv som möjligt på 10 minuter; resultatet är antal varv';
+  String get partGroup => 'Grupp';
+  String get partOneSet => 'Räknas som ett set';
+  String get partRepeat => 'Upprepa';
+  String get partWindow => 'Tidsfönster';
+  String get oneSetLower => 'ett set';
+  String timesCount(int n) => '$n ×';
+  String withinTime(String time) => 'Inom $time';
+  String amrapFor(String time) => 'AMRAP $time';
+  String lockedPart(String type) =>
+      '$type (redigera med kommandoradsverktyget)';
+  String sideName(String side) => side == 'left'
+      ? 'vänster'
+      : side == 'right'
+      ? 'höger'
+      : side;
+  String get bothSides => 'Båda';
+  String get timesLabel => 'Gånger';
+  String get restBetweenSeconds => 'Vila emellan (s)';
+  String get countsAsOneSet => 'Räknas som ett set';
+  String get countsAsOneSetRepeatNote =>
+      'För kluster: upprepningarna är tillsammans ett set i historiken.';
+  String get countsAsOneSetGroupNote =>
+      'För dropset och vila-paus: delarna är tillsammans ett set i historiken.';
+  String get groupNote => 'Delarna inuti görs i ordning.';
+  String get windowNote =>
+      'Det som är inuti görs inom denna tid; det som är kvar är vila. Upprepa ett 60 s-fönster för EMOM.';
+  String get restNeedsTime => 'En vila behöver en tid eller Tills du är redo.';
+  String get amrapNote =>
+      'Så många varv som möjligt inom tiden. Varvet är ett litet pass i sig.';
+  String get minutesLabel => 'Minuter';
+  String get editRound => 'Redigera varvet';
+  String get enterAmrapMinutes => 'Ange tiden i minuter.';
+  String get amrapRound => 'AMRAP-varv';
 }

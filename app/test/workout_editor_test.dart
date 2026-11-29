@@ -9,6 +9,7 @@ import 'package:bodytmi_app/src/program_start.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'gym_start_test.dart' show pumped;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
 
 void main() {
@@ -82,16 +83,24 @@ void main() {
       await settle();
       expect(find.text('YOUR WORKOUTS'), findsOneWidget);
 
-      // An advanced workout is not opened.
+      // An advanced workout opens in the advanced view, and stays there.
       await tester.ensureVisible(
         find.text('Superset, drop set, circuit, cluster and rest-pause'),
       );
       await tester.tap(
         find.text('Superset, drop set, circuit, cluster and rest-pause'),
       );
+      await waitFor(tester, find.text('PLAN'));
       await settle();
-      expect(find.text('Not editable in the app'), findsOneWidget);
-      await tester.tap(find.text('OK'));
+      expect(find.text('Counted as one set'), findsWidgets);
+      await tester.tap(find.text('Simple'));
+      await settle();
+      expect(
+        find.text('This workout uses parts only the advanced view shows.'),
+        findsOneWidget,
+      );
+      expect(find.text('PLAN'), findsOneWidget);
+      await tester.pageBack();
       await settle();
 
       // Edit Upper A: five bench sets become four.
@@ -262,6 +271,7 @@ void main() {
       await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
       await settle();
       openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('Upper A'));
       await settle();
       await tester.ensureVisible(find.text('Upper A').last);
       await tester.tap(find.text('Upper A').last);
@@ -279,6 +289,17 @@ void main() {
       await settle();
       expect(find.text('Reps och vikt'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(180, 20));
+      await settle();
+      await tester.tap(find.text('Avancerad'));
+      await settle();
+      expect(find.text('UPPLÄGG'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(find.text('Lägg till en del'));
+      await tester.tap(find.text('Lägg till en del'));
+      await settle();
+      expect(find.text('Vila-paus'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     } finally {
       appLanguage.value = AppLanguage.phone;
       await tester.runAsync(() async {
@@ -286,6 +307,111 @@ void main() {
         await profile.close();
         await dir.delete(recursive: true);
       });
+    }
+  });
+
+  testWidgets('advanced view: add a drop set and an EMOM, then save', (
+    tester,
+  ) async {
+    late Directory dir;
+    late ProfileClient profile;
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-advanced-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3200));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('Upper A'));
+      await settle();
+      await tester.ensureVisible(find.text('Upper A').last);
+      await tester.tap(find.text('Upper A').last);
+      await waitFor(tester, find.text('Advanced'));
+      await settle();
+      await tester.tap(find.text('Advanced'));
+      await settle();
+      expect(find.text('PLAN'), findsOneWidget);
+
+      // Add a drop set of the first exercise at the end.
+      await tester.ensureVisible(find.text('Add a part'));
+      await tester.tap(find.text('Add a part'));
+      await settle();
+      await tester.tap(find.text('Drop set'));
+      await settle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(ListTile),
+            )
+            .first,
+      ); // the workout's first exercise
+      await settle();
+      expect(find.text('Counted as one set'), findsOneWidget);
+
+      // And an EMOM after it.
+      await tester.ensureVisible(find.text('Add a part'));
+      await tester.tap(find.text('Add a part'));
+      await settle();
+      await tester.tap(find.text('EMOM'));
+      await settle();
+      await tester.tap(
+        find
+            .descendant(
+              of: find.byType(BottomSheet),
+              matching: find.byType(ListTile),
+            )
+            .first,
+      );
+      await settle();
+      expect(find.text('Within 1 min'), findsOneWidget);
+
+      await tester.tap(find.text('Save workout'));
+      await settle();
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'upper-a',
+        }),
+      );
+      expect(saved['revision'], 2);
+      final plan = (saved['definition']! as Map)['plan']! as Map;
+      final kids = plan['children']! as List;
+      final drop = kids[kids.length - 2] as Map;
+      expect(drop['bout'], isTrue);
+      expect(
+        [for (final c in drop['children'] as List) (c as Map)['role']],
+        ['work', 'drop', 'drop'],
+      );
+      final emom = kids.last as Map;
+      expect(emom['count'], 10);
+      expect((emom['child'] as Map)['type'], 'window');
+
+      // The saved workout now opens in the advanced view.
+      await tester.ensureVisible(find.text('Upper A').last);
+      await tester.tap(find.text('Upper A').last);
+      await waitFor(tester, find.text('PLAN'));
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+      });
+      await pumped(tester, profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
     }
   });
 }
