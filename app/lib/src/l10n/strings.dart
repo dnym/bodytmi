@@ -844,7 +844,9 @@ abstract class S {
   String get removePlate;
   String get addPlate;
   String keepsTicks(int count);
-  String get lowest_;
+  String get lightestSetting;
+  String get numberOfSettings;
+  String get numberOfSettingsHelp;
   String get step;
   String get selectorNote;
   String get enterTargetLoad;
@@ -852,7 +854,17 @@ abstract class S {
   String get preferredHere;
   String get preferThisHere;
   String get plateCalculator;
-  String get targetLoad;
+  String get totalLoad;
+  String tareNoun(String kind);
+  String includingTare(String mass, String noun);
+  String get noTareCounted;
+  String loadArithmetic(
+    String total,
+    String? tare,
+    String noun,
+    String plates,
+    String? perSide,
+  );
   String get calculate;
   String exactly(String mass);
   String notPossibleNearest(String mass);

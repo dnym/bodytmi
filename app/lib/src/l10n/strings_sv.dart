@@ -1253,7 +1253,7 @@ final class StringsSv extends S {
   String get plateNeedsMassCount =>
       'Varje viktskiva behöver en vikt och ett antal.';
   String get addOnePlate => 'Lägg till minst en viktskiva.';
-  String get enterSelector => 'Ange lägsta läget, steget och antalet.';
+  String get enterSelector => 'Ange lättaste läget, steget och antal lägen.';
   String get equipmentAdded => 'Utrustningen tillagd';
   String get equipmentUpdated => 'Utrustningen uppdaterad';
   String get newEquipment => 'Ny utrustning';
@@ -1281,17 +1281,37 @@ final class StringsSv extends S {
   String keepsTicks(int count) =>
       'Den har $count individuellt markerade lägen; de behålls som de '
       'är.';
-  String get lowest_ => 'Lägsta';
+  String get lightestSetting => 'Lättaste läget';
+  String get numberOfSettings => 'Antal lägen';
+  String get numberOfSettingsHelp =>
+      'Hur många sprintlägen eller vikter det finns';
   String get step => 'Steg';
   String get selectorNote =>
-      'Jämnt fördelade lägen, t.ex. ett hantelset från 2 kg i steg om '
-      '2 kg, eller en viktmagasin med sprint.';
+      'Jämnt fördelade lägen. Exempel: ett viktmagasin med 16 plattor om '
+      '6 kg är lättaste läget 6 kg, steg 6 kg, 16 lägen (6–96 kg). Ett '
+      'hantelset från 2 till 40 kg i steg om 2 kg är 2 kg, 2 kg, 20 lägen.';
   String get enterTargetLoad => 'Ange en målvikt.';
   String get edit => 'Redigera';
   String get preferredHere => 'föredragen här';
   String get preferThisHere => 'Föredra den här';
   String get plateCalculator => 'Viktskivekalkylator';
-  String get targetLoad => 'Målvikt';
+  String get totalLoad => 'Total vikt';
+  String tareNoun(String kind) => switch (kind) {
+    'bar' => 'stång',
+    'handle' => 'handtag',
+    _ => 'stång och fasta delar',
+  };
+  String includingTare(String mass, String noun) => 'Inklusive $mass för $noun';
+  String get noTareCounted => 'Ingen stång- eller handtagsvikt räknas';
+  String loadArithmetic(
+    String total,
+    String? tare,
+    String noun,
+    String plates,
+    String? perSide,
+  ) =>
+      '$total = ${tare == null ? '' : '$tare $noun + '}$plates viktskivor'
+      '${perSide == null ? '' : ' ($perSide per sida)'}';
   String get calculate => 'Beräkna';
   String exactly(String mass) => 'Exakt $mass:';
   String notPossibleNearest(String mass) => '$mass går inte; närmast:';

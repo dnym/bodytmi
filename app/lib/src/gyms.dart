@@ -812,11 +812,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
           const SizedBox(width: 8),
           SizedBox(
             width: 90,
-            child: TextField(
-              controller: p.count,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(labelText: S.of(context).count),
-            ),
+            child: CountField(controller: p.count, label: S.of(context).count),
           ),
           IconButton(
             tooltip: S.of(context).removePlate,
@@ -851,7 +847,7 @@ final class _InstanceSheetState extends State<InstanceSheet> {
               Expanded(
                 child: DecimalField(
                   controller: start,
-                  label: S.of(context).lowest_,
+                  label: S.of(context).lightestSetting,
                   suffix: unit,
                 ),
               ),
@@ -863,21 +859,41 @@ final class _InstanceSheetState extends State<InstanceSheet> {
                   suffix: unit,
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 90,
-                child: TextField(
-                  controller: count,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: S.of(context).settings,
-                  ),
-                ),
-              ),
             ],
           ),
+          CountField(
+            controller: count,
+            label: S.of(context).numberOfSettings,
+            helper: S.of(context).numberOfSettingsHelp,
+          ),
+          ListenableBuilder(
+            listenable: Listenable.merge([start, step, count]),
+            builder: (context, _) {
+              final range = _selectorRange();
+              return range == null ? const SizedBox.shrink() : Text(range);
+            },
+          ),
+          const SizedBox(height: 6),
           Muted(S.of(context).selectorNote),
         ];
+
+  /// The range the selector fields describe, e.g. "6–96 kg in steps of
+  /// 6 kg", or null until all three fields hold valid values.
+  String? _selectorRange() {
+    final f = Fmt.of(context);
+    final s = parseDecimal(f.locale, start.text.trim());
+    final st = parseDecimal(f.locale, step.text.trim());
+    final n = int.tryParse(count.text.trim());
+    if (s == null || st == null || n == null || n < 1) return null;
+    final first = Decimal.parse(s), by = Decimal.parse(st);
+    if (by.compareTo(Decimal.zero) <= 0) return null;
+    final last = first + by * Decimal.parse('${n - 1}');
+    return f.s.rangeSettings(
+      f.number(s, digits: 3),
+      '${f.number('$last', digits: 3)} $unit',
+      '${f.number(st, digits: 3)} $unit',
+    );
+  }
 }
 
 /// One instance: details, the plate calculator, editing and the gym
@@ -1019,7 +1035,8 @@ final class _InstanceScreenState extends State<InstanceScreen> {
                         Expanded(
                           child: DecimalField(
                             controller: target,
-                            label: S.of(context).targetLoad,
+                            label: S.of(context).totalLoad,
+                            helper: _tareHelper(f, i['loading'] as Map),
                             suffix: unit,
                           ),
                         ),
@@ -1075,11 +1092,79 @@ final class _InstanceScreenState extends State<InstanceScreen> {
                       : ''}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
+              Text(_arithmetic(f, plan, a)),
               ..._sideLines(f, (a['sides'] as List?) ?? const []),
             ],
           ),
         ),
     ];
+  }
+
+  /// The included fixed parts (bar, handle, collars) of a loading
+  /// declaration, and the word that names them.
+  static (List<Map>, String) _tare(Fmt f, Map loading) {
+    final parts = [
+      for (final c in (loading['components'] as List?) ?? const [])
+        if ((c as Map)['include'] != false) c,
+    ];
+    final kind = parts.length == 1 ? '${parts.single['kind']}' : 'fixed';
+    return (parts, f.s.tareNoun(kind));
+  }
+
+  /// Sum of quantities when they share one unit, else null.
+  static Map<String, Object?>? _sum(Iterable<(Object?, int)> items) {
+    String? unit;
+    var total = Decimal.zero;
+    for (final (q, n) in items) {
+      final m = (q as Map?) ?? const {};
+      final u = '${m['unit']}';
+      if (unit != null && unit != u) return null;
+      unit = u;
+      total = total + Decimal.parse('${m['value']}') * Decimal.parse('$n');
+    }
+    return {'value': '$total', 'unit': unit ?? 'kg'};
+  }
+
+  static bool _isZero(Object? q) =>
+      Decimal.parse('${(q as Map?)?['value'] ?? '0'}')
+          .compareTo(Decimal.zero) ==
+      0;
+
+  /// "Including the 20 kg bar", or that nothing is counted.
+  static String _tareHelper(Fmt f, Map loading) {
+    final (parts, noun) = _tare(f, loading);
+    final mass = _sum([for (final c in parts) (c['mass'], 1)]);
+    if (parts.isEmpty || (mass != null && _isZero(mass))) {
+      return f.s.noTareCounted;
+    }
+    final shown = mass == null
+        ? parts.map((c) => _m(f, c['mass'])).join(' + ')
+        : _m(f, mass);
+    return f.s.includingTare(shown, noun);
+  }
+
+  /// "100 kg = 20 kg bar + 80 kg plates (40 kg per side)".
+  static String _arithmetic(
+    Fmt f,
+    Map<String, Object?> plan,
+    Map<String, Object?> a,
+  ) {
+    final (_, noun) = _tare(f, {'components': plan['components']});
+    final sides = (a['sides'] as List?) ?? const [];
+    final perSide = sides.length == 2 && _sameSides(sides)
+        ? _sum([
+            for (final p
+                in ((sides.first as Map)['plates'] as List?) ?? const [])
+              ((p as Map)['mass'], p['count'] as int),
+          ])
+        : null;
+    return f.s.loadArithmetic(
+      _m(f, a['totalMass']),
+      _isZero(plan['tareMass']) ? null : _m(f, plan['tareMass']),
+      noun,
+      _m(f, a['channelMass']),
+      perSide == null ? null : _m(f, perSide),
+    );
   }
 
   static List<Widget> _sideLines(Fmt f, List sides) {

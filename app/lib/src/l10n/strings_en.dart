@@ -1170,7 +1170,8 @@ final class StringsEn extends S {
   String get enterTare => 'Enter the bar or handle mass (0 if none).';
   String get plateNeedsMassCount => 'Each plate needs a mass and a count.';
   String get addOnePlate => 'Add at least one plate.';
-  String get enterSelector => 'Enter the lowest setting, step and count.';
+  String get enterSelector =>
+      'Enter the lightest setting, step and number of settings.';
   String get equipmentAdded => 'Equipment added';
   String get equipmentUpdated => 'Equipment updated';
   String get newEquipment => 'New equipment';
@@ -1197,17 +1198,37 @@ final class StringsEn extends S {
   String keepsTicks(int count) =>
       'This has $count individually marked settings; they are kept as '
       'they are.';
-  String get lowest_ => 'Lowest';
+  String get lightestSetting => 'Lightest setting';
+  String get numberOfSettings => 'Number of settings';
+  String get numberOfSettingsHelp =>
+      'How many pin positions or weights there are';
   String get step => 'Step';
   String get selectorNote =>
-      'Evenly spaced settings, e.g. a dumbbell set from 2 kg in steps of '
-      '2 kg, or a pin-selected stack.';
+      'Evenly spaced settings. Example: a stack of 16 plates of 6 kg is '
+      'lightest setting 6 kg, step 6 kg, 16 settings (6–96 kg). A dumbbell '
+      'set from 2 to 40 kg in steps of 2 kg is 2 kg, 2 kg, 20 settings.';
   String get enterTargetLoad => 'Enter a target load.';
   String get edit => 'Edit';
   String get preferredHere => 'preferred here';
   String get preferThisHere => 'Prefer this one here';
   String get plateCalculator => 'Plate calculator';
-  String get targetLoad => 'Target load';
+  String get totalLoad => 'Total load';
+  String tareNoun(String kind) => switch (kind) {
+    'bar' => 'bar',
+    'handle' => 'handle',
+    _ => 'bar and fixed parts',
+  };
+  String includingTare(String mass, String noun) => 'Including the $mass $noun';
+  String get noTareCounted => 'No bar or handle mass is counted';
+  String loadArithmetic(
+    String total,
+    String? tare,
+    String noun,
+    String plates,
+    String? perSide,
+  ) =>
+      '$total = ${tare == null ? '' : '$tare $noun + '}$plates plates'
+      '${perSide == null ? '' : ' ($perSide per side)'}';
   String get calculate => 'Calculate';
   String exactly(String mass) => 'Exactly $mass:';
   String notPossibleNearest(String mass) => '$mass is not possible; nearest:';

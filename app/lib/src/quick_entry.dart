@@ -229,11 +229,13 @@ final class DecimalField extends StatelessWidget {
     required this.controller,
     required this.label,
     this.suffix,
+    this.helper,
     this.autofocus = false,
   });
   final TextEditingController controller;
   final String label;
   final String? suffix;
+  final String? helper;
   final bool autofocus;
 
   @override
@@ -246,6 +248,37 @@ final class DecimalField extends StatelessWidget {
       decoration: InputDecoration(
         labelText: label,
         suffixText: suffix,
+        helperText: helper,
+        helperMaxLines: 3,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  );
+}
+
+/// A whole-number field styled like [DecimalField] (outlined, same spacing),
+/// so counts never look like free-text notes.
+final class CountField extends StatelessWidget {
+  const CountField({
+    super.key,
+    required this.controller,
+    required this.label,
+    this.helper,
+  });
+  final TextEditingController controller;
+  final String label;
+  final String? helper;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: TextField(
+      controller: controller,
+      keyboardType: TextInputType.number,
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helper,
+        helperMaxLines: 3,
         border: const OutlineInputBorder(),
       ),
     ),

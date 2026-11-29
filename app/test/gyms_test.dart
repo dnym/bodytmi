@@ -80,14 +80,19 @@ void main() {
       await waitFor(tester, find.text('PLATE CALCULATOR'));
       await settle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Target load'),
+        find.widgetWithText(TextField, 'Total load'),
         '62.5',
       );
+      expect(find.text('Including the 20 kg bar'), findsOneWidget);
       await tester.tap(find.text('Calculate'));
       await waitFor(tester, find.text('Exactly 62.5 kg:'));
+      expect(
+        find.text('62.5 kg = 20 kg bar + 42.5 kg plates (21.25 kg per side)'),
+        findsOneWidget,
+      );
       expect(find.text('Each side: 1 × 20 kg, 1 × 1.25 kg'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Target load'),
+        find.widgetWithText(TextField, 'Total load'),
         '101',
       );
       await tester.tap(find.text('Calculate'));
@@ -97,7 +102,7 @@ void main() {
       );
       expect(find.text('97.5 kg (lower)'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Target load'),
+        find.widgetWithText(TextField, 'Total load'),
         '81',
       );
       await tester.tap(find.text('Calculate'));
@@ -167,6 +172,24 @@ void main() {
         'Kettlebell',
       );
       await tester.tap(find.text('Interchangeable'));
+      // A pin stack: the range is spelled out while typing.
+      await tester.tap(find.text('Settings').last);
+      await settle();
+      expect(
+        find.text('How many pin positions or weights there are'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Lightest setting'),
+        '6',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Step'), '6');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Number of settings'),
+        '16',
+      );
+      await settle();
+      expect(find.text('6–96 kg in steps of 6 kg'), findsOneWidget);
       await tester.tap(find.text('Neither'));
       await settle();
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
