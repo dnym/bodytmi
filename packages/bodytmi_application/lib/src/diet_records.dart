@@ -7,6 +7,7 @@ import 'practice_service.dart';
 import 'sleep_service.dart';
 import 'plan_service.dart';
 import 'review_service.dart';
+import 'workout_archive_service.dart';
 
 /// Record kinds of the energy and diet domain and how each is decoded.
 /// A decoder checks the snapshot and returns the identity it carries, which
@@ -55,6 +56,7 @@ final Map<String, _Decoder> _decoders = {
   sleepScheduleKind: (s) =>
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,
+  workoutArchiveKind: decodeWorkoutArchive,
   'maintenance-method': (s) {
     final r = MaintenanceMethodRevision.fromJson(s);
     return ('maintenance', r.number);

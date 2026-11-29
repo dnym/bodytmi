@@ -525,6 +525,7 @@ final class ExecutionService {
           extraSets: current.extraSets,
           revision: current.revision,
           variantSelections: current.variantSelections,
+          warmupRamps: current.warmupRamps,
           gymId: current.gymId,
           gymSetupNotes: current.gymSetupNotes,
           startedAt: current.startedAt,

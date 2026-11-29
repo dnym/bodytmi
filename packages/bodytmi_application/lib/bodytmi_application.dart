@@ -84,3 +84,4 @@ export 'src/shared_track_view.dart';
 export 'src/history_import_service.dart';
 export 'src/block_progression.dart';
 export 'src/block_progression_service.dart';
+export 'src/workout_archive_service.dart';

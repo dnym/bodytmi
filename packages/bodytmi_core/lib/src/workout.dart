@@ -365,6 +365,39 @@ final class WorkoutDefinition {
     }
 
     place(plan, false);
+    // Warm-up ramps: one per slot, outside repeats, windows and variants,
+    // for a slot with one mass and one repetition target, work sets and no
+    // authored warm-ups of its own.
+    final ramped = <String>{};
+    void ramps(Activity node, bool nested) {
+      if (node case WarmupRamp(:final slotId)) {
+        if (nested)
+          invalid(
+            'A warm-up ramp cannot sit inside a repeat, window or variant.',
+          );
+        final slot = slots.where((s) => s.id == slotId).firstOrNull;
+        if (slot == null) invalid('Warm-up ramp names an unknown slot.');
+        rampMetrics(slot);
+        if (!ramped.add(slotId))
+          invalid('Slot $slotId has more than one warm-up ramp.');
+      }
+      for (final child in node.children)
+        ramps(
+          child,
+          nested || node is Repeat || node is TimeWindow || node is Variant,
+        );
+    }
+
+    ramps(plan, false);
+    for (final slotId in ramped) {
+      final efforts = plan.nodes.whereType<Effort>().where(
+        (e) => e.slotId == slotId,
+      );
+      if (efforts.any((e) => e.role == 'warmup'))
+        invalid('Slot $slotId has a warm-up ramp and authored warm-ups.');
+      if (!efforts.any((e) => e.role == 'work'))
+        invalid('A warm-up ramp needs work sets of slot $slotId.');
+    }
     return WorkoutDefinition._(
       identifier(json, 'id'),
       requiredString(json, 'name'),
@@ -424,6 +457,32 @@ final class WorkoutDefinition {
   }
 
   final Map<String, WorkoutDefinition> _resolved = {};
+
+  late final List<WarmupRamp> warmupRamps = List.unmodifiable(
+    plan.nodes.whereType<WarmupRamp>(),
+  );
+
+  /// The plan with its warm-up ramps expanded into [ramps] (ramp ID →
+  /// generated sets); ramps without generated sets expand to nothing.
+  WorkoutDefinition resolveWarmups(Map<String, List<WarmupStep>> ramps) {
+    if (ramps.isEmpty) return this;
+    for (final id in ramps.keys) {
+      if (!warmupRamps.any((r) => r.id == id))
+        invalid('Warm-up sets name an unknown ramp: $id.');
+    }
+    return WorkoutDefinition._(
+      id,
+      name,
+      slots,
+      resolveWarmupActivity(
+        plan,
+        ramps,
+        (s) => rampMetrics(slot(s)).mass,
+        (s) => rampMetrics(slot(s)).reps,
+      ),
+      amraps,
+    );
+  }
 
   /// Selections for every variant reached when each slot lever takes
   /// [slotSettings] (slot → lever → value), else the lever's default.
@@ -1033,6 +1092,7 @@ final class TrainingSession {
     List<PrescriptionOverrideRecord> prescriptionOverrides = const [],
     Map<String, LoadInputSnapshot> loadInputs = const {},
     required Map<String, String> variantSelections,
+    required Map<String, List<WarmupStep>> warmupRamps,
     required this.gymId,
     required Map<String, String> gymSetupNotes,
   }) : sets = List.unmodifiable(sets),
@@ -1044,6 +1104,10 @@ final class TrainingSession {
        variantSelections = Map.unmodifiable({
          for (final k in (variantSelections.keys.toList()..sort()))
            k: variantSelections[k]!,
+       }),
+       warmupRamps = Map.unmodifiable({
+         for (final k in (warmupRamps.keys.toList()..sort()))
+           k: List<WarmupStep>.unmodifiable(warmupRamps[k]!),
        }),
        prescriptionOverrides = List.unmodifiable(prescriptionOverrides),
        bodyMassInputs = Map.unmodifiable(bodyMassInputs),
@@ -1069,7 +1133,9 @@ final class TrainingSession {
             endedAt!.isBefore(startedAt) ||
             endedAt!.isAfter(finishedAt!)))
       invalid('Training must end between the session start and finish.');
-    definition = revision.definition.resolveVariants(this.variantSelections);
+    definition = revision.definition
+        .resolveVariants(this.variantSelections)
+        .resolveWarmups(this.warmupRamps);
     final expected = [
       for (final o in definition.plan.occurrences())
         if (o.activity is Effort) o.id,
@@ -1157,6 +1223,10 @@ final class TrainingSession {
 
   /// Frozen variant selections (variant ID → branch value) chosen at start.
   final Map<String, String> variantSelections;
+
+  /// Warm-up sets generated at start per ramp (ramp ID → sets), from that
+  /// day's first work set; frozen like the rest of the plan.
+  final Map<String, List<WarmupStep>> warmupRamps;
 
   /// The pinned revision's definition resolved under [variantSelections]:
   /// the plan this session actually expands. Equal to the revision's own
@@ -1275,6 +1345,7 @@ final class TrainingSession {
       derivedPlanInput: derivedPlanInput,
       prescriptionOverrides: prescriptionOverrides,
       variantSelections: variantSelections,
+      warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
     );
@@ -1308,6 +1379,7 @@ final class TrainingSession {
       endedAt: endedAt,
       contentVersion: contentVersion + 1,
       variantSelections: variantSelections,
+      warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
     );
@@ -1333,6 +1405,11 @@ final class TrainingSession {
     if (gymId != null) 'gym': gymId,
     if (gymSetupNotes.isNotEmpty) 'gymSetupNotes': gymSetupNotes,
     if (variantSelections.isNotEmpty) 'variantSelections': variantSelections,
+    if (warmupRamps.isNotEmpty)
+      'warmupRamps': {
+        for (final e in warmupRamps.entries)
+          e.key: [for (final s in e.value) s.toJson()],
+      },
     'sets': [
       for (final set in sets)
         {
@@ -1391,4 +1468,25 @@ EffectiveComposition effectiveComposition(ExerciseSlot slot, TrainingSet set) {
           setupNote: swap.setupNote,
           substituted: true,
         );
+}
+
+/// The mass and repetition metrics a warm-up ramp of [slot] sets: its one
+/// mass target and its one repetition target.
+({String mass, String reps}) rampMetrics(ExerciseSlot slot) {
+  String one(Dimension d, String what) {
+    final keys = [
+      for (final e in slot.targets.entries)
+        if (e.value.dimension == d) e.key,
+    ];
+    if (keys.length != 1)
+      invalid(
+        'A warm-up ramp needs exactly one $what target on slot ${slot.id}.',
+      );
+    return keys.single;
+  }
+
+  return (
+    mass: one(Dimension.mass, 'weight'),
+    reps: one(Dimension.count, 'repetition'),
+  );
 }

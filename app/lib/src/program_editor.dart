@@ -60,7 +60,10 @@ ProgramDraft? _editable(Map<String, Object?> row) {
 }
 
 final class _ProgramData {
-  _ProgramData(this.workouts, this.programIds, this.runs);
+  _ProgramData(this.workouts, this.archived, this.programIds, this.runs);
+
+  /// Archived workouts: not offered for new days.
+  final Set<String> archived;
 
   /// Latest revision row of each workout, by template id.
   final Map<String, Map<String, Object?>> workouts;
@@ -96,6 +99,10 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
 
   static Future<_ProgramData> _load(ProfileClient p) async => _ProgramData(
     latestRows(await p.call<List<Object?>>('store list'), 'definition'),
+    {
+      for (final a in await p.call<List<Object?>>('store archived'))
+        '${(a! as Map)['templateId']}',
+    },
     latestRows(
       await p.call<List<Object?>>('program list'),
       'definition',
@@ -367,13 +374,18 @@ final class _DaySheetState extends State<_DaySheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final d = widget.data;
-    final ids = d.workouts.keys.toList()
-      ..sort(
-        (a, b) => d
-            .workoutName(a)
-            .toLowerCase()
-            .compareTo(d.workoutName(b).toLowerCase()),
-      );
+    final ids =
+        d.workouts.keys
+            .where(
+              (id) => !d.archived.contains(id) || id == widget.day?.templateId,
+            )
+            .toList()
+          ..sort(
+            (a, b) => d
+                .workoutName(a)
+                .toLowerCase()
+                .compareTo(d.workoutName(b).toLowerCase()),
+          );
     final day = widget.day;
     final latest = workout == null ? null : d.latest(workout!);
     final older =

@@ -921,6 +921,7 @@ final class WindowCheckpointService {
       extraSets: session.extraSets,
       revision: session.revision,
       variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
       startedAt: session.startedAt,

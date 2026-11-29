@@ -1314,6 +1314,7 @@ void programTests() {
               extraSets: const [],
               revision: s.revision,
               variantSelections: s.variantSelections,
+              warmupRamps: s.warmupRamps,
               gymId: s.gymId,
               gymSetupNotes: s.gymSetupNotes,
               startedAt: s.startedAt,

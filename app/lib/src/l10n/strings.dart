@@ -1412,6 +1412,45 @@ abstract class S {
   String effortTargetWas(String target);
   String get effortRating;
   String atEffort(String effort);
+
+  // Warm-up ramps.
+  String get warmupType;
+  String warmupMode(String mode);
+  String warmupModeNote(String mode);
+  String get repsLabel;
+  String get percentOfWork;
+  String get addWarmupSet;
+  String get startWeight;
+  String get rampStep;
+  String get repsDropPerSet;
+  String get repsDropHelp;
+  String get roundDownTo;
+  String get roundDownToHelp;
+  String get enterRoundTo;
+  String get enterRepsDrop;
+  String get enterWarmupPercents;
+  String get enterWarmupFields;
+  String repsDropShort(int n);
+  String rampIncrement(String start, String step, String reps);
+  String rampCount(int sets, String start, String reps);
+  String get warmupsGenerated;
+  String get duplicate;
+
+  // Archiving workouts.
+  String get archiveWorkout;
+  String get deleteWorkout;
+  String get restoreWorkout;
+  String archivedWorkouts(int n);
+  String get archivedWorkoutsNote;
+  String cannotDeleteWorkout(String name);
+  String workoutPinnedBy(String by);
+  String get archiveInstead;
+  String deleteWorkoutTitle(String name);
+  String get deleteUnusedBody;
+  String workoutHasHistory(String name);
+  String workoutHasHistoryBody(int n);
+  String deleteWithHistoryBody(int n);
+  String get deleteForGood;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

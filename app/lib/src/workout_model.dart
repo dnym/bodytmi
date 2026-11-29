@@ -102,6 +102,7 @@ final class SetGroup {
     List<String>? sideEffortIds,
     this.rightFirst = false,
     this.rpe,
+    this.ramp,
   }) : targets = targets ?? {},
        objectives = objectives ?? {},
        sideEffortIds = sideEffortIds ?? [];
@@ -119,6 +120,36 @@ final class SetGroup {
 
   /// The target effort as RPE ("8"; RPE 10 = 0 reps in reserve), else null.
   String? rpe;
+
+  /// A generated warm-up ramp instead of fixed sets: the warm-up node's
+  /// `scheme`, `roundTo` and `restSeconds` (sets follow the day's first
+  /// work set), else null.
+  Map<String, Object?>? ramp;
+
+  /// A copy with fresh (empty) node identifiers.
+  SetGroup duplicate() => SetGroup(
+    id: '',
+    effortId: '',
+    role: role,
+    count: count,
+    restBetween: restBetween,
+    restAfter: restAfter,
+    targets: {
+      for (final e in targets.entries) e.key: {...e.value},
+    },
+    restBetweenMax: restBetweenMax,
+    restAfterMax: restAfterMax,
+    restAfterManual: restAfterManual,
+    restBetweenHard: restBetweenHard,
+    restBetweenFailed: restBetweenFailed,
+    restAfterHard: restAfterHard,
+    restAfterFailed: restAfterFailed,
+    objectives: {...objectives},
+    eachSide: eachSide,
+    rightFirst: rightFirst,
+    rpe: rpe,
+    ramp: ramp == null ? null : {...ramp!},
+  );
 
   /// Decoded from a bare effort (no repeat); kept bare while count is 1.
   bool bare;
@@ -427,6 +458,20 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
 
 /// One set group: a repeat of one effort, or a bare effort.
 SetGroup? _group(Map<String, Object?> node) {
+  if (node['type'] == 'warmup') {
+    return SetGroup(
+      id: '${node['id']}',
+      effortId: '',
+      role: 'warmup',
+      count: 0,
+      restBetween: (node['restSeconds'] as int?) ?? 0,
+      ramp: {...node}
+        ..remove('id')
+        ..remove('type')
+        ..remove('slot')
+        ..remove('restSeconds'),
+    );
+  }
   Map<String, Object?> effort;
   var count = 1, rest = 0, bare = false;
   int? restMax, restHard, restFailed;
@@ -498,7 +543,9 @@ String _plain(Object? v) => v is Map
     : '$v';
 
 String _slotOf(Map<String, Object?> node) {
-  if (node['type'] == 'effort') return '${node['slot']}';
+  if (node['type'] == 'effort' || node['type'] == 'warmup') {
+    return '${node['slot']}';
+  }
   final child = _map(node['child']);
   if (child['type'] == 'effort') return '${child['slot']}';
   return '${_map((child['children'] as List).first)['slot']}';
@@ -623,6 +670,15 @@ Map<String, Object?> _effort(
 };
 
 Map<String, Object?> _groupNode(SetGroup g, String slot) {
+  if (g.ramp case final ramp?) {
+    return {
+      ...ramp,
+      'id': g.id,
+      'type': 'warmup',
+      'slot': slot,
+      if (g.restBetween > 0) 'restSeconds': g.restBetween,
+    };
+  }
   final Map<String, Object?> child;
   if (g.eachSide) {
     final order = g.rightFirst ? ['right', 'left'] : ['left', 'right'];
@@ -713,6 +769,10 @@ void assignIds(WorkoutDraft draft) {
       b.effortIds.length = b.exercises.length;
     } else {
       for (final g in b.groups) {
+        if (g.ramp != null) {
+          if (g.id.isEmpty) g.id = fresh('$name-warmup');
+          continue;
+        }
         if (g.bare && (g.count != 1 || g.eachSide)) g.bare = false;
         if (!g.bare && g.id.isEmpty) g.id = fresh('$name-${g.role}');
         if (g.eachSide) {
@@ -851,4 +911,45 @@ Set<String> ruleMetrics(Object? rule, {Set<String>? known}) {
 
   walk(rule);
   return found;
+}
+
+/// A copy of [b] for the same workout: new slots (with identifiers made
+/// fresh against [taken], which is updated) and empty node identifiers for
+/// [assignIds] to fill.
+BlockDraft duplicateBlock(BlockDraft b, Set<String> taken) {
+  ExerciseDraft copy(ExerciseDraft e) {
+    final id = freshId(e.slotId, taken);
+    taken.add(id);
+    return e.copy()..slotId = id;
+  }
+
+  final BlockDraft out;
+  if (b.superset) {
+    out =
+        BlockDraft.superset(
+            id: '',
+            exercises: [for (final e in b.exercises) copy(e)],
+            effortIds: [],
+            sequenceId: null,
+            rounds: b.rounds,
+            restBetween: b.restBetween,
+          )
+          ..restBetweenMax = b.restBetweenMax
+          ..restBetweenHard = b.restBetweenHard
+          ..restBetweenFailed = b.restBetweenFailed;
+  } else {
+    out = BlockDraft.straight(
+      id: '',
+      exercise: copy(b.exercises.single),
+      groups: [for (final g in b.groups) g.duplicate()],
+      wrapped: b.wrapped,
+    );
+  }
+  return out
+    ..restAfter = b.restAfter
+    ..restAfterMax = b.restAfterMax
+    ..restAfterHard = b.restAfterHard
+    ..restAfterFailed = b.restAfterFailed
+    ..restAfterManual = b.restAfterManual
+    ..restAfterFollows = b.restAfterFollows;
 }

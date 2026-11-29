@@ -62,6 +62,14 @@ final class Decimal implements Comparable<Decimal> {
     return Decimal._((_at(s) ~/ unit) * unit, s);
   }
 
+  /// How many whole [step]s fit in this nonnegative value.
+  int floorDivide(Decimal step) {
+    if (step.coefficient <= BigInt.zero || coefficient.isNegative)
+      invalid('Division needs a positive step and a nonnegative value.');
+    final s = scale > step.scale ? scale : step.scale;
+    return (_at(s) ~/ step._at(s)).toInt();
+  }
+
   @override
   int compareTo(Decimal other) {
     final targetScale = scale > other.scale ? scale : other.scale;

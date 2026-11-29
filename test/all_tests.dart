@@ -42,6 +42,8 @@ import 'unilateral_side_test.dart';
 import 'local_time_test.dart';
 import 'reopen_decision_test.dart';
 import 'rest_range_test.dart';
+import 'workout_archive_test.dart';
+import 'warmup_ramp_test.dart';
 import 'small_fixes_test.dart';
 import 'body_mass_size_test.dart';
 import 'execution_move_test.dart';
@@ -185,6 +187,8 @@ Future<void> main() async {
   localTimeTests();
   reopenDecisionTests();
   restRangeTests();
+  workoutArchiveTests();
+  warmupRampTests();
   smallFixesTests();
   bodyMassSizeTests();
   executionMoveTests();

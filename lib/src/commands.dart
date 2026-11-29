@@ -532,36 +532,33 @@ final class Commands {
                 'which selects no variant.',
               );
         if (history is! List<Object?>) invalid('history must be an array.');
-        data = const TrainingService()
-            .start(
-              sessionId: identifier(request, 'id'),
-              revision: startRevision,
-              startedAt: parseInstant(request['startedAt'], 'startedAt'),
-              startOffsetMinutes: parseOffsetMinutes(
-                request['startedAt'],
-                'startedAt',
-              ),
-              variantSelections: startRevision.definition.variantSelections(
-                requestedVariants,
-              ),
-              history: [for (final item in history) sessionFromJson(item)],
-              bodyMassMeasurements: [
-                for (final m
-                    in (request.containsKey('bodyMassMeasurements')
-                        ? jsonList(request, 'bodyMassMeasurements')
-                        : <Object?>[]))
-                  BodyMassMeasurement.fromJson(m),
-              ],
-              bodyMassOverrides: bodyMassOverridesFromJson(
-                request['bodyMassOverrides'],
-              ),
-              loadInstances: loadInstancesFromJson(request['loadInstances']),
-              loadConventions: loadConventionsFromJson(
-                request['loadConventions'],
-              ),
-              gymId: request['gym'] == null ? null : identifier(request, 'gym'),
-            )
-            .toJson();
+        final started = const TrainingService().start(
+          sessionId: identifier(request, 'id'),
+          revision: startRevision,
+          startedAt: parseInstant(request['startedAt'], 'startedAt'),
+          startOffsetMinutes: parseOffsetMinutes(
+            request['startedAt'],
+            'startedAt',
+          ),
+          variantSelections: startRevision.definition.variantSelections(
+            requestedVariants,
+          ),
+          history: [for (final item in history) sessionFromJson(item)],
+          bodyMassMeasurements: [
+            for (final m
+                in (request.containsKey('bodyMassMeasurements')
+                    ? jsonList(request, 'bodyMassMeasurements')
+                    : <Object?>[]))
+              BodyMassMeasurement.fromJson(m),
+          ],
+          bodyMassOverrides: bodyMassOverridesFromJson(
+            request['bodyMassOverrides'],
+          ),
+          loadInstances: loadInstancesFromJson(request['loadInstances']),
+          loadConventions: loadConventionsFromJson(request['loadConventions']),
+          gymId: request['gym'] == null ? null : identifier(request, 'gym'),
+        );
+        data = const TrainingService().expandWarmups(started).toJson();
       case 'session load-status':
         keys({'session', 'instances'});
         final session = sessionFromJson(request['session']);

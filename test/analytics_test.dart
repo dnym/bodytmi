@@ -368,6 +368,7 @@ void analyticsTests() {
             extraSets: const [],
             revision: session.revision,
             variantSelections: session.variantSelections,
+            warmupRamps: session.warmupRamps,
             gymId: session.gymId,
             gymSetupNotes: session.gymSetupNotes,
             startedAt: session.startedAt,

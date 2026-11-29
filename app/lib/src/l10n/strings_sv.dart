@@ -2029,4 +2029,61 @@ final class StringsSv extends S {
   String effortTargetWas(String target) => 'Mål: $target';
   String get effortRating => 'Ansträngning (valfritt)';
   String atEffort(String effort) => '@ $effort';
+
+  // Warm-up ramps.
+  String get warmupType => 'Typ av uppvärmning';
+  String warmupMode(String mode) => switch (mode) {
+    'percent' => '% av första arbetssetet',
+    'increment' => 'Startvikt + fast steg',
+    'count' => 'Startvikt + antal set',
+    _ => 'Fasta set',
+  };
+  String warmupModeNote(String mode) => switch (mode) {
+    'percent' => 'Varje set är en andel av dagens första arbetsset, så uppvärmningen följer med när vikten ökar.',
+    'increment' => 'Från startvikten i lika steg, alla vikter under arbetssetet: ju tyngre arbetsset, desto fler uppvärmningsset.',
+    _ =>
+      'Från startvikten i jämna steg mot arbetssetet, alltid så här många set.',
+  };
+  String get repsLabel => 'Reps';
+  String get percentOfWork => 'Av arbetsset';
+  String get addWarmupSet => 'Lägg till uppvärmningsset';
+  String get startWeight => 'Startvikt';
+  String get rampStep => 'Steg';
+  String get repsDropPerSet => 'Färre reps per set';
+  String get repsDropHelp => 'Valfritt; aldrig under 1';
+  String get roundDownTo => 'Avrunda nedåt till';
+  String get roundDownToHelp => 'Används när ingen stång med vikter är vald';
+  String get enterRoundTo => 'Ange en positiv vikt att avrunda till.';
+  String get enterRepsDrop => 'Färre reps per set är ett heltal, 1 eller mer.';
+  String get enterWarmupPercents =>
+      'Varje uppvärmningsset behöver reps och en procentsats mellan 0 och 100.';
+  String get enterWarmupFields =>
+      'Ange startvikt, reps och steg eller antal set (högst 20).';
+  String repsDropShort(int n) => '−$n per set';
+  String rampIncrement(String start, String step, String reps) =>
+      'från $start i steg om $step × $reps';
+  String rampCount(int sets, String start, String reps) =>
+      '$sets set från $start × $reps';
+  String get warmupsGenerated => 'Uppvärmning';
+  String get duplicate => 'Duplicera';
+
+  // Archiving workouts.
+  String get archiveWorkout => 'Arkivera';
+  String get deleteWorkout => 'Ta bort';
+  String get restoreWorkout => 'Återställ';
+  String archivedWorkouts(int n) => 'Arkiverade pass ($n)';
+  String get archivedWorkoutsNote =>
+      'Dolda bland dina pass och program; deras historik, rekord och diagram finns kvar.';
+  String cannotDeleteWorkout(String name) => '$name kan inte tas bort';
+  String workoutPinnedBy(String by) => 'Det ingår i $by.';
+  String get archiveInstead => 'Du kan arkivera det för att dölja det.';
+  String deleteWorkoutTitle(String name) => 'Ta bort $name?';
+  String get deleteUnusedBody =>
+      'Det har aldrig använts, så inget annat påverkas.';
+  String workoutHasHistory(String name) => '$name har historik';
+  String workoutHasHistoryBody(int n) =>
+      'Det har gjorts $n ${n == 1 ? 'gång' : 'gånger'}. Arkivera det för att dölja det och behålla historiken; arkiverade pass kan tas bort med sin historik från arkivlistan.';
+  String deleteWithHistoryBody(int n) =>
+      'Detta tar också bort dess $n pass: resultat, rekord, diagram och progression från dem försvinner för gott. Det går inte att ångra.';
+  String get deleteForGood => 'Ta bort för gott';
 }

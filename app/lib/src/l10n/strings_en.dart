@@ -1945,4 +1945,61 @@ final class StringsEn extends S {
   String effortTargetWas(String target) => 'Target: $target';
   String get effortRating => 'Effort (optional)';
   String atEffort(String effort) => '@ $effort';
+
+  // Warm-up ramps.
+  String get warmupType => 'Warm-up type';
+  String warmupMode(String mode) => switch (mode) {
+    'percent' => '% of first work set',
+    'increment' => 'Start weight + fixed step',
+    'count' => 'Start weight + number of sets',
+    _ => 'Fixed sets',
+  };
+  String warmupModeNote(String mode) => switch (mode) {
+    'percent' => 'Each set is a share of the day\'s first work set, so the warm-ups follow when the weight goes up.',
+    'increment' => 'From the start weight in equal steps, every weight below the work set: the heavier the work set, the more warm-up sets.',
+    _ => 'From the start weight in even steps towards the work set, always this many sets.',
+  };
+  String get repsLabel => 'Reps';
+  String get percentOfWork => 'Of work set';
+  String get addWarmupSet => 'Add warm-up set';
+  String get startWeight => 'Start weight';
+  String get rampStep => 'Step';
+  String get repsDropPerSet => 'Fewer reps per set';
+  String get repsDropHelp => 'Optional; never below 1';
+  String get roundDownTo => 'Round down to';
+  String get roundDownToHelp => 'Used when no bar with plates is chosen';
+  String get enterRoundTo => 'Enter a positive weight to round to.';
+  String get enterRepsDrop =>
+      'Fewer reps per set is a whole number, 1 or more.';
+  String get enterWarmupPercents =>
+      'Each warm-up set needs reps and a percentage between 0 and 100.';
+  String get enterWarmupFields =>
+      'Enter the start weight, reps and the step or number of sets (at most 20).';
+  String repsDropShort(int n) => '−$n per set';
+  String rampIncrement(String start, String step, String reps) =>
+      'from $start in $step steps × $reps';
+  String rampCount(int sets, String start, String reps) =>
+      '$sets sets from $start × $reps';
+  String get warmupsGenerated => 'Warm-ups';
+  String get duplicate => 'Duplicate';
+
+  // Archiving workouts.
+  String get archiveWorkout => 'Archive';
+  String get deleteWorkout => 'Delete';
+  String get restoreWorkout => 'Restore';
+  String archivedWorkouts(int n) => 'Archived workouts ($n)';
+  String get archivedWorkoutsNote =>
+      'Hidden from your workouts and programs; their history, records and charts stay.';
+  String cannotDeleteWorkout(String name) => '$name can\'t be deleted';
+  String workoutPinnedBy(String by) => 'It is part of $by.';
+  String get archiveInstead => 'You can archive it to hide it.';
+  String deleteWorkoutTitle(String name) => 'Delete $name?';
+  String get deleteUnusedBody =>
+      'It has never been used, so nothing else is affected.';
+  String workoutHasHistory(String name) => '$name has history';
+  String workoutHasHistoryBody(int n) =>
+      'It has been done $n ${n == 1 ? 'time' : 'times'}. Archive it to hide it and keep its history; archived workouts can be deleted with their history from the archived list.';
+  String deleteWithHistoryBody(int n) =>
+      'This also deletes its $n ${n == 1 ? 'session' : 'sessions'}: results, records, charts and progression from them are gone for good. This cannot be undone.';
+  String get deleteForGood => 'Delete for good';
 }

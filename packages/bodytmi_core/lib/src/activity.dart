@@ -184,6 +184,8 @@ sealed class Activity {
           _positiveInt(json, 'durationSeconds'),
           fromJson(json['child'], depth + 1),
         );
+      case 'warmup':
+        return WarmupRamp.fromJson(json);
       case 'amrap':
         checkKeys(json, {'id', 'type', 'amrapId'});
         return AmrapPlacement(id, identifier(json, 'amrapId'));
@@ -251,6 +253,8 @@ sealed class Activity {
     switch (this) {
       case Effort() || Rest() || AmrapPlacement():
         yield ActivityOccurrence(path, this);
+      case WarmupRamp():
+        break; // generated at session start
       case Sequence(:final items):
         for (final child in items) {
           yield* child.occurrences(path);
@@ -298,6 +302,8 @@ imposedOccurrences(
   switch (node) {
     case Effort() || Rest() || AmrapPlacement():
       yield (ActivityOccurrence(path, node), imposed);
+    case WarmupRamp():
+      break;
     case Sequence(:final items):
       for (final child in items)
         yield* imposedOccurrences(child, path, imposed);
@@ -335,7 +341,7 @@ List<BoutGroup> boutGroups(Activity root) {
     switch (node) {
       case Effort():
         efforts?.add(path);
-      case Rest() || AmrapPlacement():
+      case Rest() || AmrapPlacement() || WarmupRamp():
         break;
       case Sequence(:final items):
         for (final child in items) walk(child, path, efforts);
@@ -403,6 +409,8 @@ Activity resolveVariantActivity(
         ...imposed,
         slotId: {...?imposed[slotId], lever: value},
       });
+    case WarmupRamp():
+      return node;
     case Effort():
       final extra = imposed[node.slotId];
       if (extra == null) return node;
@@ -775,6 +783,288 @@ final class AmrapPlacement extends Activity {
   };
 }
 
+/// Warm-up sets generated at session start from that day's first work set
+/// of [slotId] (its suggested weight after progression, overrides and
+/// derived plans): by percentages of it, from a start weight in fixed
+/// steps up to it (the number of sets follows the weight), or from a start
+/// weight in a fixed number of even steps. Weights round down to the bound
+/// instance's settings, else to [roundTo]; reps never drop below one. The
+/// generated sets are frozen in the session; until then the node expands
+/// to nothing.
+final class WarmupRamp extends Activity {
+  WarmupRamp(
+    super.id,
+    this.slotId,
+    this.scheme, {
+    required this.roundTo,
+    this.restSeconds,
+  }) {
+    if (roundTo.dimension != Dimension.mass ||
+        roundTo.value.compareTo(Decimal.zero) <= 0)
+      invalid('Warm-up roundTo is a positive mass.');
+    if (restSeconds != null && (restSeconds! < 1 || restSeconds! > 86400))
+      invalid('Warm-up restSeconds is 1 to 86400.');
+  }
+
+  factory WarmupRamp.fromJson(Map<String, Object?> json) {
+    checkKeys(json, {'id', 'type', 'slot', 'scheme', 'roundTo', 'restSeconds'});
+    final rest = json['restSeconds'];
+    if (rest != null && rest is! int) invalid('restSeconds is an integer.');
+    return WarmupRamp(
+      identifier(json, 'id'),
+      identifier(json, 'slot'),
+      WarmupScheme.fromJson(json['scheme']),
+      roundTo: Quantity.fromJson(json['roundTo']),
+      restSeconds: rest as int?,
+    );
+  }
+
+  final String slotId;
+  final WarmupScheme scheme;
+  final Quantity roundTo;
+  final int? restSeconds;
+
+  /// The warm-up sets for a first work set of [work], rounding each weight
+  /// down with [lower] (the bound instance's nearest lower setting) when
+  /// it gives one, else to [roundTo].
+  List<WarmupStep> steps(
+    Quantity work, {
+    Quantity? Function(Quantity target)? lower,
+  }) {
+    if (work.dimension != Dimension.mass) invalid('Warm-ups need a mass.');
+    final raw = scheme.weights(work.value);
+    return [
+      for (final (i, (mass, reps)) in raw.indexed)
+        WarmupStep(_round(mass, lower), Quantity('$reps', 'rep'), i),
+    ];
+  }
+
+  Quantity _round(Decimal kg, Quantity? Function(Quantity)? lower) {
+    final exact = Quantity(kg.toString(), 'kg');
+    final setting = lower?.call(exact);
+    if (setting != null) return setting;
+    final n = kg.floorDivide(roundTo.value);
+    final entered = Decimal.parse(roundTo.enteredValue);
+    return Quantity(
+      (entered * Decimal.parse('$n')).toString(),
+      roundTo.enteredUnit.name,
+    );
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+    'type': 'warmup',
+    'id': id,
+    'slot': slotId,
+    'scheme': scheme.toJson(),
+    'roundTo': {
+      'value': roundTo.enteredValue,
+      'unit': roundTo.enteredUnit.name,
+    },
+    'restSeconds': ?restSeconds,
+  };
+}
+
+/// One generated warm-up set.
+final class WarmupStep {
+  const WarmupStep(this.mass, this.reps, this.index);
+  factory WarmupStep.fromJson(Object? input, int index) {
+    final j = jsonObject(input, 'warm-up set');
+    checkKeys(j, {'mass', 'reps'});
+    final mass = Quantity.fromJson(j['mass']);
+    final reps = Quantity.fromJson(j['reps']);
+    if (mass.dimension != Dimension.mass || reps.dimension != Dimension.count)
+      invalid('A warm-up set has a mass and repetitions.');
+    if (reps.value.compareTo(Decimal.parse('1')) < 0)
+      invalid('A warm-up set has at least one repetition.');
+    return WarmupStep(mass, reps, index);
+  }
+  final Quantity mass, reps;
+  final int index;
+  Map<String, Object?> toJson() => {
+    'mass': mass.toJson(),
+    'reps': reps.toJson(),
+  };
+}
+
+/// How warm-up weights follow from the first work set (canonical kg).
+sealed class WarmupScheme {
+  const WarmupScheme();
+  factory WarmupScheme.fromJson(Object? input) {
+    final j = jsonObject(input, 'warm-up scheme');
+    int count(String key, {int min = 1, int max = 1000}) {
+      final v = j[key];
+      if (v is! int || v < min || v > max)
+        invalid('Warm-up $key is an integer from $min to $max.');
+      return v;
+    }
+
+    int? drop() => j.containsKey('repsDrop') ? count('repsDrop') : null;
+    Quantity mass(String key) {
+      final q = Quantity.fromJson(j[key]);
+      if (q.dimension != Dimension.mass) invalid('Warm-up $key is a mass.');
+      return q;
+    }
+
+    switch (j['mode']) {
+      case 'percent':
+        checkKeys(j, {'mode', 'steps'});
+        final raw = j['steps'];
+        if (raw is! List || raw.isEmpty || raw.length > 20)
+          invalid('Percentage warm-ups have 1 to 20 sets.');
+        return PercentWarmup([
+          for (final s in raw)
+            () {
+              final m = jsonObject(s, 'warm-up step');
+              checkKeys(m, {'reps', 'percent'});
+              final reps = m['reps'];
+              if (reps is! int || reps < 1 || reps > 1000)
+                invalid('Warm-up reps are 1 to 1000.');
+              final p = Decimal.parse(requiredString(m, 'percent'));
+              if (p.compareTo(Decimal.zero) <= 0 ||
+                  p.compareTo(Decimal.parse('100')) >= 0)
+                invalid('Warm-up percentages are above 0 and below 100.');
+              return (reps: reps, percent: p);
+            }(),
+        ]);
+      case 'increment':
+        checkKeys(j, {'mode', 'start', 'step', 'reps', 'repsDrop'});
+        final step = mass('step');
+        if (step.value.compareTo(Decimal.zero) <= 0)
+          invalid('Warm-up step is positive.');
+        return IncrementWarmup(mass('start'), step, count('reps'), drop());
+      case 'count':
+        checkKeys(j, {'mode', 'start', 'sets', 'reps', 'repsDrop'});
+        return CountWarmup(
+          mass('start'),
+          count('sets', max: 20),
+          count('reps'),
+          drop(),
+        );
+      default:
+        invalid('Warm-up mode is percent, increment or count.');
+    }
+  }
+
+  /// (kg, reps) per set for a first work set of [work] kg.
+  List<(Decimal, int)> weights(Decimal work);
+  Map<String, Object?> toJson();
+
+  static int reps(int first, int? drop, int i) {
+    final r = first - (drop ?? 0) * i;
+    return r < 1 ? 1 : r;
+  }
+}
+
+/// Sets of reps at percentages of the first work set.
+final class PercentWarmup extends WarmupScheme {
+  const PercentWarmup(this.steps);
+  final List<({int reps, Decimal percent})> steps;
+  @override
+  List<(Decimal, int)> weights(Decimal work) => [
+    for (final s in steps) ((work * s.percent).dividedByInt(100), s.reps),
+  ];
+  @override
+  Map<String, Object?> toJson() => {
+    'mode': 'percent',
+    'steps': [
+      for (final s in steps) {'reps': s.reps, 'percent': s.percent.toString()},
+    ],
+  };
+}
+
+Map<String, Object?> _massJson(Quantity q) => {
+  'value': q.enteredValue,
+  'unit': q.enteredUnit.name,
+};
+
+/// From [start] in steps of [step], every weight below the work set: the
+/// number of sets follows the working weight (at most 50).
+final class IncrementWarmup extends WarmupScheme {
+  const IncrementWarmup(this.start, this.step, this.reps, this.repsDrop);
+  final Quantity start, step;
+  final int reps;
+  final int? repsDrop;
+  @override
+  List<(Decimal, int)> weights(Decimal work) {
+    final out = <(Decimal, int)>[];
+    var w = start.value;
+    while (w.compareTo(work) < 0 && out.length < 50) {
+      out.add((w, WarmupScheme.reps(reps, repsDrop, out.length)));
+      w = w + step.value;
+    }
+    return out;
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+    'mode': 'increment',
+    'start': _massJson(start),
+    'step': _massJson(step),
+    'reps': reps,
+    'repsDrop': ?repsDrop,
+  };
+}
+
+/// [sets] sets from [start] in even steps towards the work set: start +
+/// i × (work − start) / sets. None when the work set is not above start.
+final class CountWarmup extends WarmupScheme {
+  const CountWarmup(this.start, this.sets, this.reps, this.repsDrop);
+  final Quantity start;
+  final int sets, reps;
+  final int? repsDrop;
+  @override
+  List<(Decimal, int)> weights(Decimal work) {
+    if (work.compareTo(start.value) <= 0) return const [];
+    final gap = work - start.value;
+    return [
+      for (var i = 0; i < sets; i++)
+        (
+          start.value + (gap * Decimal.parse('$i')).dividedByInt(sets),
+          WarmupScheme.reps(reps, repsDrop, i),
+        ),
+    ];
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+    'mode': 'count',
+    'start': _massJson(start),
+    'sets': sets,
+    'reps': reps,
+    'repsDrop': ?repsDrop,
+  };
+}
+
+/// The plan with each warm-up ramp replaced by its generated sets: a
+/// sequence of warm-up efforts `w1`, `w2`, ... (with rests `r1`, ...
+/// between them when the ramp has a rest). Ramps without generated sets
+/// expand to nothing.
+Activity resolveWarmupActivity(
+  Activity node,
+  Map<String, List<WarmupStep>> ramps,
+  String Function(String slotId) massMetric,
+  String Function(String slotId) repsMetric,
+) {
+  Activity walk(Activity n) => switch (n) {
+    WarmupRamp() => Sequence(n.id, [
+      for (final s in ramps[n.id] ?? const <WarmupStep>[]) ...[
+        if (s.index > 0 && n.restSeconds != null)
+          Rest('r${s.index}', n.restSeconds!),
+        Effort.withTargets('w${s.index + 1}', n.slotId, 'warmup', {
+          massMetric(n.slotId): s.mass,
+          repsMetric(n.slotId): s.reps,
+        }),
+      ],
+    ]),
+    Sequence(:final items) => Sequence(n.id, [
+      for (final c in items) walk(c),
+    ], bout: n.bout),
+    _ => n,
+  };
+  return walk(node);
+}
+
 /// Traversal kind of one occurrence: effort, rest or amrap.
 String occurrenceKind(Activity activity) => switch (activity) {
   Rest() => 'rest',
@@ -842,6 +1132,8 @@ List<ActivityGroupOccurrence> activityGroups(
       case Effort() || Rest() || AmrapPlacement():
         if (++cursor > 10000)
           invalid('Activity traversal exceeds 10000 occurrences.');
+        return;
+      case WarmupRamp():
         return;
       case Sequence(:final items):
         for (final child in items) walk(child, path);

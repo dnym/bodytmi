@@ -194,6 +194,12 @@ abstract interface class TrainingRepository {
 
   /// All sessions, or only those of one workout template.
   Future<List<TrainingSession>> sessions({String? templateId});
+
+  /// Deletes every revision and session of a workout together with what
+  /// was recorded with those sessions (finalizations, progression
+  /// decisions and reconciliations, clocks, traversals, checkpoints, block
+  /// decisions). The caller checks that nothing else refers to them.
+  Future<void> deleteWorkout(String templateId);
   Future<void> insertSession(TrainingSession session);
   Future<void> updateSession(TrainingSession session);
   Future<void> recordFinalization(String sessionId);
@@ -837,6 +843,7 @@ final class StoredTrainingService {
       extraSets: next.extraSets,
       revision: next.revision,
       variantSelections: next.variantSelections,
+      warmupRamps: next.warmupRamps,
       gymId: next.gymId,
       gymSetupNotes: next.gymSetupNotes,
       startedAt: next.startedAt,
@@ -850,6 +857,7 @@ final class StoredTrainingService {
       derivedPlanInput: derivedInput,
       prescriptionOverrides: overridden.records,
     );
+    next = const TrainingService().expandWarmups(next);
     if (derivedInput != null) {
       validateDerivedPlanReferences(
         [...await repository.sessions(), next],
@@ -1080,6 +1088,7 @@ final class StoredTrainingService {
       extraSets: current.extraSets,
       revision: current.revision,
       variantSelections: current.variantSelections,
+      warmupRamps: current.warmupRamps,
       gymId: current.gymId,
       gymSetupNotes: current.gymSetupNotes,
       startedAt: current.startedAt,

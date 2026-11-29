@@ -16,6 +16,7 @@ final class TrainingService {
     Map<String, LoadConvention> loadConventions = const {},
     Map<String, Map<String, String>> progressedSettings = const {},
     Map<String, String>? variantSelections,
+    Map<String, List<WarmupStep>> warmupRamps = const {},
     String? gymId,
     Map<String, String> gymSetupNotes = const {},
   }) {
@@ -23,7 +24,9 @@ final class TrainingService {
     // Variants resolve once: explicit selections, else each lever's default.
     final selections =
         variantSelections ?? revision.definition.variantSelections();
-    final definition = revision.definition.resolveVariants(selections);
+    final definition = revision.definition
+        .resolveVariants(selections)
+        .resolveWarmups(warmupRamps);
     if (bodyMassOverrides.keys.any(
       (id) => !revision.definition.slots.any(
         (s) => s.id == id && s.bodyMass != null,
@@ -188,8 +191,82 @@ final class TrainingService {
       bodyMassInputs: massInputs,
       loadInputs: loadInputs,
       variantSelections: selections,
+      warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
+    );
+  }
+
+  /// Generates the session's warm-up sets from its first work sets as
+  /// they now stand (after progression, overrides and derived plans), and
+  /// freezes them. Weights round down to what the slot's bound instance
+  /// can be set to, else to the ramp's step. Run once, at start.
+  TrainingSession expandWarmups(TrainingSession session) {
+    final authored = session.revision.definition.resolveVariants(
+      session.variantSelections,
+    );
+    if (authored.warmupRamps.isEmpty || session.warmupRamps.isNotEmpty)
+      return session;
+    final ramps = <String, List<WarmupStep>>{};
+    for (final ramp in authored.warmupRamps) {
+      final slot = authored.slot(ramp.slotId);
+      final work = session.sets
+          .where((s) => s.slotId == ramp.slotId && s.role == 'work')
+          .firstOrNull;
+      final mass = work?.suggested[rampMetrics(slot).mass];
+      if (mass == null) continue;
+      final instance = session.loadInputs[ramp.slotId]?.instance?.snapshot;
+      List<Quantity>? positions;
+      if (instance != null &&
+          (instance.scale != null) != (instance.loading != null)) {
+        positions = [
+          for (final t in instancePositions(instance).ticks) t.quantity,
+        ];
+      }
+      final steps = ramp.steps(
+        mass,
+        lower: positions == null
+            ? null
+            : (target) => positions!
+                  .where((p) => p.compareTo(target) <= 0)
+                  .fold<Quantity?>(
+                    null,
+                    (best, p) =>
+                        best == null || p.compareTo(best) > 0 ? p : best,
+                  ),
+      );
+      if (steps.isNotEmpty) ramps[ramp.id] = steps;
+    }
+    if (ramps.isEmpty) return session;
+    final baseline = start(
+      sessionId: session.id,
+      revision: session.revision,
+      startedAt: session.startedAt,
+      variantSelections: session.variantSelections,
+      warmupRamps: ramps,
+    );
+    final existing = {for (final s in session.sets) s.id: s};
+    return TrainingSession(
+      id: session.id,
+      revision: session.revision,
+      startedAt: session.startedAt,
+      startOffsetMinutes: session.startOffsetMinutes,
+      finishOffsetMinutes: session.finishOffsetMinutes,
+      endedAt: session.endedAt,
+      sets: [for (final s in baseline.sets) existing[s.id] ?? s],
+      extraSets: session.extraSets,
+      status: session.status,
+      finishedAt: session.finishedAt,
+      contentVersion: session.contentVersion,
+      bodyMassInputs: session.bodyMassInputs,
+      initialBodyMassOverrides: session.initialBodyMassOverrides,
+      derivedPlanInput: session.derivedPlanInput,
+      prescriptionOverrides: session.prescriptionOverrides,
+      loadInputs: session.loadInputs,
+      variantSelections: session.variantSelections,
+      warmupRamps: ramps,
+      gymId: session.gymId,
+      gymSetupNotes: session.gymSetupNotes,
     );
   }
 
@@ -230,6 +307,7 @@ final class TrainingService {
       extraSets: session.extraSets,
       revision: session.revision,
       variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
       startedAt: session.startedAt,
@@ -302,6 +380,7 @@ final class TrainingService {
       extraSets: session.extraSets,
       revision: session.revision,
       variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
       startedAt: session.startedAt,
@@ -484,6 +563,7 @@ final class TrainingService {
     id: session.id,
     revision: session.revision,
     variantSelections: session.variantSelections,
+    warmupRamps: session.warmupRamps,
     gymId: session.gymId,
     gymSetupNotes: session.gymSetupNotes,
     startedAt: session.startedAt,
@@ -718,6 +798,7 @@ final class TrainingService {
       extraSets: session.extraSets,
       revision: session.revision,
       variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
       startedAt: session.startedAt,
@@ -796,6 +877,7 @@ final class TrainingService {
       extraSets: session.extraSets,
       revision: session.revision,
       variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
       startedAt: session.startedAt,
@@ -1058,6 +1140,7 @@ final class TrainingService {
     extraSets: [for (final set in session.extraSets) replaced[set.id] ?? set],
     revision: session.revision,
     variantSelections: session.variantSelections,
+    warmupRamps: session.warmupRamps,
     gymId: session.gymId,
     gymSetupNotes: session.gymSetupNotes,
     startedAt: session.startedAt,

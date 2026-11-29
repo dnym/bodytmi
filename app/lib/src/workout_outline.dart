@@ -468,6 +468,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
         ].join(' · ');
       case 'variant':
         return s.variesBy(prettyId('${n['lever']}'));
+      case 'warmup':
+        return '${_slotName('${n['slot']}')} · ${rampLine(f, n, (n['restSeconds'] as int?) ?? 0)}';
       default:
         return s.lockedPart('${n['type']}');
     }
@@ -481,6 +483,7 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
     'effort' => Icons.fitness_center,
     'amrap' => Icons.all_inclusive,
     'variant' => Icons.call_split,
+    'warmup' => Icons.trending_up,
     _ => Icons.lock_outline,
   };
 

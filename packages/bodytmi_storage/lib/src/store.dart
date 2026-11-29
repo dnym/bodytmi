@@ -1069,6 +1069,40 @@ final class TrainingStore implements TrainingRepository {
   }
 
   @override
+  Future<void> deleteWorkout(String templateId) async {
+    final sessions = await (_db.select(
+      _db.sessions,
+    )..where((t) => t.templateId.equals(templateId))).get();
+    Future<void> run(String sql, Object? arg) =>
+        _db.customStatement(sql, [arg]);
+    for (final r in await progressionReconciliations()) {
+      if (r.templateId == templateId)
+        await run('DELETE FROM progression_reconciliations WHERE id = ?', r.id);
+    }
+    for (final s in sessions) {
+      for (final table in const [
+        'finalizations',
+        'progression_decisions',
+        'session_programs',
+        'window_checkpoints',
+        'workout_executions',
+        'timing_activities',
+      ]) {
+        await run('DELETE FROM $table WHERE session_id = ?', s.id);
+      }
+      for (final table in const ['repeat_checkpoints', 'block_progressions']) {
+        await run(
+          "DELETE FROM $table WHERE json_extract(snapshot, '\$.sessionId') = ?",
+          s.id,
+        );
+      }
+      await run('DELETE FROM sessions WHERE id = ?', s.id);
+    }
+    await run('DELETE FROM revisions WHERE template_id = ?', templateId);
+    _cache.clear();
+  }
+
+  @override
   Future<void> deleteRepeatCheckpoint(String id) async {
     await (_db.delete(
       _db.repeatCheckpoints,

@@ -44,6 +44,82 @@ void main() {
     expect(stored(encodeWorkout(decodeWorkout(def))), def);
   });
 
+  test('generated warm-ups round-trip as a set group', () {
+    final def = stored({
+      'id': 'bench',
+      'name': 'Bench',
+      'slots': [
+        {
+          'id': 'bench',
+          'exercise': 'bench-press',
+          'implementation': 'barbell',
+          'targets': {'mass': q('100', 'kg'), 'reps': q('5', 'rep')},
+        },
+      ],
+      'plan': {
+        'id': 'workout',
+        'type': 'sequence',
+        'children': [
+          {
+            'id': 'bench-sets',
+            'type': 'sequence',
+            'children': [
+              {
+                'id': 'bench-warmup',
+                'type': 'warmup',
+                'slot': 'bench',
+                'scheme': {
+                  'mode': 'increment',
+                  'start': q('20', 'kg'),
+                  'step': q('20', 'kg'),
+                  'reps': 5,
+                  'repsDrop': 1,
+                },
+                'roundTo': q('2.5', 'kg'),
+                'restSeconds': 60,
+              },
+              {
+                'id': 'bench-warmup-rest',
+                'type': 'rest',
+                'durationSeconds': 120,
+              },
+              {
+                'id': 'bench-work',
+                'type': 'repeat',
+                'count': 3,
+                'restBetweenSeconds': 180,
+                'child': {
+                  'id': 'bench-work-set',
+                  'type': 'effort',
+                  'slot': 'bench',
+                },
+              },
+            ],
+          },
+        ],
+      },
+    });
+    final draft = decodeWorkout(def);
+    final ramp = draft.blocks.single.groups.first;
+    expect(draft.blocks.single.groups.length, 2);
+    expect(ramp.ramp?['scheme'], isA<Map<String, Object?>>());
+    expect(ramp.restBetween, 60);
+    expect(stored(encodeWorkout(draft)), def);
+  });
+
+  test('a duplicated block gets its own slot and identifiers', () {
+    final draft = decodeWorkout(example('upper-a.json'));
+    final first = draft.blocks.first;
+    final copy = duplicateBlock(first, draft.takenIds);
+    draft.blocks.insert(1, copy);
+    final def = stored(encodeWorkout(draft));
+    final slots = [for (final s in def['slots']! as List) (s as Map)['id']];
+    expect(slots.toSet().length, slots.length);
+    expect(copy.exercises.single.slotId, isNot(first.exercises.single.slotId));
+    expect(copy.groups.single.count, first.groups.single.count);
+    expect(decodeWorkout(def).blocks.length, draft.blocks.length);
+  });
+
   test('structures the editor cannot write back are refused', () {
     // Drop sets (bouts), clusters and rest-pause.
     expect(

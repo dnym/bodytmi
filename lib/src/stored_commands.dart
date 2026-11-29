@@ -37,6 +37,11 @@ const storedCommandNames = [
   'store publish',
   'store revision',
   'store list',
+  'store archive',
+  'store unarchive',
+  'store archived',
+  'store usage',
+  'store delete',
   'store start',
   'store show',
   'store load-status',
@@ -380,6 +385,11 @@ Future<Map<String, Object?>> executeStored(
     'store publish' => {'definition', 'expectedRevision', 'requireCatalog'},
     'store revision' => {'templateId', 'revision'},
     'store list' => <String>{},
+    'store archive' => {'templateId', 'at'},
+    'store unarchive' => {'templateId'},
+    'store archived' => <String>{},
+    'store usage' => {'templateId'},
+    'store delete' => {'templateId', 'confirm', 'withHistory'},
     'store start' => {
       'id',
       'templateId',
@@ -2371,6 +2381,30 @@ Future<Map<String, Object?>> executeStored(
           identifier(request, 'templateId'),
           request['revision'] == null ? null : integer('revision'),
         )).toJson();
+      case 'store archive':
+        final archive = WorkoutArchiveService(store);
+        final id = identifier(request, 'templateId');
+        await archive.archive(id, parseInstant(request['at'], 'at'));
+        data = (await archive.usage(id)).toJson();
+      case 'store unarchive':
+        final archive = WorkoutArchiveService(store);
+        final id = identifier(request, 'templateId');
+        await archive.unarchive(id);
+        data = (await archive.usage(id)).toJson();
+      case 'store archived':
+        data = await WorkoutArchiveService(store).archived();
+      case 'store usage':
+        data = (await WorkoutArchiveService(
+          store,
+        ).usage(identifier(request, 'templateId'))).toJson();
+      case 'store delete':
+        data = {
+          'deleted': (await WorkoutArchiveService(store).delete(
+            identifier(request, 'templateId'),
+            confirm: flag('confirm'),
+            withHistory: flag('withHistory'),
+          )).toJson(),
+        };
       case 'store list':
         final all = await store.revisions();
         all.sort((a, b) {

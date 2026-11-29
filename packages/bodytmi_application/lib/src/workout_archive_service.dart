@@ -1,0 +1,168 @@
+import 'package:bodytmi_core/bodytmi_core.dart';
+
+import 'training_repository.dart';
+
+/// Diet-record kind marking a workout as archived: hidden from workout
+/// lists and pickers while its history, records and charts stay.
+const workoutArchiveKind = 'workout-archive';
+
+(String, int) decodeWorkoutArchive(Map<String, Object?> s) {
+  checkKeys(s, {'templateId', 'archivedAt'});
+  parseInstant(s['archivedAt'], 'archivedAt');
+  return (identifier(s, 'templateId'), 1);
+}
+
+/// What refers to a workout, and so decides how it can go away.
+final class WorkoutUsage {
+  const WorkoutUsage({
+    required this.templateId,
+    required this.revisions,
+    required this.sessions,
+    required this.programs,
+    required this.graphs,
+    required this.links,
+    required this.blueprintInstances,
+    required this.archived,
+  });
+  final String templateId;
+  final int revisions, sessions;
+  final List<String> programs, graphs, links, blueprintInstances;
+  final bool archived;
+
+  /// Records outside the workout's own sessions that pin it; while any
+  /// remain it can only be archived.
+  bool get pinned =>
+      programs.isNotEmpty ||
+      graphs.isNotEmpty ||
+      links.isNotEmpty ||
+      blueprintInstances.isNotEmpty;
+
+  Map<String, Object?> toJson() => {
+    'templateId': templateId,
+    'revisions': revisions,
+    'sessions': sessions,
+    'programs': programs,
+    'graphs': graphs,
+    'links': links,
+    'blueprintInstances': blueprintInstances,
+    'archived': archived,
+    'canDelete': !pinned && sessions == 0,
+    'canDeleteWithHistory': !pinned,
+  };
+}
+
+/// Archiving, restoring and deleting workouts.
+final class WorkoutArchiveService {
+  const WorkoutArchiveService(this.repository);
+  final TrainingRepository repository;
+
+  Future<List<Map<String, Object?>>> archived() async => [
+    for (final r in await repository.dietRecords(kind: workoutArchiveKind))
+      r.snapshot,
+  ]..sort((a, b) => '${a['templateId']}'.compareTo('${b['templateId']}'));
+
+  Future<WorkoutUsage> usage(
+    String templateId,
+  ) => repository.transaction(() async {
+    final revisions = [
+      for (final r in await repository.revisions())
+        if (r.definition.id == templateId) r,
+    ];
+    if (revisions.isEmpty)
+      throw BodyTmiException('not_found', 'Workout not found: $templateId.');
+    bool pins(Object? node) => switch (node) {
+      {'type': 'day', 'templateId': final String id} => id == templateId,
+      Map<Object?, Object?> m => m.values.any(pins),
+      List<Object?> l => l.any(pins),
+      _ => false,
+    };
+    return WorkoutUsage(
+      templateId: templateId,
+      revisions: revisions.length,
+      sessions: (await repository.sessions(templateId: templateId)).length,
+      programs: {
+        for (final p in await repository.programRevisions())
+          if (pins(p.definition.toJson())) p.definition.id,
+      }.toList()..sort(),
+      graphs: {
+        for (final g in await repository.derivedTargetGraphRevisions())
+          if (g.graph.plans.any((p) => p.templateId == templateId)) g.graph.id,
+      }.toList()..sort(),
+      links: {
+        for (final l in await repository.leverLinkRevisions())
+          if (l.link.members.any((m) => m.templateId == templateId)) l.link.id,
+      }.toList()..sort(),
+      blueprintInstances: {
+        for (final i in await repository.blueprintInstances())
+          for (final key in i.workouts.keys)
+            if (i.workoutId(key) == templateId) i.id,
+      }.toList()..sort(),
+      archived: (await repository.dietRecords(
+        kind: workoutArchiveKind,
+      )).any((r) => r.id == templateId),
+    );
+  });
+
+  Future<void> archive(String templateId, DateTime at) =>
+      repository.transaction(() async {
+        await usage(templateId); // must exist
+        final existing = (await repository.dietRecords(
+          kind: workoutArchiveKind,
+        )).where((r) => r.id == templateId);
+        if (existing.isNotEmpty) return;
+        await repository.saveDietRecord(
+          DietRecord(workoutArchiveKind, templateId, 1, {
+            'templateId': templateId,
+            'archivedAt': formatInstant(at, at.timeZoneOffset.inMinutes),
+          }),
+        );
+      });
+
+  Future<void> unarchive(String templateId) => repository.transaction(
+    () => repository.deleteDietRecord(workoutArchiveKind, templateId),
+  );
+
+  /// Deletes every revision of the workout. A workout with sessions needs
+  /// [withHistory], which deletes those sessions and everything recorded
+  /// with them (results, clocks, progression decisions). Workouts pinned
+  /// by programs, graphs, lever links or blueprint instances cannot be
+  /// deleted.
+  Future<WorkoutUsage> delete(
+    String templateId, {
+    required bool confirm,
+    bool withHistory = false,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a workout requires confirm:true.');
+    final u = await usage(templateId);
+    if (u.pinned) {
+      final by = [
+        for (final p in u.programs) 'program $p',
+        for (final g in u.graphs) 'graph $g',
+        for (final l in u.links) 'lever link $l',
+        for (final b in u.blueprintInstances) 'blueprint instance $b',
+      ].join(', ');
+      throw BodyTmiException(
+        'conflict',
+        'Workout $templateId is used by $by; archive it instead.',
+      );
+    }
+    if (u.sessions > 0 && !withHistory)
+      throw BodyTmiException(
+        'conflict',
+        'Workout $templateId has ${u.sessions} sessions; archive it, or '
+            'delete it with its history (withHistory:true).',
+      );
+    await repository.deleteWorkout(templateId);
+    await repository.deleteDietRecord(workoutArchiveKind, templateId);
+    // Nothing left may refer to what was deleted.
+    try {
+      await StoredTrainingService(repository).exportArchive();
+    } on BodyTmiException catch (e) {
+      throw BodyTmiException(
+        'conflict',
+        'Other records depend on workout $templateId: ${e.message}',
+      );
+    }
+    return u;
+  });
+}

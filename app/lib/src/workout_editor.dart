@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:bodytmi_locale/bodytmi_locale.dart' show PresentationLocale;
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
@@ -44,17 +45,30 @@ final class WorkoutsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ProfileLoader<List<Map<String, Object?>>>(
-        load: (p) async =>
-            latestRows(
-              await p.call<List<Object?>>('store list'),
-              'definition',
-            ).values.toList()..sort(
-              (a, b) =>
-                  _name(a).toLowerCase().compareTo(_name(b).toLowerCase()),
-            ),
-        builder: (context, rows) {
+      ProfileLoader<(List<Map<String, Object?>>, List<Map<String, Object?>>)>(
+        load: (p) async {
+          final archived = {
+            for (final a in await p.call<List<Object?>>('store archived'))
+              '${(a! as Map)['templateId']}',
+          };
+          final rows =
+              latestRows(
+                await p.call<List<Object?>>('store list'),
+                'definition',
+              ).values.toList()..sort(
+                (a, b) =>
+                    _name(a).toLowerCase().compareTo(_name(b).toLowerCase()),
+              );
+          bool gone(Map<String, Object?> r) =>
+              archived.contains('${at(r, ['definition', 'id'])}');
+          return (
+            rows.where((r) => !gone(r)).toList(),
+            rows.where(gone).toList(),
+          );
+        },
+        builder: (context, data) {
           final s = S.of(context);
+          final (rows, archived) = data;
           return SectionCard(
             title: s.yourWorkouts,
             child: Column(
@@ -66,7 +80,22 @@ final class WorkoutsCard extends StatelessWidget {
                     contentPadding: EdgeInsets.zero,
                     title: Text(_name(r)),
                     subtitle: Text(s.revision(r['revision']!)),
-                    trailing: const Icon(Icons.edit_outlined),
+                    trailing: PopupMenuButton<String>(
+                      tooltip: s.moreOptions,
+                      onSelected: (v) => v == 'archive'
+                          ? _archive(context, r)
+                          : _delete(context, r, archived: false),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: 'archive',
+                          child: Text(s.archiveWorkout),
+                        ),
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: Text(s.deleteWorkout),
+                        ),
+                      ],
+                    ),
                     onTap: () => openWorkoutEditor(context, existing: r),
                   ),
                 Align(
@@ -77,6 +106,35 @@ final class WorkoutsCard extends StatelessWidget {
                     label: Text(s.newWorkout),
                   ),
                 ),
+                if (archived.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(s.archivedWorkouts(archived.length)),
+                    children: [
+                      Muted(s.archivedWorkoutsNote),
+                      for (final r in archived)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(_name(r)),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: s.moreOptions,
+                            onSelected: (v) => v == 'restore'
+                                ? _restore(context, r)
+                                : _delete(context, r, archived: true),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'restore',
+                                child: Text(s.restoreWorkout),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(s.deleteWorkout),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
           );
@@ -85,6 +143,166 @@ final class WorkoutsCard extends StatelessWidget {
 
   static String _name(Map<String, Object?> r) =>
       '${at(r, ['definition', 'name']) ?? prettyId('${at(r, ['definition', 'id'])}')}';
+
+  static String _id(Map<String, Object?> r) => '${at(r, ['definition', 'id'])}';
+
+  static Future<void> _run(
+    BuildContext context,
+    Future<void> Function(ProfileClient p) action,
+  ) async {
+    final p = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await action(p);
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  static Future<void> _archive(BuildContext context, Map<String, Object?> r) =>
+      _run(
+        context,
+        (p) => p.write<Object?>('store archive', {
+          'templateId': _id(r),
+          'at': isoInstant(DateTime.now()),
+        }),
+      );
+
+  static Future<void> _restore(BuildContext context, Map<String, Object?> r) =>
+      _run(
+        context,
+        (p) => p.write<Object?>('store unarchive', {'templateId': _id(r)}),
+      );
+
+  /// Deletes an unused workout outright. One with history is offered
+  /// archiving instead; from the archived list it can be deleted with its
+  /// history after a warning. Pinned workouts (programs...) stay.
+  static Future<void> _delete(
+    BuildContext context,
+    Map<String, Object?> r, {
+    required bool archived,
+  }) async {
+    final s = S.of(context);
+    final p = ProfileScope.of(context);
+    final name = _name(r);
+    final Map<String, Object?> usage;
+    try {
+      usage = await p.call<Map<String, Object?>>('store usage', {
+        'templateId': _id(r),
+      });
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    final pinnedBy = [
+      for (final key in const [
+        'programs',
+        'graphs',
+        'links',
+        'blueprintInstances',
+      ])
+        for (final id in (usage[key] as List?) ?? const []) prettyId('$id'),
+    ];
+    final sessions = usage['sessions'] as int? ?? 0;
+    Future<bool> ask(
+      String title,
+      String body,
+      String action, {
+      bool danger = false,
+    }) async =>
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(title),
+            content: Text(body),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(s.cancel),
+              ),
+              FilledButton(
+                style: danger
+                    ? FilledButton.styleFrom(
+                        backgroundColor: Theme.of(context).colorScheme.error,
+                        foregroundColor: Theme.of(context).colorScheme.onError,
+                      )
+                    : null,
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(action),
+              ),
+            ],
+          ),
+        ) ==
+        true;
+    if (pinnedBy.isNotEmpty) {
+      if (archived) {
+        await showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(s.cannotDeleteWorkout(name)),
+            content: Text(s.workoutPinnedBy(pinnedBy.join(', '))),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(s.ok),
+              ),
+            ],
+          ),
+        );
+      } else if (await ask(
+        s.cannotDeleteWorkout(name),
+        '${s.workoutPinnedBy(pinnedBy.join(', '))} ${s.archiveInstead}',
+        s.archiveWorkout,
+      )) {
+        if (context.mounted) await _archive(context, r);
+      }
+      return;
+    }
+    if (sessions == 0) {
+      if (await ask(s.deleteWorkoutTitle(name), s.deleteUnusedBody, s.delete) &&
+          context.mounted) {
+        await _run(
+          context,
+          (p) => p.write<Object?>('store delete', {
+            'templateId': _id(r),
+            'confirm': true,
+          }),
+        );
+      }
+      return;
+    }
+    if (!archived) {
+      if (await ask(
+            s.workoutHasHistory(name),
+            s.workoutHasHistoryBody(sessions),
+            s.archiveWorkout,
+          ) &&
+          context.mounted) {
+        await _archive(context, r);
+      }
+      return;
+    }
+    if (await ask(
+          s.deleteWorkoutTitle(name),
+          s.deleteWithHistoryBody(sessions),
+          s.deleteForGood,
+          danger: true,
+        ) &&
+        context.mounted) {
+      await _run(
+        context,
+        (p) => p.write<Object?>('store delete', {
+          'templateId': _id(r),
+          'confirm': true,
+          'withHistory': true,
+        }),
+      );
+    }
+  }
 }
 
 /// Opens the editor on a new workout, or on [existing] (a `store list`
@@ -481,18 +699,41 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
           : _exerciseName(d, b.exercises.single.exercise),
       trailing: PopupMenuButton<String>(
         tooltip: s.moreOptions,
-        onSelected: (v) => setState(() {
+        onSelected: (v) async {
           final blocks = draft.blocks;
-          switch (v) {
-            case 'up':
-              blocks.insert(index - 1, blocks.removeAt(index));
-            case 'down':
-              blocks.insert(index + 1, blocks.removeAt(index));
-            case 'delete':
-              blocks.removeAt(index);
+          if (v == 'duplicate') {
+            final copy = duplicateBlock(b, draft.takenIds);
+            setState(() => blocks.insert(index + 1, copy));
+            // A copy is usually the same setup with another exercise.
+            if (!copy.superset) {
+              final edited = await _editExercise(
+                d,
+                existing: copy.exercises.single,
+              );
+              if (edited != null && mounted) {
+                // A new exercise gets a slot named after it.
+                if (edited.exercise != b.exercises.single.exercise) {
+                  final taken = draft.takenIds..remove(edited.slotId);
+                  edited.slotId = freshId(edited.exercise, taken);
+                }
+                setState(() => copy.exercises[0] = edited);
+              }
+            }
+            return;
           }
-        }),
+          setState(() {
+            switch (v) {
+              case 'up':
+                blocks.insert(index - 1, blocks.removeAt(index));
+              case 'down':
+                blocks.insert(index + 1, blocks.removeAt(index));
+              case 'delete':
+                blocks.removeAt(index);
+            }
+          });
+        },
         itemBuilder: (_) => [
+          PopupMenuItem(value: 'duplicate', child: Text(s.duplicate)),
           if (index > 0) PopupMenuItem(value: 'up', child: Text(s.moveUp)),
           if (!last) PopupMenuItem(value: 'down', child: Text(s.moveDown)),
           PopupMenuItem(value: 'delete', child: Text(s.remove)),
@@ -665,6 +906,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
 
   String _groupLine(Fmt f, ExerciseDraft e, SetGroup g) {
     final s = f.s;
+    if (g.ramp case final ramp?) return rampLine(f, ramp, g.restBetween);
     final targets = {...e.targets, ...g.targets};
     final reps = g.objectives['reps'] as Map?;
     if (reps?['mode'] == 'maxEffort') targets.remove('reps');
@@ -775,7 +1017,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         ..targets = r.targets
         ..objectives = r.objectives
         ..eachSide = r.eachSide
-        ..rpe = r.rpe;
+        ..rpe = r.rpe
+        ..ramp = r.ramp;
       if (index == null) {
         // The group before the new one rests as long as between its sets
         // unless it already has its own rest.
@@ -1388,6 +1631,37 @@ const RestValue noRest = (
   failed: null,
 );
 
+/// "Warm-ups · 55 % × 4, 70 % × 3" and the like for a generated ramp.
+String rampLine(Fmt f, Map<String, Object?> ramp, int rest) {
+  final s = f.s;
+  final scheme = (ramp['scheme'] as Map).cast<String, Object?>();
+  String mass(Object? q) =>
+      '${f.number((q as Map)['value'], digits: 3)} ${q['unit']}';
+  final drop = scheme['repsDrop'] == null
+      ? ''
+      : ' (${s.repsDropShort(scheme['repsDrop']! as int)})';
+  final what = switch (scheme['mode']) {
+    'percent' => [
+      for (final step in scheme['steps']! as List)
+        '${f.number((step as Map)['percent'], digits: 3)} % × ${step['reps']}',
+    ].join(', '),
+    'increment' => s.rampIncrement(
+      mass(scheme['start']),
+      mass(scheme['step']),
+      '${scheme['reps']}$drop',
+    ),
+    _ => s.rampCount(
+      scheme['sets']! as int,
+      mass(scheme['start']),
+      '${scheme['reps']}$drop',
+    ),
+  };
+  return [
+    '${s.warmupsGenerated} · $what',
+    if (rest > 0) s.restLower(restText(s, rest)),
+  ].join(' · ');
+}
+
 /// "2 min", "2–3 min", "90 s–2 min" or "until ready", with the lengths
 /// after a hard or failed set: "2 min (hard 3 min · failed 4 min)".
 String restLabel(
@@ -1544,6 +1818,7 @@ final class _GroupResult {
     required this.objectives,
     required this.eachSide,
     required this.rpe,
+    this.ramp,
   }) : delete = false;
   _GroupResult.deleted()
     : role = '',
@@ -1554,6 +1829,7 @@ final class _GroupResult {
       objectives = const {},
       eachSide = false,
       rpe = null,
+      ramp = null,
       delete = true;
   final String role;
   final int count;
@@ -1562,8 +1838,13 @@ final class _GroupResult {
   final Map<String, Object?> objectives;
   final bool eachSide;
   final String? rpe;
+  final Map<String, Object?>? ramp;
   final bool delete;
 }
+
+/// How a group of warm-ups is given: fixed sets, or generated from the
+/// first work set (percentages, start + step, start + number of sets).
+enum _WarmupMode { fixed, percent, increment, count }
 
 /// How the reps of a group are given.
 enum _RepsMode { target, range, max }
@@ -1606,6 +1887,51 @@ final class _GroupSheetState extends State<_GroupSheet> {
   late bool eachSide = widget.group.eachSide;
   late String? rpe = widget.group.rpe;
 
+  // Generated warm-ups.
+  late final Map<String, Object?>? _scheme =
+      (widget.group.ramp?['scheme'] as Map?)?.cast<String, Object?>();
+  late _WarmupMode warmup = switch (_scheme?['mode']) {
+    'percent' => _WarmupMode.percent,
+    'increment' => _WarmupMode.increment,
+    'count' => _WarmupMode.count,
+    _ => _WarmupMode.fixed,
+  };
+
+  /// The exercise's weight unit, when it has one weight and one rep target
+  /// (what generated warm-ups need).
+  late final String? _massUnit = () {
+    final mass = [
+      for (final q in widget.exercise.targets.values)
+        if (const {'kg', 'lb', 'g'}.contains(q['unit'])) '${q['unit']}',
+    ];
+    final reps = widget.exercise.targets.values.where(
+      (q) => q['unit'] == 'rep',
+    );
+    return mass.length == 1 && reps.length == 1 ? mass.single : null;
+  }();
+  bool get _ramp => role == 'warmup' && warmup != _WarmupMode.fixed;
+  late final rampStart = TextEditingController();
+  late final rampStep = TextEditingController();
+  late final rampSets = TextEditingController(text: '${_scheme?['sets'] ?? 4}');
+  late final rampReps = TextEditingController(text: '${_scheme?['reps'] ?? 5}');
+  late final rampDrop = TextEditingController(
+    text: _scheme?['repsDrop'] == null ? '' : '${_scheme!['repsDrop']}',
+  );
+  late final roundTo = TextEditingController();
+  late final List<(TextEditingController, TextEditingController)> percents = [
+    for (final step
+        in (_scheme?['steps'] as List?) ??
+            const [
+              {'reps': 4, 'percent': '55'},
+              {'reps': 3, 'percent': '70'},
+              {'reps': 2, 'percent': '80'},
+            ])
+      (
+        TextEditingController(text: '${(step as Map)['reps']}'),
+        TextEditingController(text: '${step['percent']}'),
+      ),
+  ];
+
   late _RepsMode reps = switch ((widget.group.objectives['reps']
       as Map?)?['mode']) {
     'range' => _RepsMode.range,
@@ -1636,6 +1962,16 @@ final class _GroupSheetState extends State<_GroupSheet> {
       final q = widget.group.targets[e.key];
       if (q != null) e.value.text = f.number(q['value'], digits: 3);
     }
+    final unit = _massUnit ?? 'kg';
+    final lb = unit == 'lb';
+    String mass(Object? q, String fallback) =>
+        f.number(q is Map ? q['value'] : fallback, digits: 3);
+    rampStart.text = mass(_scheme?['start'], lb ? '45' : '20');
+    rampStep.text = mass(_scheme?['step'], lb ? '45' : '20');
+    roundTo.text = mass(widget.group.ramp?['roundTo'], lb ? '5' : '2.5');
+    for (final (_, p) in percents) {
+      p.text = f.number(p.text, digits: 3);
+    }
     final range = widget.group.objectives['reps'] as Map?;
     if (range?['mode'] == 'range') {
       repsLow.text = f.number(at(range, ['minimum', 'value']), digits: 0);
@@ -1645,7 +1981,19 @@ final class _GroupSheetState extends State<_GroupSheet> {
 
   @override
   void dispose() {
-    for (final c in [count, repsLow, repsHigh, ...overrides.values]) {
+    for (final c in [
+      count,
+      repsLow,
+      repsHigh,
+      ...overrides.values,
+      rampStart,
+      rampStep,
+      rampSets,
+      rampReps,
+      rampDrop,
+      roundTo,
+      for (final (a, b) in percents) ...[a, b],
+    ]) {
       c.dispose();
     }
     rest.dispose();
@@ -1653,9 +2001,117 @@ final class _GroupSheetState extends State<_GroupSheet> {
     super.dispose();
   }
 
+  /// The generated warm-up node fields, or null after showing a problem.
+  Map<String, Object?>? _readRamp(S s, PresentationLocale locale) {
+    final unit = _massUnit!;
+    Map<String, Object?>? mass(TextEditingController c) {
+      final v = parseDecimal(locale, c.text.trim());
+      if (v == null || (double.tryParse(v) ?? -1) < 0) return null;
+      return {'value': v, 'unit': unit};
+    }
+
+    int? whole(TextEditingController c, {int min = 1}) {
+      final v = int.tryParse(c.text.trim());
+      return v == null || v < min ? null : v;
+    }
+
+    final round = mass(roundTo);
+    if (round == null || double.parse('${round['value']}') <= 0) {
+      setState(() => problem = s.enterRoundTo);
+      return null;
+    }
+    final drop = rampDrop.text.trim().isEmpty ? null : whole(rampDrop);
+    if (rampDrop.text.trim().isNotEmpty && drop == null) {
+      setState(() => problem = s.enterRepsDrop);
+      return null;
+    }
+    final Map<String, Object?> scheme;
+    switch (warmup) {
+      case _WarmupMode.percent:
+        final steps = <Map<String, Object?>>[];
+        for (final (r, p) in percents) {
+          final reps = whole(r);
+          final pct = parseDecimal(locale, p.text.trim());
+          final v = double.tryParse(pct ?? '');
+          if (reps == null || v == null || v <= 0 || v >= 100) {
+            setState(() => problem = s.enterWarmupPercents);
+            return null;
+          }
+          steps.add({'reps': reps, 'percent': pct});
+        }
+        if (steps.isEmpty) {
+          setState(() => problem = s.enterWarmupPercents);
+          return null;
+        }
+        scheme = {'mode': 'percent', 'steps': steps};
+      case _WarmupMode.increment || _WarmupMode.count:
+        final start = mass(rampStart);
+        final reps = whole(rampReps);
+        final step = mass(rampStep);
+        final sets = whole(rampSets);
+        if (start == null ||
+            reps == null ||
+            (warmup == _WarmupMode.increment &&
+                (step == null || double.parse('${step['value']}') <= 0)) ||
+            (warmup == _WarmupMode.count && (sets == null || sets > 20))) {
+          setState(() => problem = s.enterWarmupFields);
+          return null;
+        }
+        scheme = warmup == _WarmupMode.increment
+            ? {
+                'mode': 'increment',
+                'start': start,
+                'step': step,
+                'reps': reps,
+                'repsDrop': ?drop,
+              }
+            : {
+                'mode': 'count',
+                'start': start,
+                'sets': sets,
+                'reps': reps,
+                'repsDrop': ?drop,
+              };
+      case _WarmupMode.fixed:
+        return null;
+    }
+    return {'scheme': scheme, 'roundTo': round};
+  }
+
   void _done() {
     final s = S.of(context);
     final locale = Fmt.of(context).locale;
+    if (_ramp) {
+      final ramp = _readRamp(s, locale);
+      if (ramp == null) return;
+      final between = rest.read();
+      final after = widget.hasNext ? restAfter.read() : noRest;
+      if (between == null || after == null) {
+        setState(() => problem = s.enterRestRange);
+        return;
+      }
+      Navigator.pop(
+        context,
+        _GroupResult(
+          role: 'warmup',
+          count: 1,
+          restBetween: (
+            seconds: between.seconds,
+            max: null,
+            manual: false,
+            hard: null,
+            failed: null,
+          ),
+          restAfter: after,
+          targets: const {},
+          objectives: const {},
+          eachSide: false,
+          rpe: null,
+          ramp: ramp,
+        ),
+      );
+      return;
+    }
     final n = int.tryParse(count.text.trim());
     if (n == null || n < 1 || n > 100) {
       setState(() => problem = s.enterSetCount);
@@ -1714,6 +2170,98 @@ final class _GroupSheetState extends State<_GroupSheet> {
     );
   }
 
+  List<Widget> _rampFields(S s) {
+    final unit = _massUnit!;
+    Widget pair(Widget a, Widget b) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 8),
+        Expanded(child: b),
+      ],
+    );
+    final drop = CountField(
+      controller: rampDrop,
+      label: s.repsDropPerSet,
+      helper: s.repsDropHelp,
+    );
+    return [
+      if (warmup == _WarmupMode.percent) ...[
+        for (final (i, (reps, pct)) in percents.indexed)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(controller: reps, label: s.repsLabel),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DecimalField(
+                  controller: pct,
+                  label: s.percentOfWork,
+                  suffix: '%',
+                ),
+              ),
+              IconButton(
+                tooltip: s.remove,
+                onPressed: percents.length < 2
+                    ? null
+                    : () => setState(() {
+                        final (a, b) = percents.removeAt(i);
+                        a.dispose();
+                        b.dispose();
+                      }),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+            ],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: percents.length >= 20
+                ? null
+                : () => setState(
+                    () => percents.add((
+                      TextEditingController(text: '1'),
+                      TextEditingController(text: '90'),
+                    )),
+                  ),
+            icon: const Icon(Icons.add),
+            label: Text(s.addWarmupSet),
+          ),
+        ),
+      ],
+      if (warmup == _WarmupMode.increment) ...[
+        pair(
+          DecimalField(
+            controller: rampStart,
+            label: s.startWeight,
+            suffix: unit,
+          ),
+          DecimalField(controller: rampStep, label: s.rampStep, suffix: unit),
+        ),
+        pair(CountField(controller: rampReps, label: s.repsLabel), drop),
+      ],
+      if (warmup == _WarmupMode.count) ...[
+        pair(
+          DecimalField(
+            controller: rampStart,
+            label: s.startWeight,
+            suffix: unit,
+          ),
+          CountField(controller: rampSets, label: s.numberOfSets),
+        ),
+        pair(CountField(controller: rampReps, label: s.repsLabel), drop),
+      ],
+      DecimalField(
+        controller: roundTo,
+        label: s.roundDownTo,
+        suffix: unit,
+        helper: s.roundDownToHelp,
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
@@ -1746,55 +2294,81 @@ final class _GroupSheetState extends State<_GroupSheet> {
             onChanged: (v) => setState(() => role = v ?? 'work'),
           ),
         ),
-        CountField(controller: count, label: s.numberOfSets),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.eachSideTitle),
-          subtitle: Text(s.eachSideNote),
-          value: eachSide,
-          onChanged: (v) => setState(() => eachSide = v),
-        ),
-        if (_hasReps) ...[
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: SegmentedButton<_RepsMode>(
-              segments: [
-                ButtonSegment(
-                  value: _RepsMode.target,
-                  label: Text(s.repsTarget),
-                ),
-                ButtonSegment(value: _RepsMode.range, label: Text(s.repsRange)),
-                ButtonSegment(value: _RepsMode.max, label: Text(s.repsMax)),
-              ],
-              selected: {reps},
-              showSelectedIcon: false,
-              onSelectionChanged: (v) => setState(() => reps = v.single),
+        if (role == 'warmup' && _massUnit != null) ...[
+          DropdownButtonFormField<_WarmupMode>(
+            isExpanded: true,
+            initialValue: warmup,
+            decoration: InputDecoration(
+              labelText: s.warmupType,
+              border: const OutlineInputBorder(),
             ),
+            items: [
+              for (final m in _WarmupMode.values)
+                DropdownMenuItem(value: m, child: Text(s.warmupMode(m.name))),
+            ],
+            onChanged: (v) => setState(() => warmup = v ?? _WarmupMode.fixed),
           ),
-          if (reps == _RepsMode.range)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: CountField(controller: repsLow, label: s.repsFrom),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: CountField(controller: repsHigh, label: s.repsTo),
-                ),
-              ],
-            ),
-          Muted(switch (reps) {
-            _RepsMode.target => s.repsTargetNote,
-            _RepsMode.range => s.repsRangeNote,
-            _RepsMode.max => s.repsMaxNote,
-          }),
-          const SizedBox(height: 8),
+          if (_ramp) ...[
+            const SizedBox(height: 4),
+            Muted(s.warmupModeNote(warmup.name)),
+          ],
+          const SizedBox(height: 10),
         ],
-        EffortTargetField(
-          value: rpe,
-          onChanged: (v) => setState(() => rpe = v),
-        ),
+        if (_ramp) ..._rampFields(s),
+        if (!_ramp) ...[
+          CountField(controller: count, label: s.numberOfSets),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.eachSideTitle),
+            subtitle: Text(s.eachSideNote),
+            value: eachSide,
+            onChanged: (v) => setState(() => eachSide = v),
+          ),
+          if (_hasReps) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: SegmentedButton<_RepsMode>(
+                segments: [
+                  ButtonSegment(
+                    value: _RepsMode.target,
+                    label: Text(s.repsTarget),
+                  ),
+                  ButtonSegment(
+                    value: _RepsMode.range,
+                    label: Text(s.repsRange),
+                  ),
+                  ButtonSegment(value: _RepsMode.max, label: Text(s.repsMax)),
+                ],
+                selected: {reps},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => reps = v.single),
+              ),
+            ),
+            if (reps == _RepsMode.range)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: CountField(controller: repsLow, label: s.repsFrom),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: CountField(controller: repsHigh, label: s.repsTo),
+                  ),
+                ],
+              ),
+            Muted(switch (reps) {
+              _RepsMode.target => s.repsTargetNote,
+              _RepsMode.range => s.repsRangeNote,
+              _RepsMode.max => s.repsMaxNote,
+            }),
+            const SizedBox(height: 8),
+          ],
+          EffortTargetField(
+            value: rpe,
+            onChanged: (v) => setState(() => rpe = v),
+          ),
+        ],
         rest.fields(
           context,
           s.restBetweenSetsSeconds,
@@ -1807,7 +2381,7 @@ final class _GroupSheetState extends State<_GroupSheet> {
             allowManual: true,
             changed: () => setState(() {}),
           ),
-        if (overrides.isNotEmpty) ...[
+        if (overrides.isNotEmpty && !_ramp) ...[
           Muted(s.overrideTargetsNote),
           const SizedBox(height: 8),
           for (final e in overrides.entries)

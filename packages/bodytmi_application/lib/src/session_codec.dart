@@ -132,6 +132,7 @@ TrainingSession _sessionFromJson(Object? input) {
     'derivedPlanInput',
     'prescriptionOverrides',
     'variantSelections',
+    'warmupRamps',
     'gym',
     'gymSetupNotes',
     'extraSets',
@@ -179,11 +180,26 @@ TrainingSession _sessionFromJson(Object? input) {
       : const <String, String>{};
   if (json.containsKey('variantSelections') && variantSelections.isEmpty)
     invalid('Empty variant selections must be omitted.');
+  final warmupRamps = <String, List<WarmupStep>>{
+    if (json.containsKey('warmupRamps'))
+      for (final e in jsonObject(json['warmupRamps'], 'warmupRamps').entries)
+        identifier({'id': e.key}, 'id'): [
+          for (final (i, s)
+              in (e.value is List
+                      ? e.value as List
+                      : invalid('Warm-up sets are a list.'))
+                  .indexed)
+            WarmupStep.fromJson(s, i),
+        ],
+  };
+  if (json.containsKey('warmupRamps') && warmupRamps.isEmpty)
+    invalid('Empty warm-up sets must be omitted.');
   final baseline = const TrainingService().start(
     sessionId: id,
     revision: revision,
     startedAt: startedAt,
     variantSelections: variantSelections,
+    warmupRamps: warmupRamps,
   );
   final derivedInput = json['derivedPlanInput'] == null
       ? null
@@ -469,6 +485,7 @@ TrainingSession _sessionFromJson(Object? input) {
     id: id,
     revision: revision,
     variantSelections: variantSelections,
+    warmupRamps: warmupRamps,
     gymId: gymId,
     gymSetupNotes: gymSetupNotes,
     startedAt: startedAt,

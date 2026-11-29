@@ -322,7 +322,7 @@ final class Outline {
 
   Set<String> get usedSlots => {
     for (final (_, n) in rows()) ...[
-      if (n['type'] == 'effort') '${n['slot']}',
+      if (n['type'] == 'effort' || n['type'] == 'warmup') '${n['slot']}',
       // Variants keep their efforts in closed branches.
       if (n['type'] == 'variant') ..._variantSlots(n),
     ],
