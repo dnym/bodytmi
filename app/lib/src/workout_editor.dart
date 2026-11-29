@@ -281,7 +281,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
           id: '',
           exercise: e,
           groups: [SetGroup(id: '', effortId: '')],
-        )..restAfter = 120,
+        )..restAfterFollows = true,
       ),
     );
   }
@@ -298,7 +298,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
           sequenceId: '',
           effortIds: [],
           exercises: [first, second],
-        )..restAfter = 120,
+        )..restAfterFollows = true,
       ),
     );
   }
@@ -413,7 +413,10 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               contentPadding: EdgeInsets.zero,
               dense: true,
               title: Text(
-                s.roundsWithRest(b.rounds, restText(s, b.restBetween)),
+                s.roundsWithRest(
+                  b.rounds,
+                  restLabel(s, b.restBetween, b.restBetweenMax),
+                ),
               ),
               trailing: const Icon(Icons.edit_outlined, size: 20),
               onTap: () => _editSuperset(b),
@@ -436,8 +439,19 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 dense: true,
                 leading: const Icon(Icons.repeat, size: 20),
                 title: Text(_groupLine(f, b.exercises.single, g)),
-                subtitle: gi < b.groups.length - 1 && g.restAfter > 0
-                    ? Text(s.thenRest(restText(s, g.restAfter)))
+                subtitle:
+                    gi < b.groups.length - 1 &&
+                        (g.restAfter > 0 || g.restAfterManual)
+                    ? Text(
+                        s.thenRest(
+                          restLabel(
+                            s,
+                            g.restAfter,
+                            g.restAfterMax,
+                            g.restAfterManual,
+                          ),
+                        ),
+                      )
                     : null,
                 trailing: const Icon(Icons.edit_outlined, size: 20),
                 onTap: () => _editGroup(b, gi),
@@ -451,24 +465,52 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               ),
             ),
           ],
-          if (!last)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(Icons.timer_outlined, size: 20),
-              title: Text(
-                b.restAfter > 0
-                    ? s.restBeforeNext(restText(s, b.restAfter))
-                    : s.noRestBeforeNext,
-              ),
-              trailing: const Icon(Icons.edit_outlined, size: 20),
-              onTap: () async {
-                final v = await _askSeconds(s.restBeforeNextTitle, b.restAfter);
-                if (v != null) setState(() => b.restAfter = v);
-              },
-            ),
+          if (!last) _blockRestTile(b),
         ],
       ),
+    );
+  }
+
+  Widget _blockRestTile(BlockDraft b) {
+    final s = S.of(context);
+    final (seconds, max, manual) = b.effectiveRestAfter;
+    final (between, betweenMax) = b.restBetweenSets;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: const Icon(Icons.timer_outlined, size: 20),
+      title: Text(
+        seconds > 0 || manual
+            ? s.restBeforeNext(restLabel(s, seconds, max, manual)) +
+                  (b.restAfterFollows ? s.sameRestSuffix : '')
+            : s.noRestBeforeNext,
+      ),
+      trailing: const Icon(Icons.edit_outlined, size: 20),
+      onTap: () async {
+        final v = await showModalBottomSheet<(RestValue, bool)>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => _RestSheet(
+            title: s.restBeforeNextTitle,
+            initial: (
+              seconds: b.restAfter,
+              max: b.restAfterMax,
+              manual: b.restAfterManual,
+            ),
+            follows: b.restAfterFollows,
+            between: between > 0 ? restLabel(s, between, betweenMax) : null,
+          ),
+        );
+        if (v == null) return;
+        setState(() {
+          b.restAfterFollows = v.$2;
+          if (!v.$2) {
+            b.restAfter = v.$1.seconds;
+            b.restAfterMax = v.$1.max;
+            b.restAfterManual = v.$1.manual;
+          }
+        });
+      },
     );
   }
 
@@ -494,10 +536,25 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   String _groupLine(Fmt f, ExerciseDraft e, SetGroup g) {
     final s = f.s;
     final targets = {...e.targets, ...g.targets};
+    final reps = g.objectives['reps'] as Map?;
+    if (reps?['mode'] == 'maxEffort') targets.remove('reps');
+    final what = [
+      if (reps?['mode'] == 'maxEffort') s.maxReps,
+      if (reps?['mode'] == 'range')
+        s.repRange(
+          f.number(at(reps, ['minimum', 'value']), digits: 0),
+          f.number(at(reps, ['maximum', 'value']), digits: 0),
+        ),
+      _targets(
+        f,
+        reps?['mode'] == 'range' ? ({...targets}..remove('reps')) : targets,
+      ),
+    ].where((x) => x.isNotEmpty).join(' · ');
     return [
-      '${_capital(s.role(g.role))} · ${g.count} × ${_targets(f, targets)}',
+      '${_capital(s.role(g.role))} · ${g.count} × $what',
+      if (g.eachSide) s.eachSideLower,
       if (g.count > 1 && g.restBetween > 0)
-        s.restLower(restText(s, g.restBetween)),
+        s.restLower(restLabel(s, g.restBetween, g.restBetweenMax)),
     ].join(' · ');
   }
 
@@ -519,15 +576,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     ].join(' · ');
   }
 
-  Future<int?> _askSeconds(String title, int current) =>
-      showModalBottomSheet<int>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => _SecondsSheet(title: title, initial: current),
-      );
-
   Future<void> _editSuperset(BlockDraft b) async {
-    final r = await showModalBottomSheet<(int, int, bool)>(
+    final r = await showModalBottomSheet<(int, RestValue, bool)>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _SupersetSheet(block: b),
@@ -535,7 +585,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     if (r == null) return;
     setState(() {
       b.rounds = r.$1;
-      b.restBetween = r.$2;
+      b.restBetween = r.$2.seconds;
+      b.restBetweenMax = r.$2.max;
       if (r.$3 && b.exercises.length > 2) {
         b.exercises.removeLast();
         if (b.effortIds.length > b.exercises.length) b.effortIds.removeLast();
@@ -568,9 +619,14 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       g
         ..role = r.role
         ..count = r.count
-        ..restBetween = r.restBetween
-        ..restAfter = r.restAfter
-        ..targets = r.targets;
+        ..restBetween = r.restBetween.seconds
+        ..restBetweenMax = r.restBetween.max
+        ..restAfter = r.restAfter.seconds
+        ..restAfterMax = r.restAfter.max
+        ..restAfterManual = r.restAfter.manual
+        ..targets = r.targets
+        ..objectives = r.objectives
+        ..eachSide = r.eachSide;
       if (index == null) {
         // The group before the new one rests as long as between its sets
         // unless it already has its own rest.
@@ -630,6 +686,16 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   final reps = TextEditingController();
   final weight = TextEditingController();
   final duration = TextEditingController();
+  late final note = TextEditingController(
+    text: '${widget.existing?.extra['setupNote'] ?? ''}',
+  );
+  late final prep = TextEditingController(
+    text: switch ((widget.existing?.extra['timing']
+        as Map?)?['preparationMilliseconds']) {
+      final int ms when ms > 0 => '${ms ~/ 1000}',
+      _ => '',
+    },
+  );
   late String unit = '${widget.existing?.targets[massKey]?['unit'] ?? 'kg'}';
   late bool prefill =
       widget.existing == null || widget.existing!.prefill.contains(massKey);
@@ -656,6 +722,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     reps.dispose();
     weight.dispose();
     duration.dispose();
+    note.dispose();
+    prep.dispose();
     super.dispose();
   }
 
@@ -762,6 +830,33 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     final timing = draft.extra['timing'];
     if (timing is Map && !targets.containsKey(timing['metric'])) {
       draft.extra.remove('timing');
+    }
+    final text = note.text.trim();
+    if (text.isEmpty) {
+      draft.extra.remove('setupNote');
+    } else {
+      draft.extra['setupNote'] = text;
+    }
+    if (targets.containsKey('duration')) {
+      final seconds = prep.text.trim().isEmpty
+          ? 0
+          : int.tryParse(prep.text.trim());
+      if (seconds == null || seconds < 0 || seconds > 600) {
+        setState(() => problem = s.enterRestSeconds);
+        return;
+      }
+      final existing = draft.extra['timing'] as Map?;
+      if (existing != null) {
+        draft.extra['timing'] = {
+          ...existing.cast<String, Object?>(),
+          'preparationMilliseconds': seconds * 1000,
+        };
+      } else if (seconds > 0) {
+        draft.extra['timing'] = {
+          'metric': 'duration',
+          'preparationMilliseconds': seconds * 1000,
+        };
+      }
     }
     Navigator.pop(context, _ExerciseResult(draft, customName));
   }
@@ -879,8 +974,14 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               ),
             ],
           ),
-        if (_metrics.contains('duration'))
+        if (_metrics.contains('duration')) ...[
           CountField(controller: duration, label: s.durationSeconds),
+          CountField(
+            controller: prep,
+            label: s.prepSeconds,
+            helper: s.prepSecondsHelp,
+          ),
+        ],
         if (_metrics.contains(massKey))
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -889,6 +990,18 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
             value: prefill,
             onChanged: (v) => setState(() => prefill = v),
           ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextField(
+            controller: note,
+            decoration: InputDecoration(
+              labelText: s.setupNoteField,
+              helperText: s.setupNoteHelp,
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ),
         DropdownButtonFormField<String?>(
           isExpanded: true,
           key: ValueKey('preset/$kind'),
@@ -1017,6 +1130,92 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
   }
 }
 
+// ---------------------------------------------------------------- rests
+
+/// A rest: seconds (0 = none), the upper end of a range, or until ready.
+typedef RestValue = ({int seconds, int? max, bool manual});
+
+/// "2 min", "2–3 min", "90 s–2 min" or "until ready".
+String restLabel(S s, int seconds, int? max, [bool manual = false]) {
+  if (manual) return s.untilReady;
+  if (max == null || max <= seconds) return restText(s, seconds);
+  if (seconds % 60 == 0 && max % 60 == 0) {
+    return s.minutesRange(seconds ~/ 60, max ~/ 60);
+  }
+  return '${restText(s, seconds)}–${restText(s, max)}';
+}
+
+/// Rest input: seconds and an optional "up to" for a range, and optionally
+/// "until ready" (no clock).
+final class _RestInput {
+  _RestInput(RestValue v)
+    : seconds = TextEditingController(
+        text: v.seconds > 0 ? '${v.seconds}' : '',
+      ),
+      max = TextEditingController(text: v.max == null ? '' : '${v.max}'),
+      manual = v.manual;
+  final TextEditingController seconds, max;
+  bool manual;
+
+  void dispose() {
+    seconds.dispose();
+    max.dispose();
+  }
+
+  /// The value, or null when the fields don't make a rest.
+  RestValue? read() {
+    if (manual) return (seconds: 0, max: null, manual: true);
+    final a = seconds.text.trim(), b = max.text.trim();
+    final low = a.isEmpty ? 0 : int.tryParse(a);
+    final high = b.isEmpty ? null : int.tryParse(b);
+    if (low == null || low < 0 || (b.isNotEmpty && high == null)) return null;
+    if (high != null && (low == 0 || high <= low)) return null;
+    return (seconds: low, max: high, manual: false);
+  }
+
+  Widget fields(
+    BuildContext context,
+    String label, {
+    bool allowManual = false,
+    required VoidCallback changed,
+  }) {
+    final s = S.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (allowManual)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.restUntilReady),
+            subtitle: Text(s.restUntilReadyNote),
+            value: manual,
+            onChanged: (v) {
+              manual = v;
+              changed();
+            },
+          ),
+        if (!manual)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(controller: seconds, label: label),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CountField(
+                  controller: max,
+                  label: s.restUpTo,
+                  helper: s.restUpToHelp,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
 // ---------------------------------------------------------------- set groups
 
 final class _GroupResult {
@@ -1026,21 +1225,29 @@ final class _GroupResult {
     required this.restBetween,
     required this.restAfter,
     required this.targets,
+    required this.objectives,
+    required this.eachSide,
   }) : delete = false;
   _GroupResult.deleted()
     : role = '',
       count = 0,
-      restBetween = 0,
-      restAfter = 0,
+      restBetween = (seconds: 0, max: null, manual: false),
+      restAfter = (seconds: 0, max: null, manual: false),
       targets = const {},
+      objectives = const {},
+      eachSide = false,
       delete = true;
   final String role;
   final int count;
-  final int restBetween;
-  final int restAfter;
+  final RestValue restBetween, restAfter;
   final Map<String, QuantityJson> targets;
+  final Map<String, Object?> objectives;
+  final bool eachSide;
   final bool delete;
 }
+
+/// How the reps of a group are given.
+enum _RepsMode { target, range, max }
 
 final class _GroupSheet extends StatefulWidget {
   const _GroupSheet({
@@ -1063,10 +1270,26 @@ final class _GroupSheet extends StatefulWidget {
 final class _GroupSheetState extends State<_GroupSheet> {
   late String role = widget.group.role;
   late final count = TextEditingController(text: '${widget.group.count}');
-  late final rest = TextEditingController(text: '${widget.group.restBetween}');
-  late final restAfter = TextEditingController(
-    text: widget.group.restAfter > 0 ? '${widget.group.restAfter}' : '',
-  );
+  late final rest = _RestInput((
+    seconds: widget.group.restBetween,
+    max: widget.group.restBetweenMax,
+    manual: false,
+  ));
+  late final restAfter = _RestInput((
+    seconds: widget.group.restAfter,
+    max: widget.group.restAfterMax,
+    manual: widget.group.restAfterManual,
+  ));
+  late bool eachSide = widget.group.eachSide;
+
+  late _RepsMode reps = switch ((widget.group.objectives['reps']
+      as Map?)?['mode']) {
+    'range' => _RepsMode.range,
+    'maxEffort' => _RepsMode.max,
+    _ => _RepsMode.target,
+  };
+  final repsLow = TextEditingController();
+  final repsHigh = TextEditingController();
 
   /// One override field per target the exercise has (empty = its target).
   late final overrides = {
@@ -1074,6 +1297,10 @@ final class _GroupSheetState extends State<_GroupSheet> {
   };
   String? problem;
   bool _filled = false;
+
+  bool get _hasReps =>
+      widget.exercise.targets.containsKey('reps') ||
+      widget.group.objectives.containsKey('reps');
 
   @override
   void didChangeDependencies() {
@@ -1085,13 +1312,20 @@ final class _GroupSheetState extends State<_GroupSheet> {
       final q = widget.group.targets[e.key];
       if (q != null) e.value.text = f.number(q['value'], digits: 3);
     }
+    final range = widget.group.objectives['reps'] as Map?;
+    if (range?['mode'] == 'range') {
+      repsLow.text = f.number(at(range, ['minimum', 'value']), digits: 0);
+      repsHigh.text = f.number(at(range, ['maximum', 'value']), digits: 0);
+    }
   }
 
   @override
   void dispose() {
-    for (final c in [count, rest, restAfter, ...overrides.values]) {
+    for (final c in [count, repsLow, repsHigh, ...overrides.values]) {
       c.dispose();
     }
+    rest.dispose();
+    restAfter.dispose();
     super.dispose();
   }
 
@@ -1099,20 +1333,21 @@ final class _GroupSheetState extends State<_GroupSheet> {
     final s = S.of(context);
     final locale = Fmt.of(context).locale;
     final n = int.tryParse(count.text.trim());
-    final r = int.tryParse(rest.text.trim().isEmpty ? '0' : rest.text.trim());
-    final after = int.tryParse(
-      restAfter.text.trim().isEmpty ? '0' : restAfter.text.trim(),
-    );
     if (n == null || n < 1 || n > 100) {
       setState(() => problem = s.enterSetCount);
       return;
     }
-    if (r == null || r < 0 || after == null || after < 0) {
-      setState(() => problem = s.enterRestSeconds);
+    final between = rest.read();
+    final after = widget.hasNext
+        ? restAfter.read()
+        : (seconds: 0, max: null, manual: false);
+    if (between == null || after == null) {
+      setState(() => problem = s.enterRestRange);
       return;
     }
     final targets = <String, QuantityJson>{};
     for (final e in overrides.entries) {
+      if (e.key == 'reps' && reps == _RepsMode.max) continue;
       final text = e.value.text.trim();
       if (text.isEmpty) continue;
       final base = widget.exercise.targets[e.key]!;
@@ -1125,14 +1360,33 @@ final class _GroupSheetState extends State<_GroupSheet> {
         targets[e.key] = {'value': v, 'unit': base['unit']};
       }
     }
+    final objectives = {...widget.group.objectives}..remove('reps');
+    if (_hasReps && reps == _RepsMode.range) {
+      final lo = int.tryParse(repsLow.text.trim());
+      final hi = int.tryParse(repsHigh.text.trim());
+      if (lo == null || hi == null || lo < 1 || hi <= lo) {
+        setState(() => problem = s.enterRepRange);
+        return;
+      }
+      objectives['reps'] = {
+        'mode': 'range',
+        'minimum': {'value': '$lo', 'unit': 'rep'},
+        'maximum': {'value': '$hi', 'unit': 'rep'},
+        'upperMeaning': 'progressionThreshold',
+      };
+    } else if (_hasReps && reps == _RepsMode.max) {
+      objectives['reps'] = {'mode': 'maxEffort', 'unit': 'rep'};
+    }
     Navigator.pop(
       context,
       _GroupResult(
         role: role,
         count: n,
-        restBetween: r,
+        restBetween: between,
         restAfter: after,
         targets: targets,
+        objectives: objectives,
+        eachSide: eachSide,
       ),
     );
   }
@@ -1170,27 +1424,77 @@ final class _GroupSheetState extends State<_GroupSheet> {
           ),
         ),
         CountField(controller: count, label: s.numberOfSets),
-        CountField(controller: rest, label: s.restBetweenSetsSeconds),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.eachSideTitle),
+          subtitle: Text(s.eachSideNote),
+          value: eachSide,
+          onChanged: (v) => setState(() => eachSide = v),
+        ),
+        if (_hasReps) ...[
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SegmentedButton<_RepsMode>(
+              segments: [
+                ButtonSegment(
+                  value: _RepsMode.target,
+                  label: Text(s.repsTarget),
+                ),
+                ButtonSegment(value: _RepsMode.range, label: Text(s.repsRange)),
+                ButtonSegment(value: _RepsMode.max, label: Text(s.repsMax)),
+              ],
+              selected: {reps},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => reps = v.single),
+            ),
+          ),
+          if (reps == _RepsMode.range)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: CountField(controller: repsLow, label: s.repsFrom),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CountField(controller: repsHigh, label: s.repsTo),
+                ),
+              ],
+            ),
+          Muted(switch (reps) {
+            _RepsMode.target => s.repsTargetNote,
+            _RepsMode.range => s.repsRangeNote,
+            _RepsMode.max => s.repsMaxNote,
+          }),
+          const SizedBox(height: 8),
+        ],
+        rest.fields(
+          context,
+          s.restBetweenSetsSeconds,
+          changed: () => setState(() {}),
+        ),
         if (widget.hasNext)
-          CountField(
-            controller: restAfter,
-            label: s.restAfterTheseSeconds,
-            helper: s.restAfterTheseHelp,
+          restAfter.fields(
+            context,
+            s.restAfterTheseSeconds,
+            allowManual: true,
+            changed: () => setState(() {}),
           ),
         if (overrides.isNotEmpty) ...[
           Muted(s.overrideTargetsNote),
           const SizedBox(height: 8),
           for (final e in overrides.entries)
-            DecimalField(
-              controller: e.value,
-              label: s.metric(e.key == 'load' ? 'mass' : e.key),
-              suffix: '${widget.exercise.targets[e.key]!['unit']}' == 'rep'
-                  ? null
-                  : '${widget.exercise.targets[e.key]!['unit']}',
-              helper: s.exerciseTargetIs(
-                f.number(widget.exercise.targets[e.key]!['value'], digits: 3),
+            if (!(e.key == 'reps' && reps == _RepsMode.max))
+              DecimalField(
+                controller: e.value,
+                label: s.metric(e.key == 'load' ? 'mass' : e.key),
+                suffix: '${widget.exercise.targets[e.key]!['unit']}' == 'rep'
+                    ? null
+                    : '${widget.exercise.targets[e.key]!['unit']}',
+                helper: s.exerciseTargetIs(
+                  f.number(widget.exercise.targets[e.key]!['value'], digits: 3),
+                ),
               ),
-            ),
         ],
         if (widget.canDelete)
           Align(
@@ -1219,7 +1523,11 @@ final class _SupersetSheet extends StatefulWidget {
 
 final class _SupersetSheetState extends State<_SupersetSheet> {
   late final rounds = TextEditingController(text: '${widget.block.rounds}');
-  late final rest = TextEditingController(text: '${widget.block.restBetween}');
+  late final rest = _RestInput((
+    seconds: widget.block.restBetween,
+    max: widget.block.restBetweenMax,
+    manual: false,
+  ));
   String? problem;
 
   @override
@@ -1229,42 +1537,37 @@ final class _SupersetSheetState extends State<_SupersetSheet> {
     super.dispose();
   }
 
-  (int, int)? _values() {
-    final n = int.tryParse(rounds.text.trim());
-    final r = int.tryParse(rest.text.trim().isEmpty ? '0' : rest.text.trim());
-    if (n == null || n < 1 || n > 100 || r == null || r < 0) return null;
-    return (n, r);
-  }
-
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    void finish({required bool removeLast}) {
+      final n = int.tryParse(rounds.text.trim());
+      final r = rest.read();
+      if (n == null || n < 1 || n > 100 || r == null) {
+        setState(() => problem = s.enterRounds);
+        return;
+      }
+      Navigator.pop(context, (n, r, removeLast));
+    }
+
     return EntrySheet(
       title: s.superset,
       action: s.done,
-      onAction: () {
-        final v = _values();
-        if (v == null) {
-          setState(() => problem = s.enterRounds);
-          return;
-        }
-        Navigator.pop(context, (v.$1, v.$2, false));
-      },
+      onAction: () => finish(removeLast: false),
       children: [
         Muted(s.supersetNote),
         const SizedBox(height: 8),
         CountField(controller: rounds, label: s.rounds),
-        CountField(controller: rest, label: s.restBetweenRoundsSeconds),
+        rest.fields(
+          context,
+          s.restBetweenRoundsSeconds,
+          changed: () => setState(() {}),
+        ),
         if (widget.block.exercises.length > 2)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
-              onPressed: () {
-                final v =
-                    _values() ??
-                    (widget.block.rounds, widget.block.restBetween);
-                Navigator.pop(context, (v.$1, v.$2, true));
-              },
+              onPressed: () => finish(removeLast: true),
               icon: const Icon(Icons.delete_outline),
               label: Text(s.removeLastExercise),
             ),
@@ -1275,24 +1578,35 @@ final class _SupersetSheetState extends State<_SupersetSheet> {
   }
 }
 
-final class _SecondsSheet extends StatefulWidget {
-  const _SecondsSheet({required this.title, required this.initial});
+/// The rest before the next exercise: the same as between sets (the
+/// default, kept in step), or its own: none, timed (or a range) or until
+/// ready. Returns the value and whether it follows.
+final class _RestSheet extends StatefulWidget {
+  const _RestSheet({
+    required this.title,
+    required this.initial,
+    required this.follows,
+    required this.between,
+  });
   final String title;
-  final int initial;
+  final RestValue initial;
+  final bool follows;
+
+  /// The rest between sets as shown, or null when there is none.
+  final String? between;
 
   @override
-  State<_SecondsSheet> createState() => _SecondsSheetState();
+  State<_RestSheet> createState() => _RestSheetState();
 }
 
-final class _SecondsSheetState extends State<_SecondsSheet> {
-  late final c = TextEditingController(
-    text: widget.initial > 0 ? '${widget.initial}' : '',
-  );
+final class _RestSheetState extends State<_RestSheet> {
+  late final rest = _RestInput(widget.initial);
+  late bool follows = widget.follows && widget.between != null;
   String? problem;
 
   @override
   void dispose() {
-    c.dispose();
+    rest.dispose();
     super.dispose();
   }
 
@@ -1303,16 +1617,35 @@ final class _SecondsSheetState extends State<_SecondsSheet> {
       title: widget.title,
       action: s.done,
       onAction: () {
-        final text = c.text.trim();
-        final v = int.tryParse(text.isEmpty ? '0' : text);
-        if (v == null || v < 0) {
-          setState(() => problem = s.enterRestSeconds);
+        if (follows) {
+          Navigator.pop(context, (widget.initial, true));
           return;
         }
-        Navigator.pop(context, v);
+        final v = rest.read();
+        if (v == null) {
+          setState(() => problem = s.enterRestRange);
+          return;
+        }
+        Navigator.pop(context, (v, false));
       },
       children: [
-        CountField(controller: c, label: s.seconds, helper: s.zeroMeansNoRest),
+        if (widget.between != null)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.sameAsBetweenSets),
+            subtitle: Text(s.sameAsBetweenSetsNote(widget.between!)),
+            value: follows,
+            onChanged: (v) => setState(() => follows = v),
+          ),
+        if (!follows) ...[
+          rest.fields(
+            context,
+            s.seconds,
+            allowManual: true,
+            changed: () => setState(() {}),
+          ),
+          Muted(s.zeroMeansNoRest),
+        ],
         if (problem != null) ProblemText(problem!),
       ],
     );

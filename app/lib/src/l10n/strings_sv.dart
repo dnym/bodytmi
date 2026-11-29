@@ -1770,4 +1770,40 @@ final class StringsSv extends S {
       days == 1 ? '1 dag med mätningar' : '$days dagar med mätningar';
   String get bodyFatNeedMore =>
       'Två dagar med mätningar i perioden ger ett diagram.';
+
+  // Workout editor, simple view additions.
+  String get maxReps => 'max reps';
+  String repRange(String low, String high) => '$low–$high reps';
+  String get eachSideLower => 'per sida';
+  String get eachSideTitle => 'Per sida';
+  String get eachSideNote => 'Varje set görs på vänster och sedan höger sida.';
+  String get untilReady => 'tills du är redo';
+  String minutesRange(int from, int to) => '$from–$to min';
+  String get restUntilReady => 'Tills du är redo';
+  String get restUntilReadyNote => 'Ingen klocka; fortsätt när du är redo.';
+  String get restUpTo => 'Upp till (s)';
+  String get restUpToHelp => 'Valfritt, för ett intervall som 2–3 min';
+  String get enterRestRange =>
+      'Ange vilan i hela sekunder; en övre gräns måste vara högre.';
+  String get enterRepRange => 'Ange ett repsintervall, t.ex. 8 till 12.';
+  String get repsTarget => 'Mål';
+  String get repsRange => 'Intervall';
+  String get repsMax => 'Så många';
+  String get repsFrom => 'Från';
+  String get repsTo => 'Till';
+  String get repsTargetNote => 'Ett bestämt antal reps.';
+  String get repsRangeNote =>
+      'Alla antal i intervallet räknas; målet ovan är förslaget.';
+  String get repsMaxNote =>
+      'Så många reps som möjligt; du anger hur många du gjorde.';
+  String get sameAsBetweenSets => 'Samma som mellan seten';
+  String sameAsBetweenSetsNote(String rest) =>
+      'Följer vilan mellan seten ($rest), även när du ändrar den.';
+  String get sameRestSuffix => ' (samma som mellan seten)';
+  String get setupNoteField => 'Inställning (valfritt)';
+  String get setupNoteHelp =>
+      'T.ex. bänk på 30°, säte på 4. Ändras den senare får övningen separat historik.';
+  String get prepSeconds => 'Gör dig redo (s)';
+  String get prepSecondsHelp =>
+      'Nedräkning före varje tidsatt set; 0 för ingen';
 }

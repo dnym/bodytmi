@@ -1686,4 +1686,40 @@ final class StringsEn extends S {
       plural(days, '$days day with readings', '$days days with readings');
   String get bodyFatNeedMore =>
       'Two days with readings in this period draw a chart.';
+
+  // Workout editor, simple view additions.
+  String get maxReps => 'max reps';
+  String repRange(String low, String high) => '$low–$high reps';
+  String get eachSideLower => 'each side';
+  String get eachSideTitle => 'Each side';
+  String get eachSideNote =>
+      'Every set is done on the left and then the right side.';
+  String get untilReady => 'until ready';
+  String minutesRange(int from, int to) => '$from–$to min';
+  String get restUntilReady => 'Until ready';
+  String get restUntilReadyNote => 'No clock; go on when you are ready.';
+  String get restUpTo => 'Up to (s)';
+  String get restUpToHelp => 'Optional, for a range like 2–3 min';
+  String get enterRestRange =>
+      'Enter the rest in whole seconds; an upper end must be above it.';
+  String get enterRepRange => 'Enter a rep range, e.g. 8 to 12.';
+  String get repsTarget => 'Target';
+  String get repsRange => 'Range';
+  String get repsMax => 'As many';
+  String get repsFrom => 'From';
+  String get repsTo => 'To';
+  String get repsTargetNote => 'A set number of reps.';
+  String get repsRangeNote =>
+      'Any number in the range counts; the target above is the suggestion.';
+  String get repsMaxNote =>
+      'As many reps as possible; you enter how many you did.';
+  String get sameAsBetweenSets => 'Same as between sets';
+  String sameAsBetweenSetsNote(String rest) =>
+      'Follows the rest between sets ($rest), also when you change it.';
+  String get sameRestSuffix => ' (same as between sets)';
+  String get setupNoteField => 'Setup note (optional)';
+  String get setupNoteHelp =>
+      'E.g. bench at 30°, seat at 4. Changing it later starts separate history for the exercise.';
+  String get prepSeconds => 'Get ready (s)';
+  String get prepSecondsHelp => 'Countdown before each timed set; 0 for none';
 }

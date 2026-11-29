@@ -37,7 +37,6 @@ void main() {
     );
     for (final name in [
       'amrap-block-workout.json',
-      'unilateral-row.json',
       'categorical-practice.json',
       'emom-workout.json',
     ]) {
@@ -144,4 +143,173 @@ void main() {
       {'reps', 'mass'},
     );
   });
+
+  test('a single-block plan with each-side sets is editable', () {
+    final def = example('unilateral-row.json');
+    final draft = decodeWorkout(def);
+    final g = draft.blocks.single.groups.single;
+    expect(g.eachSide, isTrue);
+    expect(g.count, 2);
+    expect(draft.rootIsBlock, isTrue);
+    expect(stored(encodeWorkout(draft)), def);
+    // Adding a second exercise wraps the plan in a sequence.
+    draft.blocks.add(
+      BlockDraft.straight(
+        id: '',
+        exercise: ExerciseDraft(
+          slotId: 'curl',
+          exercise: 'curl',
+          implementation: 'standard',
+          targets: {'reps': q('10', 'rep')},
+        ),
+        groups: [SetGroup(id: '', effortId: '')],
+      ),
+    );
+    final wrapped = stored(encodeWorkout(draft));
+    expect((wrapped['plan']! as Map)['type'], 'sequence');
+    expect(stored(encodeWorkout(decodeWorkout(wrapped))), wrapped);
+  });
+
+  test('rep ranges, max reps, each side and rest ranges round-trip', () {
+    final row = ExerciseDraft(
+      slotId: 'row',
+      exercise: 'row',
+      implementation: 'dumbbell',
+      targets: {'mass': q('24', 'kg'), 'reps': q('10', 'rep')},
+      extra: {'setupNote': 'Bench at 30°'},
+    );
+    final draft = WorkoutDraft(
+      id: 'pull',
+      name: 'Pull',
+      blocks: [
+        BlockDraft.straight(
+            id: '',
+            exercise: row,
+            groups: [
+              SetGroup(
+                id: '',
+                effortId: '',
+                count: 3,
+                restBetween: 90,
+                restBetweenMax: 120,
+                restAfter: 0,
+                restAfterManual: true,
+                eachSide: true,
+                rightFirst: true,
+                objectives: {
+                  'reps': {
+                    'mode': 'range',
+                    'minimum': q('8', 'rep'),
+                    'maximum': q('12', 'rep'),
+                    'upperMeaning': 'progressionThreshold',
+                  },
+                },
+              ),
+              SetGroup(
+                id: '',
+                effortId: '',
+                count: 1,
+                objectives: {
+                  'reps': {'mode': 'maxEffort', 'unit': 'rep'},
+                },
+              ),
+            ],
+          )
+          ..restAfter = 120
+          ..restAfterMax = 180,
+        BlockDraft.superset(
+          id: '',
+          sequenceId: '',
+          effortIds: [],
+          exercises: [
+            ExerciseDraft(
+              slotId: 'curl',
+              exercise: 'curl',
+              implementation: 'standard',
+              targets: {'reps': q('12', 'rep')},
+            ),
+            ExerciseDraft(
+              slotId: 'plank',
+              exercise: 'plank',
+              implementation: 'standard',
+              targets: {'duration': q('45', 's')},
+              extra: {
+                'timing': {
+                  'metric': 'duration',
+                  'preparationMilliseconds': 5000,
+                },
+              },
+            ),
+          ],
+        )..restBetweenMax = 120,
+      ],
+    );
+    final def = stored(encodeWorkout(draft)); // validates
+    final children = (def['plan']! as Map)['children']! as List;
+    final groups = (children.first as Map)['children']! as List;
+    final sides = (((groups.first as Map)['child'] as Map)['children'] as List)
+        .map((e) => (e as Map)['side'])
+        .toList();
+    expect(sides, ['right', 'left']);
+    expect((groups.first as Map)['restBetweenMaxSeconds'], 120);
+    expect((groups[1] as Map)['manual'], isTrue);
+    expect((children[1] as Map)['maxDurationSeconds'], 180);
+    expect((children[2] as Map)['restBetweenMaxSeconds'], 120);
+    final again = decodeWorkout(def);
+    final g = again.blocks.first.groups;
+    expect(g.first.eachSide, isTrue);
+    expect(g.first.rightFirst, isTrue);
+    expect(g.first.restAfterManual, isTrue);
+    expect((g.last.objectives['reps']! as Map)['mode'], 'maxEffort');
+    expect(
+      again.blocks.first.exercises.single.extra['setupNote'],
+      'Bench at 30°',
+    );
+    expect(stored(encodeWorkout(again)), def);
+  });
+
+  test(
+    'the rest before the next exercise can follow the rest between sets',
+    () {
+      ExerciseDraft ex(String id) => ExerciseDraft(
+        slotId: id,
+        exercise: id,
+        implementation: 'barbell',
+        targets: {'mass': q('100', 'kg'), 'reps': q('5', 'rep')},
+      );
+      final draft = WorkoutDraft(
+        id: 'heavy',
+        name: 'Heavy',
+        blocks: [
+          BlockDraft.straight(
+            id: '',
+            exercise: ex('deadlift'),
+            groups: [SetGroup(id: '', effortId: '', restBetween: 240)],
+          )..restAfterFollows = true,
+          BlockDraft.straight(
+            id: '',
+            exercise: ex('squat'),
+            groups: [SetGroup(id: '', effortId: '', restBetween: 180)],
+          )..restAfterFollows = true,
+        ],
+      );
+      Map rest(Map<String, Object?> def) =>
+          ((def['plan']! as Map)['children']! as List)[1] as Map;
+      var def = stored(encodeWorkout(draft));
+      expect(rest(def)['durationSeconds'], 240);
+      // Changing the sets' rest moves the rest after along.
+      draft.blocks.first.groups.single.restBetween = 300;
+      def = stored(encodeWorkout(draft));
+      expect(rest(def)['durationSeconds'], 300);
+      // Read back, it follows again; an own value does not.
+      final again = decodeWorkout(def);
+      expect(again.blocks.first.restAfterFollows, isTrue);
+      again.blocks.first
+        ..restAfterFollows = false
+        ..restAfter = 60;
+      def = stored(encodeWorkout(again));
+      expect(rest(def)['durationSeconds'], 60);
+      expect(decodeWorkout(def).blocks.first.restAfterFollows, isFalse);
+    },
+  );
 }

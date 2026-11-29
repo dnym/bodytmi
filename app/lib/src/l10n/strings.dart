@@ -1209,6 +1209,36 @@ abstract class S {
   String bodyFatTrendNote(String day);
   String readingDays(int days);
   String get bodyFatNeedMore;
+
+  // Workout editor, simple view additions.
+  String get maxReps;
+  String repRange(String low, String high);
+  String get eachSideLower;
+  String get eachSideTitle;
+  String get eachSideNote;
+  String get untilReady;
+  String minutesRange(int from, int to);
+  String get restUntilReady;
+  String get restUntilReadyNote;
+  String get restUpTo;
+  String get restUpToHelp;
+  String get enterRestRange;
+  String get enterRepRange;
+  String get repsTarget;
+  String get repsRange;
+  String get repsMax;
+  String get repsFrom;
+  String get repsTo;
+  String get repsTargetNote;
+  String get repsRangeNote;
+  String get repsMaxNote;
+  String get sameAsBetweenSets;
+  String sameAsBetweenSetsNote(String rest);
+  String get sameRestSuffix;
+  String get setupNoteField;
+  String get setupNoteHelp;
+  String get prepSeconds;
+  String get prepSecondsHelp;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

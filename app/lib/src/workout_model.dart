@@ -89,7 +89,17 @@ final class SetGroup {
     this.restAfterId,
     Map<String, QuantityJson>? targets,
     this.bare = false,
-  }) : targets = targets ?? {};
+    this.restBetweenMax,
+    this.restAfterMax,
+    this.restAfterManual = false,
+    Map<String, Object?>? objectives,
+    this.eachSide = false,
+    this.sideSequenceId = '',
+    List<String>? sideEffortIds,
+    this.rightFirst = false,
+  }) : targets = targets ?? {},
+       objectives = objectives ?? {},
+       sideEffortIds = sideEffortIds ?? [];
 
   String id; // the repeat node
   String effortId;
@@ -104,6 +114,22 @@ final class SetGroup {
 
   /// Decoded from a bare effort (no repeat); kept bare while count is 1.
   bool bare;
+
+  /// The upper end of a rest range ("2–3 min"), else null.
+  int? restBetweenMax, restAfterMax;
+
+  /// The rest after this group lasts until you are ready (no clock).
+  bool restAfterManual;
+
+  /// Per-effort objectives as published (metric → objective JSON), e.g.
+  /// a rep range or as many reps as possible; kept as they are.
+  Map<String, Object?> objectives;
+
+  /// Each set is one effort per side, left then right (or right first).
+  bool eachSide;
+  String sideSequenceId;
+  final List<String> sideEffortIds;
+  bool rightFirst;
 }
 
 final class BlockDraft {
@@ -147,10 +173,29 @@ final class BlockDraft {
   String? sequenceId;
   int rounds;
   int restBetween;
+  int? restBetweenMax;
 
-  /// Rest before the next block, in seconds (0 = none).
+  /// Rest before the next block, in seconds (0 = none), up to
+  /// [restAfterMax] when a range, or until ready when [restAfterManual].
   int restAfter = 0;
+  int? restAfterMax;
+  bool restAfterManual = false;
   String? restAfterId;
+
+  /// The rest before the next block follows this block's rest between sets
+  /// (or rounds) instead of its own value, also when that changes.
+  bool restAfterFollows = false;
+
+  /// The rest between this block's sets (its last group's) or rounds.
+  (int, int?) get restBetweenSets => superset
+      ? (restBetween, restBetweenMax)
+      : (groups.last.restBetween, groups.last.restBetweenMax);
+
+  /// The rest before the next block in force: its own, or the one between
+  /// sets when it follows that.
+  (int, int?, bool) get effectiveRestAfter => restAfterFollows
+      ? (restBetweenSets.$1, restBetweenSets.$2, false)
+      : (restAfter, restAfterMax, restAfterManual);
 }
 
 final class WorkoutDraft {
@@ -160,7 +205,12 @@ final class WorkoutDraft {
     required this.blocks,
     this.planId = 'workout',
     List<String>? slotOrder,
+    this.rootIsBlock = false,
   }) : slotOrder = slotOrder ?? [];
+
+  /// The published plan was one block itself, not a sequence of blocks;
+  /// it stays so while the workout has one block and no rest after it.
+  bool rootIsBlock;
 
   String id;
   String name;
@@ -181,7 +231,13 @@ final class WorkoutDraft {
       ?b.restAfterId,
       ...b.effortIds,
       for (final e in b.exercises) e.slotId,
-      for (final g in b.groups) ...[g.id, g.effortId, ?g.restAfterId],
+      for (final g in b.groups) ...[
+        g.id,
+        g.effortId,
+        ?g.restAfterId,
+        g.sideSequenceId,
+        ...g.sideEffortIds,
+      ],
     ],
   };
 }
@@ -257,20 +313,23 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
   }
 
   final plan = _map(definition['plan']);
-  if (plan['type'] != 'sequence' || plan['bout'] == true) {
-    throw const NotEditable('plan');
-  }
+  if (plan['bout'] == true) throw const NotEditable('plan');
+  final rootIsBlock = plan['type'] != 'sequence';
   final blocks = <BlockDraft>[];
-  for (final raw in (plan['children'] as List?) ?? const []) {
+  for (final raw
+      in rootIsBlock ? [plan] : (plan['children'] as List? ?? const [])) {
     final node = _map(raw);
     if (node['type'] == 'rest') {
       final last = blocks.lastOrNull;
       if (last == null || last.restAfterId != null) {
         throw const NotEditable('rest');
       }
+      final (seconds, max, manual) = _restNode(node);
       last
         ..restAfterId = '${node['id']}'
-        ..restAfter = _restSeconds(node);
+        ..restAfter = seconds
+        ..restAfterMax = max
+        ..restAfterManual = manual;
       continue;
     }
     blocks.add(_block(node, slot));
@@ -278,12 +337,21 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
   if (blocks.isEmpty || used.length != slots.length) {
     throw const NotEditable('plan');
   }
+  for (final b in blocks) {
+    final (between, max) = b.restBetweenSets;
+    b.restAfterFollows =
+        !b.restAfterManual &&
+        between > 0 &&
+        b.restAfter == between &&
+        b.restAfterMax == max;
+  }
   final draft = WorkoutDraft(
     id: '${definition['id']}',
     name: '${definition['name'] ?? ''}',
     planId: '${plan['id']}',
     blocks: blocks,
     slotOrder: order,
+    rootIsBlock: rootIsBlock,
   );
   if (!_same(encodeWorkout(draft), definition)) {
     throw const NotEditable('round trip');
@@ -291,48 +359,96 @@ WorkoutDraft decodeWorkout(Map<String, Object?> definition) {
   return draft;
 }
 
-int _restSeconds(Map<String, Object?> node) {
+/// A rest node: (seconds, range end, until ready).
+(int, int?, bool) _restNode(Map<String, Object?> node) {
+  if (node['manual'] == true) return (0, null, true);
   final d = node['durationSeconds'];
-  if (d is! int || node.length != 3) throw const NotEditable('rest');
-  return d;
+  if (d is! int) throw const NotEditable('rest');
+  return (d, node['maxDurationSeconds'] as int?, false);
 }
 
 /// One set group: a repeat of one effort, or a bare effort.
 SetGroup? _group(Map<String, Object?> node) {
   Map<String, Object?> effort;
   var count = 1, rest = 0, bare = false;
+  int? restMax;
+  List<Map<String, Object?>>? sides;
+  String sideSequence = '';
   if (node['type'] == 'effort') {
     effort = node;
     bare = true;
   } else if (node['type'] == 'repeat' &&
       _map(node['child'])['type'] == 'effort') {
     effort = _map(node['child']);
-    count = node['count']! as int;
-    rest = (node['restBetweenSeconds'] as int?) ?? 0;
+  } else if (node['type'] == 'repeat' && _eachSide(_map(node['child']))) {
+    final seq = _map(node['child']);
+    sides = [for (final c in seq['children'] as List) _map(c)];
+    sideSequence = '${seq['id']}';
+    effort = sides.first;
   } else {
     return null;
   }
+  if (!bare) {
+    count = node['count']! as int;
+    rest = (node['restBetweenSeconds'] as int?) ?? 0;
+    restMax = node['restBetweenMaxSeconds'] as int?;
+  }
   return SetGroup(
     id: bare ? '' : '${node['id']}',
-    effortId: '${effort['id']}',
+    effortId: sides == null ? '${effort['id']}' : '',
     role: '${effort['role'] ?? 'work'}',
     count: count,
     restBetween: rest,
+    restBetweenMax: restMax,
     targets: _quantities(effort['targets']),
+    objectives: {...((effort['objectives'] as Map?) ?? const {}).cast()},
     bare: bare,
+    eachSide: sides != null,
+    sideSequenceId: sideSequence,
+    sideEffortIds: [for (final e in sides ?? const []) '${e['id']}'],
+    rightFirst: sides != null && sides.first['side'] == 'right',
   );
 }
 
-String _slotOf(Map<String, Object?> node) => node['type'] == 'effort'
-    ? '${node['slot']}'
-    : '${_map(node['child'])['slot']}';
+/// A set done on each side: a sequence of exactly two efforts on one slot,
+/// one left and one right, otherwise identical.
+bool _eachSide(Map<String, Object?> seq) {
+  if (seq['type'] != 'sequence' || seq['bout'] == true) return false;
+  final c = [for (final x in (seq['children'] as List?) ?? const []) _map(x)];
+  if (c.length != 2 || c.any((e) => e['type'] != 'effort')) return false;
+  final sides = {c[0]['side'], c[1]['side']};
+  if (sides.length != 2 || !sides.containsAll(const ['left', 'right'])) {
+    return false;
+  }
+  String same(Map<String, Object?> e) => _plain(
+    {...e}
+      ..remove('id')
+      ..remove('side'),
+  );
+  return same(c[0]) == same(c[1]);
+}
+
+String _plain(Object? v) => v is Map
+    ? '{${[for (final k in (v.keys.map((k) => '$k').toList()..sort())) '$k:${_plain(v[k])}'].join(',')}}'
+    : v is List
+    ? '[${v.map(_plain).join(',')}]'
+    : '$v';
+
+String _slotOf(Map<String, Object?> node) {
+  if (node['type'] == 'effort') return '${node['slot']}';
+  final child = _map(node['child']);
+  if (child['type'] == 'effort') return '${child['slot']}';
+  return '${_map((child['children'] as List).first)['slot']}';
+}
 
 BlockDraft _block(
   Map<String, Object?> node,
   ExerciseDraft Function(Object? id) slot,
 ) {
   // Superset: a repeat of a sequence of efforts on different slots.
-  if (node['type'] == 'repeat' && _map(node['child'])['type'] == 'sequence') {
+  if (node['type'] == 'repeat' &&
+      _map(node['child'])['type'] == 'sequence' &&
+      !_eachSide(_map(node['child']))) {
     final seq = _map(node['child']);
     final efforts = [for (final c in seq['children'] as List) _map(c)];
     if (efforts.length < 2 || efforts.any((e) => e['type'] != 'effort')) {
@@ -345,7 +461,7 @@ BlockDraft _block(
       effortIds: [for (final e in efforts) '${e['id']}'],
       rounds: node['count']! as int,
       restBetween: (node['restBetweenSeconds'] as int?) ?? 0,
-    );
+    )..restBetweenMax = node['restBetweenMaxSeconds'] as int?;
   }
   final single = _group(node);
   if (single != null) {
@@ -366,9 +482,12 @@ BlockDraft _block(
       if (last == null || last.restAfterId != null) {
         throw const NotEditable('rest');
       }
+      final (seconds, max, manual) = _restNode(child);
       last
         ..restAfterId = '${child['id']}'
-        ..restAfter = _restSeconds(child);
+        ..restAfter = seconds
+        ..restAfterMax = max
+        ..restAfterManual = manual;
       continue;
     }
     final g = _group(child);
@@ -418,34 +537,68 @@ Map<String, Object?> _effort(
   String slot,
   String role, [
   Map<String, QuantityJson> targets = const {},
+  Map<String, Object?> objectives = const {},
+  String? side,
 ]) => {
   'id': id,
   'type': 'effort',
   'slot': slot,
   'role': role,
+  'side': ?side,
   if (targets.isNotEmpty)
     'targets': {
       for (final e in targets.entries) e.key: {...e.value},
     },
+  if (objectives.isNotEmpty) 'objectives': {...objectives},
 };
 
 Map<String, Object?> _groupNode(SetGroup g, String slot) {
-  final effort = _effort(g.effortId, slot, g.role, g.targets);
-  if (g.bare && g.count == 1) return effort;
+  final Map<String, Object?> child;
+  if (g.eachSide) {
+    final order = g.rightFirst ? ['right', 'left'] : ['left', 'right'];
+    child = {
+      'id': g.sideSequenceId,
+      'type': 'sequence',
+      'children': [
+        for (final (i, side) in order.indexed)
+          _effort(
+            g.sideEffortIds[i],
+            slot,
+            g.role,
+            g.targets,
+            g.objectives,
+            side,
+          ),
+      ],
+    };
+  } else {
+    child = _effort(g.effortId, slot, g.role, g.targets, g.objectives);
+    if (g.bare && g.count == 1) return child;
+  }
+  final ranged = g.count > 1 && g.restBetween > 0 && g.restBetweenMax != null;
   return {
     'id': g.id,
     'type': 'repeat',
     'count': g.count,
     'restBetweenSeconds': g.count > 1 ? g.restBetween : 0,
-    'child': effort,
+    if (ranged) 'restBetweenMaxSeconds': g.restBetweenMax,
+    'child': child,
   };
 }
 
-Map<String, Object?> _rest(String id, int seconds) => {
-  'id': id,
-  'type': 'rest',
-  'durationSeconds': seconds,
-};
+/// A rest node, or null when there is no rest.
+Map<String, Object?>? _rest(String? id, int seconds, int? max, bool manual) {
+  if (manual) return {'id': id, 'type': 'rest', 'manual': true};
+  if (seconds <= 0) return null;
+  return {
+    'id': id,
+    'type': 'rest',
+    'durationSeconds': seconds,
+    if (max != null && max > seconds) 'maxDurationSeconds': max,
+  };
+}
+
+bool _rests(int seconds, bool manual) => manual || seconds > 0;
 
 /// Gives every node of [draft] that lacks one a fresh identifier.
 void assignIds(WorkoutDraft draft) {
@@ -468,9 +621,19 @@ void assignIds(WorkoutDraft draft) {
       b.effortIds.length = b.exercises.length;
     } else {
       for (final g in b.groups) {
-        if (g.bare && g.count != 1) g.bare = false;
+        if (g.bare && (g.count != 1 || g.eachSide)) g.bare = false;
         if (!g.bare && g.id.isEmpty) g.id = fresh('$name-${g.role}');
-        if (g.effortId.isEmpty) g.effortId = fresh('$name-${g.role}-set');
+        if (g.eachSide) {
+          if (g.sideSequenceId.isEmpty) {
+            g.sideSequenceId = fresh('$name-${g.role}-sides');
+          }
+          while (g.sideEffortIds.length < 2) {
+            final side = g.sideEffortIds.isEmpty ? 'left' : 'right';
+            g.sideEffortIds.add(fresh('$name-${g.role}-$side'));
+          }
+        } else if (g.effortId.isEmpty) {
+          g.effortId = fresh('$name-${g.role}-set');
+        }
       }
       if (b.groups.length > 1) b.wrapped = true;
       if (b.wrapped &&
@@ -479,11 +642,13 @@ void assignIds(WorkoutDraft draft) {
         b.id = fresh('$name-sets');
       }
     }
-    if (b.restAfter > 0 && (b.restAfterId ?? '').isEmpty) {
+    final (after, _, afterManual) = b.effectiveRestAfter;
+    if (_rests(after, afterManual) && (b.restAfterId ?? '').isEmpty) {
       b.restAfterId = fresh('$name-rest');
     }
     for (final g in b.groups) {
-      if (g.restAfter > 0 && (g.restAfterId ?? '').isEmpty) {
+      if (_rests(g.restAfter, g.restAfterManual) &&
+          (g.restAfterId ?? '').isEmpty) {
         g.restAfterId = fresh('$name-${g.role}-rest');
       }
     }
@@ -502,6 +667,8 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
         'type': 'repeat',
         'count': b.rounds,
         'restBetweenSeconds': b.rounds > 1 ? b.restBetween : 0,
+        if (b.rounds > 1 && b.restBetween > 0 && b.restBetweenMax != null)
+          'restBetweenMaxSeconds': b.restBetweenMax,
         'child': {
           'id': b.sequenceId,
           'type': 'sequence',
@@ -522,16 +689,36 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
           'children': [
             for (final (gi, g) in b.groups.indexed) ...[
               _groupNode(g, slot),
-              if (g.restAfter > 0 && gi < b.groups.length - 1)
-                _rest(g.restAfterId!, g.restAfter),
+              if (gi < b.groups.length - 1)
+                ?_rest(
+                  g.restAfterId,
+                  g.restAfter,
+                  g.restAfterMax,
+                  g.restAfterManual,
+                ),
             ],
           ],
         });
       }
     }
-    if (b.restAfter > 0 && bi < draft.blocks.length - 1) {
-      children.add(_rest(b.restAfterId!, b.restAfter));
+    if (bi < draft.blocks.length - 1) {
+      final (seconds, max, manual) = b.effectiveRestAfter;
+      final rest = _rest(b.restAfterId, seconds, max, manual);
+      if (rest != null) children.add(rest);
     }
+  }
+  final Map<String, Object?> plan;
+  if (draft.rootIsBlock &&
+      children.length == 1 &&
+      (children.single! as Map)['type'] != 'rest') {
+    plan = children.single! as Map<String, Object?>;
+  } else {
+    if (draft.rootIsBlock) {
+      // The single block became several: wrap them in a fresh sequence.
+      draft.planId = freshId('workout', draft.takenIds);
+      draft.rootIsBlock = false;
+    }
+    plan = {'id': draft.planId, 'type': 'sequence', 'children': children};
   }
   final bySlot = {for (final e in draft.exercises) e.slotId: e};
   final ordered = [
@@ -542,7 +729,7 @@ Map<String, Object?> encodeWorkout(WorkoutDraft draft) {
     'id': draft.id,
     if (draft.name.trim().isNotEmpty) 'name': draft.name.trim(),
     'slots': [for (final e in ordered) e.toJson()],
-    'plan': {'id': draft.planId, 'type': 'sequence', 'children': children},
+    'plan': plan,
   };
 }
 

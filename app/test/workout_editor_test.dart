@@ -156,6 +156,31 @@ void main() {
       await tester.tap(find.text('Done'));
       await settle();
       expect(find.textContaining('Warm-up · 1 ×'), findsOneWidget);
+
+      // Work sets: 8–12 reps, each side, 90–120 s between them.
+      await tester.tap(find.textContaining('Work · 3 ×'));
+      await settle();
+      await tester.tap(find.text('Range'));
+      await settle();
+      await tester.enterText(find.widgetWithText(TextField, 'From'), '8');
+      await tester.enterText(find.widgetWithText(TextField, 'To'), '12');
+      await tester.tap(find.text('Each side'));
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Rest between sets (seconds)'),
+        '90',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Up to (s)').first,
+        '120',
+      );
+      await tester.tap(find.text('Done'));
+      await settle();
+      expect(
+        find.textContaining(
+          '8–12 reps · 15 kg · each side · rest 1 min 30 s–2 min',
+        ),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Save workout'));
       await waitFor(tester, find.text('Workout saved (revision 1)'));
 
@@ -180,6 +205,18 @@ void main() {
                   as Map)['children']!
               as List;
       expect(groups.length, 3); // work, rest, warm-up
+      final work = groups.first as Map;
+      expect(work['restBetweenMaxSeconds'], 120);
+      final sides = ((work['child'] as Map)['children'] as List)
+          .map((e) => (e as Map)['side'])
+          .toList();
+      expect(sides, ['left', 'right']);
+      expect(
+        ((((work['child'] as Map)['children'] as List).first
+                as Map)['objectives']
+            as Map)['reps'],
+        containsPair('mode', 'range'),
+      );
       expect(
         (((groups.last as Map)['child'] as Map)['targets'] as Map)['mass'],
         containsPair('value', '7.5'),
