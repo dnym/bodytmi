@@ -4,6 +4,7 @@ import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/lock.dart';
 import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/program_start.dart';
 import 'package:bodytmi_app/src/unlock.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
@@ -245,6 +246,41 @@ void main() {
     await back(tester);
     await waitFor(tester, find.text('BODY MASS TREND'));
     expect(keys.reads, 2);
+    await tester.runAsync(() async => tester.pumpWidget(const SizedBox()));
+  });
+
+  testWidgets('locking keeps the open screen and its unsaved work', (
+    tester,
+  ) async {
+    final keys = FakeKeyStore();
+    await tester.runAsync(() async {
+      final p = await ProfileClient.open(path, keyStore: keys);
+      await p.setLock(LockMode.device);
+      await p.setRelockAfter(Duration.zero);
+      await p.close();
+    });
+    await tester.binding.setSurfaceSize(const Size(420, 2400));
+    await tester.pumpWidget(
+      BodyTmiRoot(path: path, keyStore: keys, clock: clock),
+    );
+    await waitFor(tester, find.text('BODY MASS TREND'));
+    openProgramStart(tester.element(find.byType(Scaffold).first));
+    await waitFor(tester, find.text('New workout'));
+    await tester.ensureVisible(find.text('New workout').last);
+    await tester.tap(find.text('New workout').last);
+    await waitFor(tester, find.byType(TextField));
+    await tester.enterText(find.byType(TextField).first, 'Half-made');
+    await settle(tester);
+    await leave(tester);
+    // Locked: the profile is closed until the device unlock on return.
+    await back(tester);
+    await waitFor(tester, find.text('Half-made'));
+    expect(find.text('New workout'), findsWidgets);
+    expect(keys.reads, 2);
+    // The kept screens work on the reopened profile.
+    await tester.tap(find.text('Add exercise'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
     await tester.runAsync(() async => tester.pumpWidget(const SizedBox()));
   });
 

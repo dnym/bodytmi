@@ -108,6 +108,7 @@ final class ProfileClient extends ChangeNotifier {
     String command, [
     Map<String, Object?> fields = const {},
   ]) async {
+    await _whileLocked();
     while (_exclusiveRun != null) {
       await _exclusiveRun!.future;
     }
@@ -152,6 +153,7 @@ final class ProfileClient extends ChangeNotifier {
   /// Runs [action] alone: after running commands finish, with new ones
   /// waiting until it is done (closing or re-keying the store).
   Future<T> _exclusive<T>(Future<T> Function() action) async {
+    await _whileLocked();
     while (_exclusiveRun != null) {
       await _exclusiveRun!.future;
     }
@@ -163,6 +165,44 @@ final class ProfileClient extends ChangeNotifier {
       _exclusiveRun = null;
       gate.complete();
     }
+  }
+
+  /// Set while the profile is locked with its screens kept: the store is
+  /// closed and the key forgotten; commands wait here until [resumeFrom].
+  Completer<void>? _locked;
+
+  bool get isLocked => _locked != null;
+
+  Future<void> _whileLocked() async {
+    while (_locked != null) {
+      await _locked!.future;
+    }
+  }
+
+  /// Locks the profile but keeps this client (and the screens holding it):
+  /// running commands finish, the store closes and the key is forgotten.
+  Future<void> suspend() => _exclusive(() async {
+    if (_closed || _locked != null) return;
+    _locked = Completer<void>();
+    _key = null;
+    await _store.close();
+  });
+
+  /// Unlocks a [suspend]ed client with the store and key of [unlocked], a
+  /// client just opened by the unlock screen, which is used up. Waiting
+  /// commands then run, and screens reload.
+  void resumeFrom(ProfileClient unlocked) {
+    final gate = _locked;
+    if (gate == null) return;
+    _store = unlocked._store;
+    _key = unlocked._key;
+    lock = unlocked.lock;
+    relockAfter = unlocked.relockAfter;
+    unlocked._closed = true;
+    _locked = null;
+    revision++;
+    gate.complete();
+    notifyListeners();
   }
 
   /// Completes once no command is running.
@@ -223,6 +263,7 @@ final class ProfileClient extends ChangeNotifier {
   Future<({Uint8List bytes, Map<String, Object?> summary})> exportArchive({
     String? passphrase,
   }) async {
+    await _whileLocked();
     while (_exclusiveRun != null) {
       await _exclusiveRun!.future;
     }
@@ -299,7 +340,18 @@ final class ProfileClient extends ChangeNotifier {
   );
 
   /// Waits for running commands, closes the store and forgets the key.
-  Future<void> close() => _exclusive(() async {
+  Future<void> close() async {
+    // A locked client has no open store; waiting commands fail as locked.
+    if (_locked case final gate?) {
+      _closed = true;
+      _locked = null;
+      gate.complete();
+      return;
+    }
+    return _close();
+  }
+
+  Future<void> _close() => _exclusive(() async {
     if (_closed) return;
     _closed = true;
     _key = null;

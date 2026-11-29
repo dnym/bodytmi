@@ -38,6 +38,9 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
     with WidgetsBindingObserver {
   ProfileClient? profile;
   LockMode? mode;
+
+  /// The profile is locked with its screens kept behind the unlock screen.
+  bool locked = false;
   late final away = AwayTimer(now: widget.now);
   bool _locking = false;
   int _generation = 0;
@@ -90,28 +93,61 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
     }
   }
 
+  /// Locks: the screens stay (hidden, not painted) so unsaved work and the
+  /// place in the app survive; the store closes and the key is forgotten.
   Future<void> _lock() async {
     final p = profile;
-    if (p == null || _locking) return;
+    if (p == null || locked || _locking) return;
     _locking = true;
     try {
-      final next = p.lock;
+      // Nothing typed into a hidden field while locked.
+      FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
-        profile = null;
-        mode = next;
+        locked = true;
+        mode = p.lock;
         _generation++;
       });
-      await p.close();
+      await p.suspend();
     } finally {
       _locking = false;
     }
   }
 
+  void _unlocked(ProfileClient p) {
+    final kept = profile;
+    setState(() {
+      if (kept == null) {
+        profile = p;
+      } else {
+        kept.resumeFrom(p);
+      }
+      locked = false;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (profile != null) {
-      return BodyTmiApp(profile: profile!, clock: widget.clock);
+    final p = profile;
+    if (p != null) {
+      // One shape whether locked or not, so the app keeps its state.
+      return Stack(
+        textDirection: TextDirection.ltr,
+        fit: StackFit.expand,
+        children: [
+          Visibility(
+            visible: !locked,
+            maintainState: true,
+            child: BodyTmiApp(profile: p, clock: widget.clock),
+          ),
+          // Back must not reach the screens kept behind the lock.
+          if (locked) _unlockApp(blockBack: true),
+        ],
+      );
     }
+    return _unlockApp();
+  }
+
+  Widget _unlockApp({bool blockBack = false}) {
     return localizedApp(
       (locale) => MaterialApp(
         title: 'BodyTMI',
@@ -124,12 +160,15 @@ final class _BodyTmiRootState extends State<BodyTmiRoot>
         builder: (context, child) => KeepAboveSystemBars(child: child!),
         home: mode == null
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-            : UnlockScreen(
-                key: ValueKey(_generation),
-                path: widget.path,
-                mode: mode!,
-                keyStore: widget.keyStore,
-                onUnlocked: (p) => setState(() => profile = p),
+            : PopScope(
+                canPop: !blockBack,
+                child: UnlockScreen(
+                  key: ValueKey(_generation),
+                  path: widget.path,
+                  mode: mode!,
+                  keyStore: widget.keyStore,
+                  onUnlocked: _unlocked,
+                ),
               ),
       ),
     );
