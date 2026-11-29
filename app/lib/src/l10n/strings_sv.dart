@@ -1703,4 +1703,13 @@ final class StringsSv extends S {
   String get programNeedsName => 'Ge programmet ett namn.';
   String get programNeedsDay => 'Lägg till minst en dag.';
   String get editPrograms => 'Tryck på ett program för att redigera det.';
+
+  // About (about.dart).
+  String get about => 'Om appen';
+  String versionLine(String version) => 'BodyTMI $version';
+  String get aboutNote =>
+      'Fri och öppen källkod (BSD-2-Clause-Patent). Dina uppgifter stannar på telefonen om du inte exporterar eller delar dem.';
+  String get aboutLegalese =>
+      'Copyright 2026 BodyTMI-bidragsgivarna. BSD-2-Clause-Patent.';
+  String get licences => 'Licenser';
 }

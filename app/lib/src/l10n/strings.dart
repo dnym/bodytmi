@@ -1164,6 +1164,13 @@ abstract class S {
   String get programNeedsName;
   String get programNeedsDay;
   String get editPrograms;
+
+  // About (about.dart).
+  String get about;
+  String versionLine(String version);
+  String get aboutNote;
+  String get aboutLegalese;
+  String get licences;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

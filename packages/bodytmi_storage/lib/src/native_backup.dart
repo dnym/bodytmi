@@ -44,7 +44,7 @@ final class NativeBackup {
       final schemaVersion = validateDatabase(snapshot.path);
       final manifest = <String, Object?>{
         'format': _format,
-        'applicationVersion': '0.1.0',
+        'applicationVersion': applicationVersion,
         'databaseSchemaVersion': schemaVersion,
         'encrypted':
             databaseFileState(snapshot.path) == DatabaseFileState.encrypted,

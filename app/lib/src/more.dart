@@ -4,6 +4,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'about.dart';
 import 'backup.dart';
 import 'diet_plan.dart';
 import 'goals.dart';
@@ -133,6 +134,7 @@ final class MoreScreen extends StatelessWidget {
             ],
           ),
         ),
+        const AboutSection(),
       ],
     );
   }

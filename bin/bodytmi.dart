@@ -203,7 +203,9 @@ Future<void> main(List<String> arguments) async {
       return;
     }
     if (arguments.length == 1 && arguments.single == '--version') {
-      stdout.writeln(jsonEncode({'schemaVersion': 1, 'version': '0.1.0'}));
+      stdout.writeln(
+        jsonEncode({'schemaVersion': 1, 'version': applicationVersion}),
+      );
       return;
     }
     if (arguments.length < 2 || arguments.length.isOdd) {

@@ -1,7 +1,9 @@
 name: bodytmi_app
 description: BodyTMI, a local-first health and fitness tracker.
 publish_to: none
-version: 0.1.0+1
+# versionName+versionCode. The code is major*10000 + minor*100 + patch, so
+# every release installs over the one before (Android refuses downgrades).
+version: 1.0.0+10000
 environment:
   sdk: ^3.14.0
   flutter: ">=3.47.0"

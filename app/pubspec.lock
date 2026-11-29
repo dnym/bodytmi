@@ -31,21 +31,21 @@ packages:
       path: ".."
       relative: true
     source: path
-    version: "0.1.0"
+    version: "1.0.0"
   bodytmi_application:
     dependency: "direct main"
     description:
       path: "../packages/bodytmi_application"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "1.0.0"
   bodytmi_core:
     dependency: "direct main"
     description:
       path: "../packages/bodytmi_core"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "1.0.0"
   bodytmi_flutter:
     dependency: "direct main"
     description:
@@ -59,14 +59,14 @@ packages:
       path: "../packages/bodytmi_locale"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "1.0.0"
   bodytmi_storage:
     dependency: "direct main"
     description:
       path: "../packages/bodytmi_storage"
       relative: true
     source: path
-    version: "0.1.0"
+    version: "1.0.0"
   boolean_selector:
     dependency: transitive
     description:

@@ -2,6 +2,7 @@
 library;
 
 export 'src/errors.dart';
+export 'src/version.dart';
 export 'src/quantity.dart';
 export 'src/fraction.dart';
 export 'src/nutrient.dart';

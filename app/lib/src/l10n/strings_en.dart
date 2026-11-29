@@ -1620,4 +1620,13 @@ final class StringsEn extends S {
   String get programNeedsName => 'Give the program a name.';
   String get programNeedsDay => 'Add at least one day.';
   String get editPrograms => 'Tap a program to edit it.';
+
+  // About (about.dart).
+  String get about => 'About';
+  String versionLine(String version) => 'BodyTMI $version';
+  String get aboutNote =>
+      'Free and open source (BSD-2-Clause-Patent). Your data stays on this phone unless you export or share it.';
+  String get aboutLegalese =>
+      'Copyright 2026 BodyTMI contributors. BSD-2-Clause-Patent.';
+  String get licences => 'Licences';
 }

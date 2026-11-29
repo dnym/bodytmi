@@ -34,7 +34,7 @@ final class LogicalArchiveFiles {
     await _unused(output.path);
     final body = <String, Object?>{
       'format': _format,
-      'applicationVersion': '0.1.0',
+      'applicationVersion': applicationVersion,
       'data': archive.toJson(),
     };
     final hash = _checksum(body);

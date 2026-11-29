@@ -1,5 +1,5 @@
 name: bodytmi
-version: 0.1.0
+version: 1.0.0
 publish_to: none
 description: Local-first health and fitness tracking CLI.
 environment:
