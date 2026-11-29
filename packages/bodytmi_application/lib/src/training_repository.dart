@@ -200,6 +200,10 @@ abstract interface class TrainingRepository {
   /// decisions and reconciliations, clocks, traversals, checkpoints, block
   /// decisions). The caller checks that nothing else refers to them.
   Future<void> deleteWorkout(String templateId);
+
+  /// Deletes every revision of a program; the caller checks it was never
+  /// run.
+  Future<void> deleteProgram(String programId);
   Future<void> insertSession(TrainingSession session);
   Future<void> updateSession(TrainingSession session);
   Future<void> recordFinalization(String sessionId);

@@ -41,8 +41,15 @@ Map<String, Map<String, Object?>> _latest(List<Object?> rows, String key) {
 }
 
 final class _StartData {
-  _StartData(this.programs, this.blueprints, this.gyms, this.runs);
+  _StartData(
+    this.programs,
+    this.blueprints,
+    this.gyms,
+    this.runs, [
+    this.archived = const [],
+  ]);
   final List<Map<String, Object?>> programs; // latest program revisions
+  final List<Map<String, Object?>> archived; // archived programs
   final List<Map<String, Object?>> blueprints; // latest, with a programme
   final List<Map<String, Object?>> gyms;
   final Set<String> runs; // run ids in use
@@ -63,12 +70,20 @@ final class ProgramStartScreen extends StatelessWidget {
       await p.call<List<Object?>>('blueprint list'),
       'blueprint',
     );
-    return _StartData(
-      programs.values.toList()..sort(
+    final archived = {
+      for (final a in await p.call<List<Object?>>('program archived'))
+        '${(a! as Map)['programId']}',
+    };
+    final sorted = programs.values.toList()
+      ..sort(
         (a, b) => '${at(a, ['definition', 'name'])}'.compareTo(
           '${at(b, ['definition', 'name'])}',
         ),
-      ),
+      );
+    bool gone(Map<String, Object?> r) =>
+        archived.contains('${at(r, ['definition', 'id'])}');
+    return _StartData(
+      sorted.where((r) => !gone(r)).toList(),
       blueprints.values
           .where((b) => at(b, ['blueprint', 'program']) != null)
           .toList(),
@@ -77,7 +92,94 @@ final class ProgramStartScreen extends StatelessWidget {
         for (final r in await p.call<List<Object?>>('run list'))
           '${(r! as Map)['id']}',
       },
+      sorted.where(gone).toList(),
     );
+  }
+
+  static String _programName(Map<String, Object?> p) =>
+      '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}';
+  static String _programId(Map<String, Object?> p) =>
+      '${at(p, ['definition', 'id'])}';
+
+  static Future<void> _write(
+    BuildContext context,
+    String command,
+    Map<String, Object?> request,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ProfileScope.of(context).write<Object?>(command, request);
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  static Future<void> _archive(BuildContext context, Map<String, Object?> p) =>
+      _write(context, 'program archive', {
+        'programId': _programId(p),
+        'at': isoInstant(DateTime.now()),
+      });
+
+  /// Deletes a program that was never run; one that was is offered
+  /// archiving instead (its runs keep pointing at it).
+  static Future<void> _delete(
+    BuildContext context,
+    Map<String, Object?> p, {
+    required bool archived,
+  }) async {
+    final s = S.of(context);
+    final name = _programName(p);
+    final Map<String, Object?> usage;
+    try {
+      usage = await ProfileScope.of(context).call<Map<String, Object?>>(
+        'program usage',
+        {'programId': _programId(p)},
+      );
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!context.mounted) return;
+    final canDelete = usage['canDelete'] == true;
+    final runs = usage['runs'] as int? ?? 0;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          canDelete ? s.deleteWorkoutTitle(name) : s.cannotDeleteWorkout(name),
+        ),
+        content: Text(
+          canDelete
+              ? s.deleteUnusedProgramBody
+              : runs > 0
+              ? s.programWasRun(runs) + (archived ? '' : ' ${s.archiveInstead}')
+              : s.programFromBlueprint,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(canDelete || !archived ? s.cancel : s.ok),
+          ),
+          if (canDelete || !archived)
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(canDelete ? s.delete : s.archiveWorkout),
+            ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+    if (canDelete) {
+      await _write(context, 'program delete', {
+        'programId': _programId(p),
+        'confirm': true,
+      });
+    } else {
+      await _archive(context, p);
+    }
   }
 
   @override
@@ -109,20 +211,41 @@ final class ProgramStartScreen extends StatelessWidget {
                       '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}',
                     ),
                     subtitle: Text(S.of(context).revision(p['revision']!)),
-                    trailing: FilledButton.tonal(
-                      onPressed: () => showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        builder: (_) => StartRunSheet(
-                          programId: '${at(p, ['definition', 'id'])}',
-                          revision: p['revision']! as int,
-                          name: '${at(p, ['definition', 'name']) ?? ''}',
-                          gyms: d.gyms,
-                          takenRuns: d.runs,
-                          clock: clock,
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FilledButton.tonal(
+                          onPressed: () => showModalBottomSheet<void>(
+                            context: context,
+                            isScrollControlled: true,
+                            builder: (_) => StartRunSheet(
+                              programId: '${at(p, ['definition', 'id'])}',
+                              revision: p['revision']! as int,
+                              name: '${at(p, ['definition', 'name']) ?? ''}',
+                              gyms: d.gyms,
+                              takenRuns: d.runs,
+                              clock: clock,
+                            ),
+                          ),
+                          child: Text(S.of(context).start),
                         ),
-                      ),
-                      child: Text(S.of(context).start),
+                        PopupMenuButton<String>(
+                          tooltip: S.of(context).moreOptions,
+                          onSelected: (v) => v == 'archive'
+                              ? _archive(context, p)
+                              : _delete(context, p, archived: false),
+                          itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'archive',
+                              child: Text(S.of(context).archiveWorkout),
+                            ),
+                            PopupMenuItem(
+                              value: 'delete',
+                              child: Text(S.of(context).deleteWorkout),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 Align(
@@ -133,6 +256,39 @@ final class ProgramStartScreen extends StatelessWidget {
                     label: Text(S.of(context).newProgram),
                   ),
                 ),
+                if (d.archived.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      S.of(context).archivedPrograms(d.archived.length),
+                    ),
+                    children: [
+                      Muted(S.of(context).archivedProgramsNote),
+                      for (final p in d.archived)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(_programName(p)),
+                          trailing: PopupMenuButton<String>(
+                            tooltip: S.of(context).moreOptions,
+                            onSelected: (v) => v == 'restore'
+                                ? _write(context, 'program unarchive', {
+                                    'programId': _programId(p),
+                                  })
+                                : _delete(context, p, archived: true),
+                            itemBuilder: (_) => [
+                              PopupMenuItem(
+                                value: 'restore',
+                                child: Text(S.of(context).restoreWorkout),
+                              ),
+                              PopupMenuItem(
+                                value: 'delete',
+                                child: Text(S.of(context).deleteWorkout),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
               ],
             ),
           ),

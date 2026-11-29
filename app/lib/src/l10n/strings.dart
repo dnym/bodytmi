@@ -1451,6 +1451,11 @@ abstract class S {
   String workoutHasHistoryBody(int n);
   String deleteWithHistoryBody(int n);
   String get deleteForGood;
+  String archivedPrograms(int n);
+  String get archivedProgramsNote;
+  String get deleteUnusedProgramBody;
+  String programWasRun(int n);
+  String get programFromBlueprint;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

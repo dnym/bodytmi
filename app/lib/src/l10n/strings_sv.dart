@@ -2039,7 +2039,7 @@ final class StringsSv extends S {
     _ => 'Fasta set',
   };
   String warmupModeNote(String mode) => switch (mode) {
-    'percent' => 'Varje set är en andel av dagens första arbetsset, så uppvärmningen följer med när vikten ökar.',
+    'percent' => 'Varje set är en andel av dagens första arbetsset, så uppvärmningen följer med när vikten ökar. Standardvalet, 6 reps på 40 % och sedan 6 på 80 %, är den stegvisa uppvärmningen från Ribeiro m.fl. 2020.',
     'increment' => 'Från startvikten i lika steg, alla vikter under arbetssetet: ju tyngre arbetsset, desto fler uppvärmningsset.',
     _ =>
       'Från startvikten i jämna steg mot arbetssetet, alltid så här många set.',
@@ -2086,4 +2086,13 @@ final class StringsSv extends S {
   String deleteWithHistoryBody(int n) =>
       'Detta tar också bort dess $n pass: resultat, rekord, diagram och progression från dem försvinner för gott. Det går inte att ångra.';
   String get deleteForGood => 'Ta bort för gott';
+  String archivedPrograms(int n) => 'Arkiverade program ($n)';
+  String get archivedProgramsNote =>
+      'Dolda bland dina program; deras körningar och historik finns kvar.';
+  String get deleteUnusedProgramBody =>
+      'Det har aldrig körts, så inget annat påverkas.';
+  String programWasRun(int n) =>
+      'Det har körts $n ${n == 1 ? 'gång' : 'gånger'}, och körningarna behåller sin historik.';
+  String get programFromBlueprint =>
+      'Det fylldes i från en mall, som håller reda på det.';
 }

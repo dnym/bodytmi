@@ -42,6 +42,11 @@ const storedCommandNames = [
   'store archived',
   'store usage',
   'store delete',
+  'program archive',
+  'program unarchive',
+  'program archived',
+  'program usage',
+  'program delete',
   'store start',
   'store show',
   'store load-status',
@@ -390,6 +395,11 @@ Future<Map<String, Object?>> executeStored(
     'store archived' => <String>{},
     'store usage' => {'templateId'},
     'store delete' => {'templateId', 'confirm', 'withHistory'},
+    'program archive' => {'programId', 'at'},
+    'program unarchive' => {'programId'},
+    'program archived' => <String>{},
+    'program usage' => {'programId'},
+    'program delete' => {'programId', 'confirm'},
     'store start' => {
       'id',
       'templateId',
@@ -2405,6 +2415,27 @@ Future<Map<String, Object?>> executeStored(
             withHistory: flag('withHistory'),
           )).toJson(),
         };
+      case 'program archive':
+        final programs = ProgramArchiveService(store);
+        final id = identifier(request, 'programId');
+        await programs.archive(id, parseInstant(request['at'], 'at'));
+        data = await programs.usage(id);
+      case 'program unarchive':
+        final programs = ProgramArchiveService(store);
+        final id = identifier(request, 'programId');
+        await programs.unarchive(id);
+        data = await programs.usage(id);
+      case 'program archived':
+        data = await ProgramArchiveService(store).archived();
+      case 'program usage':
+        data = await ProgramArchiveService(
+          store,
+        ).usage(identifier(request, 'programId'));
+      case 'program delete':
+        final id = identifier(request, 'programId');
+        final usage = await ProgramArchiveService(store).usage(id);
+        await ProgramArchiveService(store).delete(id, confirm: flag('confirm'));
+        data = {'deleted': usage};
       case 'store list':
         final all = await store.revisions();
         all.sort((a, b) {

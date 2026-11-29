@@ -57,6 +57,7 @@ final Map<String, _Decoder> _decoders = {
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,
   workoutArchiveKind: decodeWorkoutArchive,
+  programArchiveKind: decodeProgramArchive,
   'maintenance-method': (s) {
     final r = MaintenanceMethodRevision.fromJson(s);
     return ('maintenance', r.number);

@@ -94,6 +94,34 @@ void workoutArchiveTests() {
         () => archive.delete('upper-a', confirm: true, withHistory: true),
       );
       check((await store.revisions()).isNotEmpty);
+
+      // Programs: never run deletes; run archives only.
+      final programs = ProgramArchiveService(store);
+      final strength = ProgramDefinition.fromJson(
+        example('program-strength')['definition'],
+      );
+      final spare = ProgramDefinition.fromJson({
+        ...strength.toJson(),
+        'id': 'spare',
+      });
+      await ProgramService(store).publish(spare, 0);
+      equal((await programs.usage('spare'))['canDelete'], true);
+      await programs.delete('spare', confirm: true);
+      check(
+        (await store.programRevisions()).every(
+          (r) => r.definition.id != 'spare',
+        ),
+      );
+      await ProgramService(
+        store,
+      ).create('run', 'strength', 1, instant(6), loop: true);
+      equal((await programs.usage('strength'))['runs'], 1);
+      await _conflict(() => programs.delete('strength', confirm: true));
+      await programs.archive('strength', instant(6));
+      equal((await programs.archived()).single['programId'], 'strength');
+      await programs.unarchive('strength');
+      equal((await programs.archived()).length, 0);
+      await store.archive();
     } finally {
       await store.close();
       await dir.delete(recursive: true);

@@ -1955,7 +1955,7 @@ final class StringsEn extends S {
     _ => 'Fixed sets',
   };
   String warmupModeNote(String mode) => switch (mode) {
-    'percent' => 'Each set is a share of the day\'s first work set, so the warm-ups follow when the weight goes up.',
+    'percent' => 'Each set is a share of the day\'s first work set, so the warm-ups follow when the weight goes up. The default, 6 reps at 40 % then 6 at 80 %, is the progressive warm-up from Ribeiro et al. 2020.',
     'increment' => 'From the start weight in equal steps, every weight below the work set: the heavier the work set, the more warm-up sets.',
     _ => 'From the start weight in even steps towards the work set, always this many sets.',
   };
@@ -2002,4 +2002,13 @@ final class StringsEn extends S {
   String deleteWithHistoryBody(int n) =>
       'This also deletes its $n ${n == 1 ? 'session' : 'sessions'}: results, records, charts and progression from them are gone for good. This cannot be undone.';
   String get deleteForGood => 'Delete for good';
+  String archivedPrograms(int n) => 'Archived programs ($n)';
+  String get archivedProgramsNote =>
+      'Hidden from your programs; their runs and history stay.';
+  String get deleteUnusedProgramBody =>
+      'It has never been run, so nothing else is affected.';
+  String programWasRun(int n) =>
+      'It has been run $n ${n == 1 ? 'time' : 'times'}, and its runs keep their history.';
+  String get programFromBlueprint =>
+      'It was filled in from a blueprint, which keeps track of it.';
 }

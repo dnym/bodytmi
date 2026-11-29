@@ -1069,6 +1069,15 @@ final class TrainingStore implements TrainingRepository {
   }
 
   @override
+  Future<void> deleteProgram(String programId) async {
+    await _db.customStatement(
+      'DELETE FROM program_revisions WHERE program_id = ?',
+      [programId],
+    );
+    _cache.clear();
+  }
+
+  @override
   Future<void> deleteWorkout(String templateId) async {
     final sessions = await (_db.select(
       _db.sessions,

@@ -51,6 +51,20 @@ void main() {
           'expectedRevision': 0,
         });
       }
+      await profile.write('program publish', {
+        'definition': {
+          'id': 'spare',
+          'name': 'Spare program',
+          'plan': {
+            'id': 'day',
+            'type': 'day',
+            'label': 'Day',
+            'templateId': 'used',
+            'revision': 1,
+          },
+        },
+        'expectedRevision': 0,
+      });
       await profile.write('store start', {
         'id': 'today',
         'templateId': 'used',
@@ -87,6 +101,19 @@ void main() {
       openProgramStart(tester.element(find.byType(Scaffold).first));
       await waitFor(tester, find.text('Draft day'));
       await settle();
+
+      // A program never run deletes.
+      await menu('Spare program', 'Delete');
+      expect(find.text('Delete Spare program?'), findsOneWidget);
+      await tester.tap(find.text('Delete').last);
+      for (
+        var i = 0;
+        i < 20 && find.text('Spare program').evaluate().isNotEmpty;
+        i++
+      ) {
+        await settle();
+      }
+      expect(find.text('Spare program'), findsNothing);
 
       // Never used: deleted for good after a confirmation.
       await menu('Draft day', 'Delete');

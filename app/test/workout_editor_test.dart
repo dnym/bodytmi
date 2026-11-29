@@ -213,8 +213,8 @@ void main() {
           (((arms['plan']! as Map)['children']! as List).single
                   as Map)['children']!
               as List;
-      expect(groups.length, 3); // work, rest, warm-up
-      final work = groups.first as Map;
+      expect(groups.length, 3); // warm-up (placed first), rest, work
+      final work = groups.last as Map;
       expect(work['restBetweenMaxSeconds'], 120);
       final sides = ((work['child'] as Map)['children'] as List)
           .map((e) => (e as Map)['side'])
@@ -227,7 +227,7 @@ void main() {
         containsPair('mode', 'range'),
       );
       expect(
-        (((groups.last as Map)['child'] as Map)['targets'] as Map)['mass'],
+        (((groups.first as Map)['child'] as Map)['targets'] as Map)['mass'],
         containsPair('value', '7.5'),
       );
       final exercises = await pumped(

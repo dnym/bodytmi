@@ -809,7 +809,26 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                         ),
                       )
                     : null,
-                trailing: const Icon(Icons.edit_outlined, size: 20),
+                trailing: b.groups.length < 2
+                    ? const Icon(Icons.edit_outlined, size: 20)
+                    : PopupMenuButton<String>(
+                        tooltip: s.moreOptions,
+                        onSelected: (v) => v == 'edit'
+                            ? _editGroup(b, gi)
+                            : setState(
+                                () => _moveGroup(b, gi, v == 'up' ? -1 : 1),
+                              ),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'edit', child: Text(s.edit)),
+                          if (gi > 0)
+                            PopupMenuItem(value: 'up', child: Text(s.moveUp)),
+                          if (gi < b.groups.length - 1)
+                            PopupMenuItem(
+                              value: 'down',
+                              child: Text(s.moveDown),
+                            ),
+                        ],
+                      ),
                 onTap: () => _editGroup(b, gi),
               ),
             Align(
@@ -980,6 +999,20 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     });
   }
 
+  /// Moves a set group one place; the rest after it moves with it, and a
+  /// group that becomes last before others gets a rest before the next.
+  void _moveGroup(BlockDraft b, int index, int by) {
+    final g = b.groups.removeAt(index);
+    b.groups.insert(index + by, g);
+    for (final x in b.groups.take(b.groups.length - 1)) {
+      if (x.ramp == null && x.restAfter == 0 && !x.restAfterManual) {
+        x.restAfter = x.restBetween;
+      } else if (x.ramp != null && x.restAfter == 0 && !x.restAfterManual) {
+        x.restAfter = x.restBetween > 0 ? x.restBetween : 120;
+      }
+    }
+  }
+
   Future<void> _editGroup(BlockDraft b, int? index) async {
     final e = b.exercises.single;
     final g = index == null
@@ -1020,11 +1053,21 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         ..rpe = r.rpe
         ..ramp = r.ramp;
       if (index == null) {
-        // The group before the new one rests as long as between its sets
-        // unless it already has its own rest.
-        final prev = b.groups.last;
-        if (prev.restAfter == 0) prev.restAfter = prev.restBetween;
-        b.groups.add(g);
+        final first = b.groups.indexWhere((x) => x.role != 'warmup');
+        if (g.role == 'warmup' && first >= 0) {
+          // Warm-ups go before the sets they warm up for, resting before
+          // the first of them.
+          if (g.restAfter == 0 && !g.restAfterManual) {
+            g.restAfter = g.restBetween > 0 ? g.restBetween : 120;
+          }
+          b.groups.insert(first, g);
+        } else {
+          // The group before the new one rests as long as between its sets
+          // unless it already has its own rest.
+          final prev = b.groups.last;
+          if (prev.restAfter == 0) prev.restAfter = prev.restBetween;
+          b.groups.add(g);
+        }
       }
     });
   }
@@ -1740,6 +1783,7 @@ final class _RestInput {
     BuildContext context,
     String label, {
     bool allowManual = false,
+    bool allowOutcomes = true,
     required VoidCallback changed,
   }) {
     final s = S.of(context);
@@ -1774,17 +1818,18 @@ final class _RestInput {
               ),
             ],
           ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.restByOutcome),
-            subtitle: Text(s.restByOutcomeNote),
-            value: outcomes,
-            onChanged: (v) {
-              outcomes = v;
-              changed();
-            },
-          ),
-          if (outcomes)
+          if (allowOutcomes)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.restByOutcome),
+              subtitle: Text(s.restByOutcomeNote),
+              value: outcomes,
+              onChanged: (v) {
+                outcomes = v;
+                changed();
+              },
+            ),
+          if (outcomes && allowOutcomes)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1921,10 +1966,11 @@ final class _GroupSheetState extends State<_GroupSheet> {
   late final List<(TextEditingController, TextEditingController)> percents = [
     for (final step
         in (_scheme?['steps'] as List?) ??
+            // Ribeiro et al. 2020 (IJERPH 17:6882): 6 reps at 40 % and 6
+            // at 80 % of the training load beat lighter warm-ups.
             const [
-              {'reps': 4, 'percent': '55'},
-              {'reps': 3, 'percent': '70'},
-              {'reps': 2, 'percent': '80'},
+              {'reps': 6, 'percent': '40'},
+              {'reps': 6, 'percent': '80'},
             ])
       (
         TextEditingController(text: '${(step as Map)['reps']}'),
@@ -2081,6 +2127,10 @@ final class _GroupSheetState extends State<_GroupSheet> {
   void _done() {
     final s = S.of(context);
     final locale = Fmt.of(context).locale;
+    if (role == 'warmup') {
+      rest.outcomes = false;
+      restAfter.outcomes = false;
+    }
     if (_ramp) {
       final ramp = _readRamp(s, locale);
       if (ramp == null) return;
@@ -2369,9 +2419,11 @@ final class _GroupSheetState extends State<_GroupSheet> {
             onChanged: (v) => setState(() => rpe = v),
           ),
         ],
+        // Warm-ups are not rated, so their rests have one length.
         rest.fields(
           context,
           s.restBetweenSetsSeconds,
+          allowOutcomes: role != 'warmup',
           changed: () => setState(() {}),
         ),
         if (widget.hasNext)
@@ -2379,6 +2431,7 @@ final class _GroupSheetState extends State<_GroupSheet> {
             context,
             s.restAfterTheseSeconds,
             allowManual: true,
+            allowOutcomes: role != 'warmup',
             changed: () => setState(() {}),
           ),
         if (overrides.isNotEmpty && !_ramp) ...[
