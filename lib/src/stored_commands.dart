@@ -36,6 +36,7 @@ const storedCommandNames = [
   'timer run',
   'store publish',
   'store revision',
+  'store list',
   'store start',
   'store show',
   'store load-status',
@@ -375,6 +376,7 @@ Future<Map<String, Object?>> executeStored(
     'timer run' => {'id', 'expectedVersion', 'runForMilliseconds', 'stream'},
     'store publish' => {'definition', 'expectedRevision', 'requireCatalog'},
     'store revision' => {'templateId', 'revision'},
+    'store list' => <String>{},
     'store start' => {
       'id',
       'templateId',
@@ -2351,6 +2353,13 @@ Future<Map<String, Object?>> executeStored(
           identifier(request, 'templateId'),
           request['revision'] == null ? null : integer('revision'),
         )).toJson();
+      case 'store list':
+        final all = await store.revisions();
+        all.sort((a, b) {
+          final c = a.definition.id.compareTo(b.definition.id);
+          return c == 0 ? a.number.compareTo(b.number) : c;
+        });
+        data = [for (final r in all) r.toJson()];
       case 'store start':
         data = (await service.start(
           identifier(request, 'id'),

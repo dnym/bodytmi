@@ -1,0 +1,1320 @@
+import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'catalog_names.dart';
+import 'format.dart';
+import 'l10n/strings.dart';
+import 'profile.dart';
+import 'quick_entry.dart';
+import 'session.dart' show parseDecimal;
+import 'widgets.dart';
+import 'workout_model.dart';
+
+/// The latest revision of each id in a `<kind> list` result.
+Map<String, Map<String, Object?>> latestRows(List<Object?> rows, String kind) {
+  final out = <String, Map<String, Object?>>{};
+  for (final r in rows) {
+    final row = r! as Map<String, Object?>;
+    final id = '${at(row, [kind, 'id'])}';
+    if (((out[id]?['revision'] as int?) ?? 0) < (row['revision']! as int)) {
+      out[id] = row;
+    }
+  }
+  return out;
+}
+
+/// "2 min", "90 s", "1 min 30 s".
+String restText(S s, int seconds) {
+  if (seconds < 60) return s.secondsShort(seconds);
+  if (seconds % 60 == 0) return s.minutesShort(seconds ~/ 60);
+  return s.minutesSeconds(seconds ~/ 60, seconds % 60);
+}
+
+/// Workouts published in the profile, newest revision of each, with a
+/// button for a new one. Shown on Start a program.
+final class WorkoutsCard extends StatelessWidget {
+  const WorkoutsCard({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      ProfileLoader<List<Map<String, Object?>>>(
+        load: (p) async =>
+            latestRows(
+              await p.call<List<Object?>>('store list'),
+              'definition',
+            ).values.toList()..sort(
+              (a, b) =>
+                  _name(a).toLowerCase().compareTo(_name(b).toLowerCase()),
+            ),
+        builder: (context, rows) {
+          final s = S.of(context);
+          return SectionCard(
+            title: s.yourWorkouts,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (rows.isEmpty) EmptyNote(s.noWorkoutsYet),
+                for (final r in rows)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(_name(r)),
+                    subtitle: Text(s.revision(r['revision']!)),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => openWorkoutEditor(context, existing: r),
+                  ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => openWorkoutEditor(context),
+                    icon: const Icon(Icons.add),
+                    label: Text(s.newWorkout),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+
+  static String _name(Map<String, Object?> r) =>
+      '${at(r, ['definition', 'name']) ?? prettyId('${at(r, ['definition', 'id'])}')}';
+}
+
+/// Opens the editor on a new workout, or on [existing] (a `store list`
+/// row). A workout using structures the editor cannot write back is not
+/// opened; a dialog says why.
+Future<void> openWorkoutEditor(
+  BuildContext context, {
+  Map<String, Object?>? existing,
+}) async {
+  WorkoutDraft? draft;
+  if (existing != null) {
+    draft = _editable(existing);
+    if (draft == null) {
+      final s = S.of(context);
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.cannotEditWorkout),
+          content: Text(s.cannotEditWorkoutBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.ok),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
+  }
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => WorkoutEditorScreen(
+        draft: draft,
+        revision: existing?['revision'] as int?,
+      ),
+    ),
+  );
+}
+
+WorkoutDraft? _editable(Map<String, Object?> row) {
+  try {
+    return decodeWorkout(row['definition']! as Map<String, Object?>);
+  } on NotEditable {
+    return null;
+  }
+}
+
+final class _EditorData {
+  _EditorData(
+    this.exercises,
+    this.implementations,
+    this.equipment,
+    this.presets,
+    this.templateIds,
+    this.names,
+  );
+  final Map<String, Map<String, Object?>> exercises; // id → entry
+  final Map<String, Map<String, Object?>> implementations;
+  final Map<String, Map<String, Object?>> equipment;
+  final Map<String, Map<String, Object?>> presets; // id → revision row
+  final Set<String> templateIds;
+  final CatalogNames names;
+
+  List<MapEntry<String, Map<String, Object?>>> implementationsOf(String ex) => [
+    for (final e in implementations.entries)
+      if (e.value['exerciseId'] == ex) e,
+  ];
+}
+
+final class WorkoutEditorScreen extends StatefulWidget {
+  const WorkoutEditorScreen({super.key, this.draft, this.revision});
+
+  /// The workout to edit; null starts a new one.
+  final WorkoutDraft? draft;
+
+  /// Its published revision (the compare-and-set base), null when new.
+  final int? revision;
+
+  @override
+  State<WorkoutEditorScreen> createState() => _WorkoutEditorScreenState();
+}
+
+final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
+  late final WorkoutDraft draft =
+      widget.draft ?? WorkoutDraft(id: '', name: '', blocks: []);
+  late final name = TextEditingController(text: draft.name);
+
+  /// Exercises typed in by name, not in the catalog: id → name. They are
+  /// published to the catalog when the workout is saved.
+  final custom = <String, String>{};
+  bool busy = false;
+
+  @override
+  void dispose() {
+    name.dispose();
+    super.dispose();
+  }
+
+  static Future<_EditorData> _load(ProfileClient p) async {
+    Map<String, Map<String, Object?>> entries(
+      Map<String, Map<String, Object?>> rows,
+      String kind,
+    ) => {
+      for (final e in rows.entries)
+        e.key: e.value[kind]! as Map<String, Object?>,
+    };
+    return _EditorData(
+      entries(
+        latestRows(await p.call('exercise list'), 'exercise'),
+        'exercise',
+      ),
+      entries(
+        latestRows(await p.call('implementation list'), 'implementation'),
+        'implementation',
+      ),
+      entries(
+        latestRows(await p.call('equipment list'), 'equipment'),
+        'equipment',
+      ),
+      latestRows(await p.call('preset list'), 'preset'),
+      latestRows(await p.call('store list'), 'definition').keys.toSet(),
+      await CatalogNames.load(p),
+    );
+  }
+
+  String _exerciseName(_EditorData d, String id) =>
+      custom[id] ?? d.names.exercise(context, id);
+
+  Future<void> _save(_EditorData d) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    if (name.text.trim().isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(s.workoutNeedsName)));
+      return;
+    }
+    if (draft.blocks.isEmpty) {
+      messenger.showSnackBar(SnackBar(content: Text(s.workoutNeedsExercise)));
+      return;
+    }
+    draft.name = name.text.trim();
+    if (draft.id.isEmpty) {
+      draft.id = freshId(draft.name, d.templateIds, fallback: 'workout');
+    }
+    final profile = ProfileScope.of(context);
+    setState(() => busy = true);
+    try {
+      for (final e in custom.entries) {
+        if (!draft.exercises.any((x) => x.exercise == e.key)) continue;
+        if (d.exercises.containsKey(e.key)) continue;
+        await profile.write('exercise publish', {
+          'exercise': {'id': e.key, 'name': e.value},
+          'expectedRevision': 0,
+        });
+      }
+      final r = await profile.write<Map<String, Object?>>('store publish', {
+        'definition': encodeWorkout(draft),
+        'expectedRevision': widget.revision ?? 0,
+      });
+      navigator.pop();
+      messenger.showSnackBar(
+        SnackBar(content: Text(s.workoutSaved(r['revision'] ?? '?'))),
+      );
+    } on BodyTmiException catch (e) {
+      if (mounted) setState(() => busy = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<ExerciseDraft?> _editExercise(
+    _EditorData d, {
+    ExerciseDraft? existing,
+  }) async {
+    final taken = draft.takenIds;
+    if (existing != null) taken.remove(existing.slotId);
+    final result = await showModalBottomSheet<_ExerciseResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ExerciseSheet(
+        data: d,
+        existing: existing,
+        custom: custom,
+        takenIds: taken,
+      ),
+    );
+    if (result == null) return null;
+    if (result.customName != null) {
+      custom[result.exercise.exercise] = result.customName!;
+    }
+    return result.exercise;
+  }
+
+  Future<void> _addExercise(_EditorData d) async {
+    final e = await _editExercise(d);
+    if (e == null) return;
+    setState(
+      () => draft.blocks.add(
+        BlockDraft.straight(
+          id: '',
+          exercise: e,
+          groups: [SetGroup(id: '', effortId: '')],
+        )..restAfter = 120,
+      ),
+    );
+  }
+
+  Future<void> _addSuperset(_EditorData d) async {
+    final first = await _editExercise(d);
+    if (first == null || !mounted) return;
+    final second = await _editExercise(d);
+    if (second == null) return;
+    setState(
+      () => draft.blocks.add(
+        BlockDraft.superset(
+          id: '',
+          sequenceId: '',
+          effortIds: [],
+          exercises: [first, second],
+        )..restAfter = 120,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.draft == null ? s.newWorkout : s.editWorkout),
+      ),
+      body: ProfileLoader<_EditorData>(
+        load: _load,
+        builder: (context, d) => ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          children: [
+            TextField(
+              controller: name,
+              decoration: InputDecoration(
+                labelText: s.name,
+                hintText: s.workoutNameHint,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            if (widget.revision != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Muted(s.editPublishesRevision(widget.revision! + 1)),
+              ),
+            const SizedBox(height: 8),
+            for (final (i, b) in draft.blocks.indexed) _blockCard(d, i, b),
+            if (draft.blocks.isEmpty)
+              SectionCard(child: EmptyNote(s.workoutEmpty)),
+            Wrap(
+              spacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: busy ? null : () => _addExercise(d),
+                  icon: const Icon(Icons.add),
+                  label: Text(s.addExercise),
+                ),
+                OutlinedButton.icon(
+                  onPressed: busy ? null : () => _addSuperset(d),
+                  icon: const Icon(Icons.swap_vert),
+                  label: Text(s.addSuperset),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: busy ? null : () => _save(d),
+              child: Text(s.saveWorkout),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _blockCard(_EditorData d, int index, BlockDraft b) {
+    final s = S.of(context);
+    final f = Fmt.of(context);
+    final last = index == draft.blocks.length - 1;
+    return SectionCard(
+      title: b.superset
+          ? s.superset
+          : _exerciseName(d, b.exercises.single.exercise),
+      trailing: PopupMenuButton<String>(
+        tooltip: s.moreOptions,
+        onSelected: (v) => setState(() {
+          final blocks = draft.blocks;
+          switch (v) {
+            case 'up':
+              blocks.insert(index - 1, blocks.removeAt(index));
+            case 'down':
+              blocks.insert(index + 1, blocks.removeAt(index));
+            case 'delete':
+              blocks.removeAt(index);
+          }
+        }),
+        itemBuilder: (_) => [
+          if (index > 0) PopupMenuItem(value: 'up', child: Text(s.moveUp)),
+          if (!last) PopupMenuItem(value: 'down', child: Text(s.moveDown)),
+          PopupMenuItem(value: 'delete', child: Text(s.remove)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (ei, e) in b.exercises.indexed)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                b.superset
+                    ? '${String.fromCharCode(65 + ei)}. ${_exerciseName(d, e.exercise)}'
+                    : _exerciseDetail(d, e),
+              ),
+              subtitle: b.superset
+                  ? Text('${_exerciseDetail(d, e)} · ${_targets(f, e.targets)}')
+                  : null,
+              trailing: const Icon(Icons.edit_outlined, size: 20),
+              onTap: () async {
+                final edited = await _editExercise(d, existing: e);
+                if (edited != null) {
+                  setState(() => b.exercises[ei] = edited);
+                }
+              },
+            ),
+          if (b.superset) ...[
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              title: Text(
+                s.roundsWithRest(b.rounds, restText(s, b.restBetween)),
+              ),
+              trailing: const Icon(Icons.edit_outlined, size: 20),
+              onTap: () => _editSuperset(b),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () async {
+                  final e = await _editExercise(d);
+                  if (e != null) setState(() => b.exercises.add(e));
+                },
+                icon: const Icon(Icons.add),
+                label: Text(s.addToSuperset),
+              ),
+            ),
+          ] else ...[
+            for (final (gi, g) in b.groups.indexed)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                leading: const Icon(Icons.repeat, size: 20),
+                title: Text(_groupLine(f, b.exercises.single, g)),
+                subtitle: gi < b.groups.length - 1 && g.restAfter > 0
+                    ? Text(s.thenRest(restText(s, g.restAfter)))
+                    : null,
+                trailing: const Icon(Icons.edit_outlined, size: 20),
+                onTap: () => _editGroup(b, gi),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => _editGroup(b, null),
+                icon: const Icon(Icons.add),
+                label: Text(s.addSets),
+              ),
+            ),
+          ],
+          if (!last)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              dense: true,
+              leading: const Icon(Icons.timer_outlined, size: 20),
+              title: Text(
+                b.restAfter > 0
+                    ? s.restBeforeNext(restText(s, b.restAfter))
+                    : s.noRestBeforeNext,
+              ),
+              trailing: const Icon(Icons.edit_outlined, size: 20),
+              onTap: () async {
+                final v = await _askSeconds(s.restBeforeNextTitle, b.restAfter);
+                if (v != null) setState(() => b.restAfter = v);
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  String _exerciseDetail(_EditorData d, ExerciseDraft e) {
+    final s = S.of(context);
+    final f = Fmt.of(context);
+    return [
+      if (d.implementations.containsKey(e.implementation))
+        d.names.implementation(context, e.implementation),
+      if (e.equipment != null) d.names.equipment(context, e.equipment!),
+      if (!_inStraightBlock(e)) _targets(f, e.targets),
+      if (e.preset != null)
+        s.progressesWith(
+          '${at(d.presets[e.preset!.id], ['preset', 'name']) ?? e.preset!.id}',
+        ),
+    ].join(' · ');
+  }
+
+  // Straight blocks show targets on their group lines instead.
+  bool _inStraightBlock(ExerciseDraft e) =>
+      draft.blocks.any((x) => !x.superset && x.exercises.single == e);
+
+  String _groupLine(Fmt f, ExerciseDraft e, SetGroup g) {
+    final s = f.s;
+    final targets = {...e.targets, ...g.targets};
+    return [
+      '${_capital(s.role(g.role))} · ${g.count} × ${_targets(f, targets)}',
+      if (g.count > 1 && g.restBetween > 0)
+        s.restLower(restText(s, g.restBetween)),
+    ].join(' · ');
+  }
+
+  static String _capital(String t) =>
+      t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
+
+  static String _targets(Fmt f, Map<String, QuantityJson> t) {
+    final s = f.s;
+    final reps = t['reps'];
+    final weight = t['mass'] ?? t['load'];
+    final duration = t['duration'];
+    return [
+      if (reps != null) s.reps(f.number(reps['value'], digits: 2)),
+      if (duration != null) f.quantity(duration, digits: 2),
+      if (weight != null) f.quantity(weight, digits: 2),
+      for (final e in t.entries)
+        if (!const {'reps', 'mass', 'load', 'duration'}.contains(e.key))
+          '${s.metric(e.key)} ${f.quantity(e.value, digits: 2)}',
+    ].join(' · ');
+  }
+
+  Future<int?> _askSeconds(String title, int current) =>
+      showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        builder: (_) => _SecondsSheet(title: title, initial: current),
+      );
+
+  Future<void> _editSuperset(BlockDraft b) async {
+    final r = await showModalBottomSheet<(int, int, bool)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _SupersetSheet(block: b),
+    );
+    if (r == null) return;
+    setState(() {
+      b.rounds = r.$1;
+      b.restBetween = r.$2;
+      if (r.$3 && b.exercises.length > 2) {
+        b.exercises.removeLast();
+        if (b.effortIds.length > b.exercises.length) b.effortIds.removeLast();
+      }
+    });
+  }
+
+  Future<void> _editGroup(BlockDraft b, int? index) async {
+    final e = b.exercises.single;
+    final g = index == null
+        ? SetGroup(id: '', effortId: '', role: 'work')
+        : b.groups[index];
+    final r = await showModalBottomSheet<_GroupResult>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _GroupSheet(
+        exercise: e,
+        group: g,
+        isNew: index == null,
+        canDelete: index != null && b.groups.length > 1,
+        hasNext: index == null || index < b.groups.length - 1,
+      ),
+    );
+    if (r == null) return;
+    setState(() {
+      if (r.delete) {
+        b.groups.removeAt(index!);
+        return;
+      }
+      g
+        ..role = r.role
+        ..count = r.count
+        ..restBetween = r.restBetween
+        ..restAfter = r.restAfter
+        ..targets = r.targets;
+      if (index == null) {
+        // The group before the new one rests as long as between its sets
+        // unless it already has its own rest.
+        final prev = b.groups.last;
+        if (prev.restAfter == 0) prev.restAfter = prev.restBetween;
+        b.groups.add(g);
+      }
+    });
+  }
+}
+
+// ---------------------------------------------------------------- exercise
+
+final class _ExerciseResult {
+  _ExerciseResult(this.exercise, this.customName);
+  final ExerciseDraft exercise;
+  final String? customName;
+}
+
+/// What a set is measured by.
+enum TargetKind { repsWeight, reps, time, other }
+
+TargetKind targetKind(Map<String, QuantityJson> t) {
+  if (t.containsKey('duration')) return TargetKind.time;
+  if (t.containsKey('reps') &&
+      (t.containsKey('mass') || t.containsKey('load'))) {
+    return TargetKind.repsWeight;
+  }
+  if (t.containsKey('reps')) return TargetKind.reps;
+  return t.isEmpty ? TargetKind.repsWeight : TargetKind.other;
+}
+
+final class _ExerciseSheet extends StatefulWidget {
+  const _ExerciseSheet({
+    required this.data,
+    required this.custom,
+    required this.takenIds,
+    this.existing,
+  });
+  final _EditorData data;
+  final Map<String, String> custom;
+  final Set<String> takenIds;
+  final ExerciseDraft? existing;
+
+  @override
+  State<_ExerciseSheet> createState() => _ExerciseSheetState();
+}
+
+final class _ExerciseSheetState extends State<_ExerciseSheet> {
+  late String? exercise = widget.existing?.exercise;
+  String? customName;
+  late String? implementation = widget.existing?.implementation;
+  late String? equipment = widget.existing?.equipment;
+  late TargetKind kind = targetKind(widget.existing?.targets ?? const {});
+  late final String massKey =
+      widget.existing?.targets.containsKey('load') == true ? 'load' : 'mass';
+  final reps = TextEditingController();
+  final weight = TextEditingController();
+  final duration = TextEditingController();
+  late String unit = '${widget.existing?.targets[massKey]?['unit'] ?? 'kg'}';
+  late bool prefill =
+      widget.existing == null || widget.existing!.prefill.contains(massKey);
+  late String? preset = widget.existing?.preset?.id;
+  String? problem;
+  bool _filled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_filled) return;
+    _filled = true;
+    final f = Fmt.of(context);
+    final t = widget.existing?.targets ?? const {};
+    String shown(QuantityJson? q) =>
+        q == null ? '' : f.number(q['value'], digits: 3);
+    reps.text = shown(t['reps']);
+    weight.text = shown(t[massKey]);
+    duration.text = shown(t['duration']);
+  }
+
+  @override
+  void dispose() {
+    reps.dispose();
+    weight.dispose();
+    duration.dispose();
+    super.dispose();
+  }
+
+  String _name(String id) =>
+      widget.custom[id] ??
+      (id == exercise ? customName : null) ??
+      widget.data.names.exercise(context, id);
+
+  Future<void> _pickExercise() async {
+    final picked = await showModalBottomSheet<(String, String?)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => _ExercisePicker(data: widget.data, custom: widget.custom),
+    );
+    if (picked == null) return;
+    setState(() {
+      final (id, name) = picked;
+      exercise = id;
+      customName = name;
+      final impls = widget.data.implementationsOf(id);
+      implementation = impls.isEmpty ? 'standard' : impls.first.key;
+    });
+  }
+
+  Set<String> get _metrics => switch (kind) {
+    TargetKind.repsWeight => {'reps', massKey},
+    TargetKind.reps => {'reps'},
+    TargetKind.time => {'duration'},
+    TargetKind.other => widget.existing!.targets.keys.toSet(),
+  };
+
+  List<MapEntry<String, Map<String, Object?>>> get _presets => [
+    for (final e in widget.data.presets.entries)
+      if (ruleMetrics(at(e.value, ['preset', 'rule'])).every(_metrics.contains))
+        e,
+  ];
+
+  void _done() {
+    final s = S.of(context);
+    final locale = Fmt.of(context).locale;
+    if (exercise == null) {
+      setState(() => problem = s.chooseExercise);
+      return;
+    }
+    String? decimal(TextEditingController c) =>
+        parseDecimal(locale, c.text.trim());
+    final targets = <String, QuantityJson>{
+      // Metrics the editor does not show stay as they are.
+      for (final e in (widget.existing?.targets ?? const {}).entries)
+        if (!const {'reps', 'mass', 'load', 'duration'}.contains(e.key))
+          e.key: e.value,
+    };
+    if (_metrics.contains('reps')) {
+      final n = int.tryParse(reps.text.trim());
+      if (n == null || n < 1) {
+        setState(() => problem = s.enterReps);
+        return;
+      }
+      targets['reps'] = {'value': '$n', 'unit': 'rep'};
+    }
+    if (_metrics.contains(massKey)) {
+      final v = decimal(weight);
+      if (v == null) {
+        setState(() => problem = s.enterWeightTarget);
+        return;
+      }
+      targets[massKey] = {'value': v, 'unit': unit};
+    }
+    if (_metrics.contains('duration')) {
+      final n = int.tryParse(duration.text.trim());
+      if (n == null || n < 1) {
+        setState(() => problem = s.enterDurationSeconds);
+        return;
+      }
+      targets['duration'] = {'value': '$n', 'unit': 's'};
+    }
+    if (kind == TargetKind.other) {
+      targets.addAll(widget.existing!.targets);
+    }
+    final existing = widget.existing;
+    final sameSlot = existing != null && existing.exercise == exercise;
+    final row = preset == null ? null : widget.data.presets[preset];
+    final pinned = row == null
+        ? null
+        : (existing?.preset?.id == preset
+              ? existing!.preset
+              : (id: preset!, revision: row['revision']! as int));
+    final draft =
+        (existing?.copy() ??
+              ExerciseDraft(slotId: '', exercise: '', implementation: ''))
+          ..slotId = sameSlot
+              ? existing.slotId
+              : freshId(exercise!, widget.takenIds, fallback: 'exercise')
+          ..exercise = exercise!
+          ..implementation = implementation ?? 'standard'
+          ..equipment = equipment
+          ..targets = targets
+          ..preset = pinned
+          ..prefill = [
+            if (prefill && targets.containsKey(massKey)) massKey,
+            for (final p in existing?.prefill ?? const <String>[])
+              if (p != massKey) p,
+          ];
+    final timing = draft.extra['timing'];
+    if (timing is Map && !targets.containsKey(timing['metric'])) {
+      draft.extra.remove('timing');
+    }
+    Navigator.pop(context, _ExerciseResult(draft, customName));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final d = widget.data;
+    final impls = exercise == null ? const [] : d.implementationsOf(exercise!);
+    final presets = _presets;
+    if (preset != null && !presets.any((p) => p.key == preset)) preset = null;
+    return EntrySheet(
+      title: widget.existing == null ? s.addExercise : s.editExercise,
+      action: s.done,
+      onAction: _done,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.exercise),
+          subtitle: Text(exercise == null ? s.tapToChoose : _name(exercise!)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: _pickExercise,
+        ),
+        if (impls.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: DropdownButtonFormField<String>(
+              isExpanded: true,
+              key: ValueKey('impl/$exercise'),
+              initialValue: impls.any((e) => e.key == implementation)
+                  ? implementation
+                  : impls.first.key,
+              decoration: InputDecoration(
+                labelText: s.implementation,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final e in impls)
+                  DropdownMenuItem(
+                    value: e.key,
+                    child: Text(localName(context, e.value)),
+                  ),
+              ],
+              onChanged: (v) => setState(() => implementation = v),
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: DropdownButtonFormField<String?>(
+            isExpanded: true,
+            initialValue: equipment,
+            decoration: InputDecoration(
+              labelText: s.equipment,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.noEquipment)),
+              for (final e in d.equipment.entries)
+                DropdownMenuItem(
+                  value: e.key,
+                  child: Text(localName(context, e.value)),
+                ),
+              if (equipment != null && !d.equipment.containsKey(equipment))
+                DropdownMenuItem(
+                  value: equipment,
+                  child: Text(prettyId(equipment!)),
+                ),
+            ],
+            onChanged: (v) => setState(() => equipment = v),
+          ),
+        ),
+        if (kind != TargetKind.other)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SegmentedButton<TargetKind>(
+              segments: [
+                ButtonSegment(
+                  value: TargetKind.repsWeight,
+                  label: Text(s.repsAndWeight),
+                ),
+                ButtonSegment(value: TargetKind.reps, label: Text(s.repsOnly)),
+                ButtonSegment(value: TargetKind.time, label: Text(s.timed)),
+              ],
+              selected: {kind},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => kind = v.single),
+            ),
+          ),
+        Muted(s.workTargetsNote),
+        const SizedBox(height: 8),
+        if (_metrics.contains('reps'))
+          CountField(controller: reps, label: s.metric('reps')),
+        if (_metrics.contains(massKey))
+          Row(
+            children: [
+              Expanded(
+                child: DecimalField(
+                  controller: weight,
+                  label: s.metric('mass'),
+                  suffix: unit,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'kg', label: Text('kg')),
+                    ButtonSegment(value: 'lb', label: Text('lb')),
+                  ],
+                  selected: {unit},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => setState(() => unit = v.single),
+                ),
+              ),
+            ],
+          ),
+        if (_metrics.contains('duration'))
+          CountField(controller: duration, label: s.durationSeconds),
+        if (_metrics.contains(massKey))
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.startFromLastWeight),
+            subtitle: Text(s.startFromLastWeightNote),
+            value: prefill,
+            onChanged: (v) => setState(() => prefill = v),
+          ),
+        DropdownButtonFormField<String?>(
+          isExpanded: true,
+          key: ValueKey('preset/$kind'),
+          initialValue: preset,
+          decoration: InputDecoration(
+            labelText: s.progression,
+            helperText: presets.isEmpty ? s.noFittingPresets : null,
+            helperMaxLines: 3,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            DropdownMenuItem(value: null, child: Text(s.noProgression)),
+            for (final p in presets)
+              DropdownMenuItem(
+                value: p.key,
+                child: Text('${at(p.value, ['preset', 'name']) ?? p.key}'),
+              ),
+          ],
+          onChanged: (v) => setState(() => preset = v),
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}
+
+/// Picks a catalog exercise, or names a new one. Returns (id, new name).
+final class _ExercisePicker extends StatefulWidget {
+  const _ExercisePicker({required this.data, required this.custom});
+  final _EditorData data;
+  final Map<String, String> custom;
+
+  @override
+  State<_ExercisePicker> createState() => _ExercisePickerState();
+}
+
+final class _ExercisePickerState extends State<_ExercisePicker> {
+  final query = TextEditingController();
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  String _fold(String t) => t.toLowerCase().trim();
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final q = _fold(query.text);
+    final all = <String, String>{
+      for (final e in widget.data.exercises.entries)
+        e.key: localName(context, e.value),
+      ...widget.custom,
+    };
+    final shown = [
+      for (final e in all.entries)
+        if (q.isEmpty ||
+            _fold(e.value).contains(q) ||
+            ((widget.data.exercises[e.key]?['labels'] as Map?)?.values.any(
+                  (l) => ((l as Map)['aliases'] as List? ?? const []).any(
+                    (a) => _fold('$a').contains(q),
+                  ),
+                ) ??
+                false))
+          e,
+    ]..sort((a, b) => _fold(a.value).compareTo(_fold(b.value)));
+    final exact = all.values.any((n) => _fold(n) == q);
+    return SizedBox(
+      height: MediaQuery.of(context).size.height * 0.8,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: query,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: s.searchExercises,
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            if (widget.data.exercises.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Muted(s.noCatalogExercises),
+              ),
+            Expanded(
+              child: ListView(
+                children: [
+                  if (q.isNotEmpty && !exact)
+                    ListTile(
+                      leading: const Icon(Icons.add),
+                      title: Text(s.newExerciseNamed(query.text.trim())),
+                      onTap: () {
+                        final name = query.text.trim();
+                        final taken = {...all.keys};
+                        Navigator.pop(context, (
+                          freshId(name, taken, fallback: 'exercise'),
+                          name,
+                        ));
+                      },
+                    ),
+                  for (final e in shown)
+                    ListTile(
+                      title: Text(e.value),
+                      onTap: () =>
+                          Navigator.pop(context, (e.key, widget.custom[e.key])),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------- set groups
+
+final class _GroupResult {
+  _GroupResult({
+    required this.role,
+    required this.count,
+    required this.restBetween,
+    required this.restAfter,
+    required this.targets,
+  }) : delete = false;
+  _GroupResult.deleted()
+    : role = '',
+      count = 0,
+      restBetween = 0,
+      restAfter = 0,
+      targets = const {},
+      delete = true;
+  final String role;
+  final int count;
+  final int restBetween;
+  final int restAfter;
+  final Map<String, QuantityJson> targets;
+  final bool delete;
+}
+
+final class _GroupSheet extends StatefulWidget {
+  const _GroupSheet({
+    required this.exercise,
+    required this.group,
+    required this.isNew,
+    required this.canDelete,
+    required this.hasNext,
+  });
+  final ExerciseDraft exercise;
+  final SetGroup group;
+  final bool isNew;
+  final bool canDelete;
+  final bool hasNext;
+
+  @override
+  State<_GroupSheet> createState() => _GroupSheetState();
+}
+
+final class _GroupSheetState extends State<_GroupSheet> {
+  late String role = widget.group.role;
+  late final count = TextEditingController(text: '${widget.group.count}');
+  late final rest = TextEditingController(text: '${widget.group.restBetween}');
+  late final restAfter = TextEditingController(
+    text: widget.group.restAfter > 0 ? '${widget.group.restAfter}' : '',
+  );
+
+  /// One override field per target the exercise has (empty = its target).
+  late final overrides = {
+    for (final m in widget.exercise.targets.keys) m: TextEditingController(),
+  };
+  String? problem;
+  bool _filled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_filled) return;
+    _filled = true;
+    final f = Fmt.of(context);
+    for (final e in overrides.entries) {
+      final q = widget.group.targets[e.key];
+      if (q != null) e.value.text = f.number(q['value'], digits: 3);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [count, rest, restAfter, ...overrides.values]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _done() {
+    final s = S.of(context);
+    final locale = Fmt.of(context).locale;
+    final n = int.tryParse(count.text.trim());
+    final r = int.tryParse(rest.text.trim().isEmpty ? '0' : rest.text.trim());
+    final after = int.tryParse(
+      restAfter.text.trim().isEmpty ? '0' : restAfter.text.trim(),
+    );
+    if (n == null || n < 1 || n > 100) {
+      setState(() => problem = s.enterSetCount);
+      return;
+    }
+    if (r == null || r < 0 || after == null || after < 0) {
+      setState(() => problem = s.enterRestSeconds);
+      return;
+    }
+    final targets = <String, QuantityJson>{};
+    for (final e in overrides.entries) {
+      final text = e.value.text.trim();
+      if (text.isEmpty) continue;
+      final base = widget.exercise.targets[e.key]!;
+      final v = parseDecimal(locale, text);
+      if (v == null) {
+        setState(() => problem = s.notANumber(s.metric(e.key)));
+        return;
+      }
+      if (v != '${base['value']}') {
+        targets[e.key] = {'value': v, 'unit': base['unit']};
+      }
+    }
+    Navigator.pop(
+      context,
+      _GroupResult(
+        role: role,
+        count: n,
+        restBetween: r,
+        restAfter: after,
+        targets: targets,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final f = Fmt.of(context);
+    return EntrySheet(
+      title: widget.isNew ? s.addSets : s.editSets,
+      action: s.done,
+      onAction: _done,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: DropdownButtonFormField<String>(
+            isExpanded: true,
+            initialValue: role,
+            decoration: InputDecoration(
+              labelText: s.setRole,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              for (final r in const ['warmup', 'work', 'backoff', 'drop'])
+                DropdownMenuItem(
+                  value: r,
+                  child: Text(
+                    s.role(r).isEmpty
+                        ? r
+                        : '${s.role(r)[0].toUpperCase()}${s.role(r).substring(1)}',
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => role = v ?? 'work'),
+          ),
+        ),
+        CountField(controller: count, label: s.numberOfSets),
+        CountField(controller: rest, label: s.restBetweenSetsSeconds),
+        if (widget.hasNext)
+          CountField(
+            controller: restAfter,
+            label: s.restAfterTheseSeconds,
+            helper: s.restAfterTheseHelp,
+          ),
+        if (overrides.isNotEmpty) ...[
+          Muted(s.overrideTargetsNote),
+          const SizedBox(height: 8),
+          for (final e in overrides.entries)
+            DecimalField(
+              controller: e.value,
+              label: s.metric(e.key == 'load' ? 'mass' : e.key),
+              suffix: '${widget.exercise.targets[e.key]!['unit']}' == 'rep'
+                  ? null
+                  : '${widget.exercise.targets[e.key]!['unit']}',
+              helper: s.exerciseTargetIs(
+                f.number(widget.exercise.targets[e.key]!['value'], digits: 3),
+              ),
+            ),
+        ],
+        if (widget.canDelete)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => Navigator.pop(context, _GroupResult.deleted()),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(s.removeTheseSets),
+            ),
+          ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}
+
+// ---------------------------------------------------------------- small sheets
+
+final class _SupersetSheet extends StatefulWidget {
+  const _SupersetSheet({required this.block});
+  final BlockDraft block;
+
+  @override
+  State<_SupersetSheet> createState() => _SupersetSheetState();
+}
+
+final class _SupersetSheetState extends State<_SupersetSheet> {
+  late final rounds = TextEditingController(text: '${widget.block.rounds}');
+  late final rest = TextEditingController(text: '${widget.block.restBetween}');
+  String? problem;
+
+  @override
+  void dispose() {
+    rounds.dispose();
+    rest.dispose();
+    super.dispose();
+  }
+
+  (int, int)? _values() {
+    final n = int.tryParse(rounds.text.trim());
+    final r = int.tryParse(rest.text.trim().isEmpty ? '0' : rest.text.trim());
+    if (n == null || n < 1 || n > 100 || r == null || r < 0) return null;
+    return (n, r);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.superset,
+      action: s.done,
+      onAction: () {
+        final v = _values();
+        if (v == null) {
+          setState(() => problem = s.enterRounds);
+          return;
+        }
+        Navigator.pop(context, (v.$1, v.$2, false));
+      },
+      children: [
+        Muted(s.supersetNote),
+        const SizedBox(height: 8),
+        CountField(controller: rounds, label: s.rounds),
+        CountField(controller: rest, label: s.restBetweenRoundsSeconds),
+        if (widget.block.exercises.length > 2)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () {
+                final v =
+                    _values() ??
+                    (widget.block.rounds, widget.block.restBetween);
+                Navigator.pop(context, (v.$1, v.$2, true));
+              },
+              icon: const Icon(Icons.delete_outline),
+              label: Text(s.removeLastExercise),
+            ),
+          ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}
+
+final class _SecondsSheet extends StatefulWidget {
+  const _SecondsSheet({required this.title, required this.initial});
+  final String title;
+  final int initial;
+
+  @override
+  State<_SecondsSheet> createState() => _SecondsSheetState();
+}
+
+final class _SecondsSheetState extends State<_SecondsSheet> {
+  late final c = TextEditingController(
+    text: widget.initial > 0 ? '${widget.initial}' : '',
+  );
+  String? problem;
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: widget.title,
+      action: s.done,
+      onAction: () {
+        final text = c.text.trim();
+        final v = int.tryParse(text.isEmpty ? '0' : text);
+        if (v == null || v < 0) {
+          setState(() => problem = s.enterRestSeconds);
+          return;
+        }
+        Navigator.pop(context, v);
+      },
+      children: [
+        CountField(controller: c, label: s.seconds, helper: s.zeroMeansNoRest),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}

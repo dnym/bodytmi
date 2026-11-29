@@ -13,6 +13,7 @@ import 'profile.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'session.dart' show parseDecimal;
 import 'widgets.dart';
+import 'workout_editor.dart';
 
 /// Opens "Start a program" (from the Train tab).
 Future<void> openProgramStart(BuildContext context, {DateTime? clock}) =>
@@ -123,6 +124,7 @@ final class ProgramStartScreen extends StatelessWidget {
                     ],
                   ),
           ),
+          const WorkoutsCard(),
           SectionCard(
             title: S.of(context).blueprints,
             child: d.blueprints.isEmpty

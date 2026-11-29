@@ -1583,4 +1583,86 @@ final class StringsSv extends S {
       'Jämför en utgångsperiod med en period där du gör något annorlunda, t.ex. sömn före och efter en tidigare läggtid.';
   String get helpReviewsBody =>
       'En namngiven samling dagliga mått som du tittar på tillsammans, t.ex. varje söndag.';
+
+  // Workout editor (workout_editor.dart).
+  String secondsShort(int n) => '$n s';
+  String minutesShort(int n) => '$n min';
+  String minutesSeconds(int m, int s) => '$m min $s s';
+  String get yourWorkouts => 'Dina pass';
+  String get noWorkoutsYet =>
+      'Inga pass än. Skapa ett här och lägg sedan in det i ett program.';
+  String get newWorkout => 'Nytt pass';
+  String get editWorkout => 'Redigera pass';
+  String get cannotEditWorkout => 'Kan inte redigeras i appen';
+  String get cannotEditWorkoutBody =>
+      'Det här passet använder strukturer som appens redigerare inte hanterar (t.ex. tidsfönster, AMRAP-block, varianter, enkelsidiga set eller droppset). Att spara det från appen kunde tappa dem, så redigera det med kommandoradsverktyget i stället.';
+  String get ok => 'OK';
+  String get workoutNeedsName => 'Ge passet ett namn.';
+  String get workoutNeedsExercise => 'Lägg till minst en övning.';
+  String workoutSaved(Object revision) => 'Passet sparat (version $revision)';
+  String get workoutNameHint => 't.ex. Överkropp A';
+  String editPublishesRevision(int n) =>
+      'När du sparar publiceras version $n. Program behåller den version de använder tills du uppdaterar dem.';
+  String get workoutEmpty => 'Inga övningar än.';
+  String get addExercise => 'Lägg till övning';
+  String get addSuperset => 'Lägg till superset';
+  String get saveWorkout => 'Spara passet';
+  String get superset => 'Superset';
+  String get moreOptions => 'Fler alternativ';
+  String get moveUp => 'Flytta upp';
+  String get moveDown => 'Flytta ned';
+  String get remove => 'Ta bort';
+  String roundsWithRest(int rounds, String rest) =>
+      '$rounds varv · vila $rest mellan';
+  String get addToSuperset => 'Lägg till övning i superset';
+  String thenRest(String rest) => 'sedan vila $rest';
+  String get addSets => 'Lägg till set';
+  String get editSets => 'Redigera set';
+  String restBeforeNext(String rest) => 'Vila $rest före nästa övning';
+  String get noRestBeforeNext => 'Ingen vila före nästa övning';
+  String get restBeforeNextTitle => 'Vila före nästa övning';
+  String progressesWith(String preset) => 'progression: $preset';
+  String restLower(String rest) => 'vila $rest';
+  String get tapToChoose => 'Tryck för att välja';
+  String get enterReps => 'Ange antal repetitioner.';
+  String get enterWeightTarget => 'Ange vikten.';
+  String get enterDurationSeconds => 'Ange tiden i sekunder.';
+  String get editExercise => 'Redigera övning';
+  String get implementation => 'Variant';
+  String get noEquipment => 'Ingen utrustning';
+  String get repsAndWeight => 'Reps och vikt';
+  String get repsOnly => 'Reps';
+  String get timed => 'Tid';
+  String get workTargetsNote =>
+      'Mål för arbetsseten. Uppvärmning och nedtrappning kan ha egna.';
+  String get durationSeconds => 'Tid (sekunder)';
+  String get startFromLastWeight => 'Börja med vikten från förra gången';
+  String get startFromLastWeightNote =>
+      'Föreslår vikten du använde senast i stället för målet ovan.';
+  String get noFittingPresets =>
+      'Inga progressionsmallar passar de här målen. Program från startkatalogen har egna.';
+  String get noProgression => 'Ingen (du sätter målen)';
+  String get searchExercises => 'Sök eller namnge en ny övning';
+  String get noCatalogExercises =>
+      'Inga övningar i katalogen. Lägg till startkatalogen under Starta ett program, eller skriv ett namn för en egen.';
+  String newExerciseNamed(String name) => 'Ny övning: $name';
+  String get enterSetCount => 'Ange mellan 1 och 100 set.';
+  String get enterRestSeconds => 'Ange vilan i hela sekunder.';
+  String get setRole => 'Typ av set';
+  String get numberOfSets => 'Antal set';
+  String get restBetweenSetsSeconds => 'Vila mellan seten (sekunder)';
+  String get restAfterTheseSeconds => 'Vila efter de här seten (sekunder)';
+  String get restAfterTheseHelp => 'Före nästa grupp set av den här övningen';
+  String get overrideTargetsNote =>
+      'Lämna ett fält tomt för att använda övningens mål.';
+  String exerciseTargetIs(String value) => 'Övningens mål: $value';
+  String get removeTheseSets => 'Ta bort de här seten';
+  String get enterRounds => 'Ange 1–100 varv och vilan i hela sekunder.';
+  String get supersetNote =>
+      'Övningarna görs efter varandra utan vila; vilan kommer efter varje varv.';
+  String get rounds => 'Varv';
+  String get restBetweenRoundsSeconds => 'Vila mellan varven (sekunder)';
+  String get removeLastExercise => 'Ta bort den sista övningen';
+  String get seconds => 'Sekunder';
+  String get zeroMeansNoRest => '0 eller tomt betyder ingen vila';
 }

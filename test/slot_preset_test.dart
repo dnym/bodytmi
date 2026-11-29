@@ -95,6 +95,24 @@ void slotPresetTests() {
           'preset': {'id': 'double-8-12', 'revision': 1},
         },
       );
+      // store list returns every published workout revision.
+      final listed = await run('store list', {});
+      jsonEqual(
+        [
+          for (final r in listed as List)
+            [
+              at(r, ['definition', 'id']),
+              (r as Map)['revision'],
+            ],
+        ],
+        [
+          ['upper-a', 1],
+        ],
+      );
+      jsonEqual(
+        (listed.single as Map)['definition'],
+        at(shown, ['definition']),
+      );
 
       var session =
           await run('store start', {

@@ -35,9 +35,7 @@ void main() {
     await dir.delete(recursive: true);
   });
 
-  testWidgets('training guide: order, optional gyms and links', (
-    tester,
-  ) async {
+  testWidgets('training guide: order, optional gyms and links', (tester) async {
     late ProfileClient profile;
     await tester.runAsync(() async => profile = await ProfileClient.open(path));
     try {
@@ -79,9 +77,7 @@ void main() {
     }
   });
 
-  testWidgets('Swedish guides open without overflow at 360 px', (
-    tester,
-  ) async {
+  testWidgets('Swedish guides open without overflow at 360 px', (tester) async {
     late ProfileClient profile;
     stepsSource = FakeSteps();
     await tester.runAsync(() async => profile = await ProfileClient.open(path));

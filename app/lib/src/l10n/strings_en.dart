@@ -1499,4 +1499,87 @@ final class StringsEn extends S {
       'Compare a baseline period with a period of doing something differently, e.g. sleep before and after an earlier bedtime.';
   String get helpReviewsBody =>
       'A named set of daily measures you look at together, e.g. every Sunday.';
+
+  // Workout editor (workout_editor.dart).
+  String secondsShort(int n) => '$n s';
+  String minutesShort(int n) => '$n min';
+  String minutesSeconds(int m, int s) => '$m min $s s';
+  String get yourWorkouts => 'Your workouts';
+  String get noWorkoutsYet =>
+      'No workouts yet. Make one here, then put it in a program.';
+  String get newWorkout => 'New workout';
+  String get editWorkout => 'Edit workout';
+  String get cannotEditWorkout => 'Not editable in the app';
+  String get cannotEditWorkoutBody =>
+      'This workout uses structures the app editor does not handle (such as time windows, AMRAP blocks, variants, single-side sets or drop-set bouts). Saving it from the app could lose them, so edit it with the command-line tool instead.';
+  String get ok => 'OK';
+  String get workoutNeedsName => 'Give the workout a name.';
+  String get workoutNeedsExercise => 'Add at least one exercise.';
+  String workoutSaved(Object revision) => 'Workout saved (revision $revision)';
+  String get workoutNameHint => 'e.g. Upper A';
+  String editPublishesRevision(int n) =>
+      'Saving publishes revision $n. Programs keep the revision they use until you update them.';
+  String get workoutEmpty => 'No exercises yet.';
+  String get addExercise => 'Add exercise';
+  String get addSuperset => 'Add superset';
+  String get saveWorkout => 'Save workout';
+  String get superset => 'Superset';
+  String get moreOptions => 'More options';
+  String get moveUp => 'Move up';
+  String get moveDown => 'Move down';
+  String get remove => 'Remove';
+  String roundsWithRest(int rounds, String rest) =>
+      '${plural(rounds, "$rounds round", "$rounds rounds")} · rest $rest between';
+  String get addToSuperset => 'Add exercise to superset';
+  String thenRest(String rest) => 'then rest $rest';
+  String get addSets => 'Add sets';
+  String get editSets => 'Edit sets';
+  String restBeforeNext(String rest) => 'Rest $rest before the next exercise';
+  String get noRestBeforeNext => 'No rest before the next exercise';
+  String get restBeforeNextTitle => 'Rest before the next exercise';
+  String progressesWith(String preset) => 'progresses with $preset';
+  String restLower(String rest) => 'rest $rest';
+  String get tapToChoose => 'Tap to choose';
+  String get enterReps => 'Enter the number of reps.';
+  String get enterWeightTarget => 'Enter the weight.';
+  String get enterDurationSeconds => 'Enter the duration in seconds.';
+  String get editExercise => 'Edit exercise';
+  String get implementation => 'Variant';
+  String get noEquipment => 'No equipment';
+  String get repsAndWeight => 'Reps & weight';
+  String get repsOnly => 'Reps';
+  String get timed => 'Time';
+  String get workTargetsNote =>
+      'Targets for the work sets. Warm-ups and back-offs can have their own.';
+  String get durationSeconds => 'Duration (seconds)';
+  String get startFromLastWeight => 'Start from last time\'s weight';
+  String get startFromLastWeightNote =>
+      'Suggests the weight you used the last time instead of the target above.';
+  String get noFittingPresets =>
+      'No progression presets fit these targets. Programs from the starter catalog bring their own.';
+  String get noProgression => 'None (you set the targets)';
+  String get searchExercises => 'Search or name a new exercise';
+  String get noCatalogExercises =>
+      'No exercises in the catalog. Add the starter catalog on Start a program, or type a name for your own.';
+  String newExerciseNamed(String name) => 'New exercise: $name';
+  String get enterSetCount => 'Enter between 1 and 100 sets.';
+  String get enterRestSeconds => 'Enter the rest in whole seconds.';
+  String get setRole => 'Kind of sets';
+  String get numberOfSets => 'Number of sets';
+  String get restBetweenSetsSeconds => 'Rest between sets (seconds)';
+  String get restAfterTheseSeconds => 'Rest after these sets (seconds)';
+  String get restAfterTheseHelp =>
+      'Before the next group of sets of this exercise';
+  String get overrideTargetsNote =>
+      'Leave a field empty to use the exercise\'s target.';
+  String exerciseTargetIs(String value) => 'Exercise target: $value';
+  String get removeTheseSets => 'Remove these sets';
+  String get enterRounds => 'Enter 1–100 rounds and the rest in whole seconds.';
+  String get supersetNote =>
+      'The exercises are done one after another without rest; the rest comes after each round.';
+  String get rounds => 'Rounds';
+  String get restBetweenRoundsSeconds => 'Rest between rounds (seconds)';
+  String get removeLastExercise => 'Remove the last exercise';
+  String get seconds => 'Seconds';
+  String get zeroMeansNoRest => '0 or empty means no rest';
 }
