@@ -120,6 +120,53 @@ void main() {
     expect(decodeWorkout(def).blocks.length, draft.blocks.length);
   });
 
+  test('grid rows write back unchanged, and edits split groups', () {
+    var checked = 0;
+    for (final f in Directory('../examples').listSync()) {
+      if (!f.path.endsWith('.json')) continue;
+      final json = jsonDecode(File(f.path).readAsStringSync());
+      if (json is! Map || json['definition'] is! Map) continue;
+      final Map<String, Object?> def;
+      final WorkoutDraft draft;
+      try {
+        def = stored((json['definition'] as Map).cast());
+        draft = decodeWorkout(def);
+      } on Object {
+        continue;
+      }
+      for (final b in draft.blocks.where((b) => !b.superset)) {
+        setRows(b, rowsOf(b));
+      }
+      expect(stored(encodeWorkout(draft)), def, reason: f.path);
+      checked++;
+    }
+    expect(checked, greaterThan(5));
+
+    // Five work sets; the fourth becomes a back-off at 90 % of the first.
+    final draft = decodeWorkout(example('upper-a.json'));
+    final b = draft.blocks.first;
+    final rows = rowsOf(b);
+    expect(rows.length, b.groups.single.count);
+    rows.last
+      ..role = 'backoff'
+      ..relative = {
+        'mass': {'of': 'firstWork', 'factor': '0.9', 'roundTo': q('2.5', 'kg')},
+      };
+    setRows(b, rows);
+    expect(
+      [for (final g in b.groups) '${g.role}×${g.count}'],
+      ['work×${rows.length - 1}', 'backoff×1'],
+    );
+    final def = stored(encodeWorkout(draft));
+    final again = decodeWorkout(def);
+    expect(rowsOf(again.blocks.first).last.relative.keys, ['mass']);
+    // The first group keeps its identifiers.
+    expect(
+      b.groups.first.id,
+      decodeWorkout(example('upper-a.json')).blocks.first.groups.single.id,
+    );
+  });
+
   test('structures the editor cannot write back are refused', () {
     // Drop sets (bouts), clusters and rest-pause.
     expect(

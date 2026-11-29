@@ -15,6 +15,7 @@ import 'outline_model.dart';
 import 'widgets.dart';
 import 'workout_model.dart';
 
+part 'workout_grid.dart';
 part 'workout_options.dart';
 part 'workout_outline.dart';
 
@@ -786,60 +787,26 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 label: Text(s.addToSuperset),
               ),
             ),
-          ] else ...[
-            for (final (gi, g) in b.groups.indexed)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                leading: const Icon(Icons.repeat, size: 20),
-                title: Text(_groupLine(f, b.exercises.single, g)),
-                subtitle:
-                    gi < b.groups.length - 1 &&
-                        (g.restAfter > 0 || g.restAfterManual)
-                    ? Text(
-                        s.thenRest(
-                          restLabel(
-                            s,
-                            g.restAfter,
-                            g.restAfterMax,
-                            g.restAfterManual,
-                            g.restAfterHard,
-                            g.restAfterFailed,
-                          ),
-                        ),
-                      )
-                    : null,
-                trailing: b.groups.length < 2
-                    ? const Icon(Icons.edit_outlined, size: 20)
-                    : PopupMenuButton<String>(
-                        tooltip: s.moreOptions,
-                        onSelected: (v) => v == 'edit'
-                            ? _editGroup(b, gi)
-                            : setState(
-                                () => _moveGroup(b, gi, v == 'up' ? -1 : 1),
-                              ),
-                        itemBuilder: (_) => [
-                          PopupMenuItem(value: 'edit', child: Text(s.edit)),
-                          if (gi > 0)
-                            PopupMenuItem(value: 'up', child: Text(s.moveUp)),
-                          if (gi < b.groups.length - 1)
-                            PopupMenuItem(
-                              value: 'down',
-                              child: Text(s.moveDown),
-                            ),
-                        ],
-                      ),
-                onTap: () => _editGroup(b, gi),
-              ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                onPressed: () => _editGroup(b, null),
-                icon: const Icon(Icons.add),
-                label: Text(s.addSets),
+          ] else
+            _SetGrid(
+              key: ObjectKey(b),
+              exercise: b.exercises.single,
+              block: b,
+              changed: () => setState(() {}),
+              editRamp: (g) => _editGroup(b, b.groups.indexOf(g)),
+              addWarmups: () => _editGroup(
+                b,
+                null,
+                initial: SetGroup(
+                  id: '',
+                  effortId: '',
+                  role: 'warmup',
+                  ramp: {
+                    'scheme': {'mode': 'percent'},
+                  },
+                ),
               ),
             ),
-          ],
           if (!last) _blockRestTile(b),
         ],
       ),
@@ -923,47 +890,6 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   bool _inStraightBlock(ExerciseDraft e) =>
       draft.blocks.any((x) => !x.superset && x.exercises.single == e);
 
-  String _groupLine(Fmt f, ExerciseDraft e, SetGroup g) {
-    final s = f.s;
-    if (g.ramp case final ramp?) return rampLine(f, ramp, g.restBetween);
-    final targets = {...e.targets, ...g.targets};
-    final reps = g.objectives['reps'] as Map?;
-    if (reps?['mode'] == 'maxEffort') targets.remove('reps');
-    final what = [
-      if (reps?['mode'] == 'maxEffort') s.maxReps,
-      if (reps?['mode'] == 'range')
-        s.repRange(
-          f.number(at(reps, ['minimum', 'value']), digits: 0),
-          f.number(at(reps, ['maximum', 'value']), digits: 0),
-        ),
-      _targets(
-        f,
-        reps?['mode'] == 'range' ? ({...targets}..remove('reps')) : targets,
-      ),
-    ].where((x) => x.isNotEmpty).join(' · ');
-    return [
-      [
-        '${_capital(s.role(g.role))} · ${g.count} × $what',
-        if (g.rpe != null) s.atEffort(effortLabel(s, g.rpe!)),
-      ].join(' '),
-      if (g.eachSide) s.eachSideLower,
-      if (g.count > 1 && g.restBetween > 0)
-        s.restLower(
-          restLabel(
-            s,
-            g.restBetween,
-            g.restBetweenMax,
-            false,
-            g.restBetweenHard,
-            g.restBetweenFailed,
-          ),
-        ),
-    ].join(' · ');
-  }
-
-  static String _capital(String t) =>
-      t.isEmpty ? t : '${t[0].toUpperCase()}${t.substring(1)}';
-
   static String _targets(Fmt f, Map<String, QuantityJson> t) {
     final s = f.s;
     final reps = t['reps'];
@@ -999,24 +925,10 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     });
   }
 
-  /// Moves a set group one place; the rest after it moves with it, and a
-  /// group that becomes last before others gets a rest before the next.
-  void _moveGroup(BlockDraft b, int index, int by) {
-    final g = b.groups.removeAt(index);
-    b.groups.insert(index + by, g);
-    for (final x in b.groups.take(b.groups.length - 1)) {
-      if (x.ramp == null && x.restAfter == 0 && !x.restAfterManual) {
-        x.restAfter = x.restBetween;
-      } else if (x.ramp != null && x.restAfter == 0 && !x.restAfterManual) {
-        x.restAfter = x.restBetween > 0 ? x.restBetween : 120;
-      }
-    }
-  }
-
-  Future<void> _editGroup(BlockDraft b, int? index) async {
+  Future<void> _editGroup(BlockDraft b, int? index, {SetGroup? initial}) async {
     final e = b.exercises.single;
     final g = index == null
-        ? SetGroup(id: '', effortId: '', role: 'work')
+        ? initial ?? SetGroup(id: '', effortId: '', role: 'work')
         : b.groups[index];
     final r = await showModalBottomSheet<_GroupResult>(
       context: context,

@@ -389,6 +389,31 @@ final class WorkoutDefinition {
     }
 
     ramps(plan, false);
+    // Relative targets name a slot target of the same kind, and a set to be
+    // relative to: the slot's first work set or the set before it.
+    final seen = <String>{};
+    final working = {
+      for (final e in plan.nodes.whereType<Effort>())
+        if (e.role == 'work') e.slotId,
+    };
+    for (final o in plan.structuralOccurrences()) {
+      final e = o.activity;
+      if (e is! Effort) continue;
+      for (final entry in e.relative.entries) {
+        final slot = slots.firstWhere((s) => s.id == e.slotId);
+        final target = slot.targets[entry.key];
+        if (target == null || target.dimension != entry.value.roundTo.dimension)
+          invalid(
+            'Relative target ${entry.key} of ${o.id} needs a slot target of '
+            'the same kind.',
+          );
+        if (entry.value.of == 'firstWork' && !working.contains(e.slotId))
+          invalid('${o.id} is relative to a work set its slot does not have.');
+        if (entry.value.of == 'previous' && !seen.contains(e.slotId))
+          invalid('${o.id} is relative to a set before it, and has none.');
+      }
+      seen.add(e.slotId);
+    }
     for (final slotId in ramped) {
       final efforts = plan.nodes.whereType<Effort>().where(
         (e) => e.slotId == slotId,

@@ -1456,6 +1456,21 @@ abstract class S {
   String get deleteUnusedProgramBody;
   String programWasRun(int n);
   String get programFromBlueprint;
+
+  // Set grid.
+  String get restColumn;
+  String get addSet;
+  String get addWarmups;
+  String get gridColumns;
+  String get amrapColumn;
+  String get restAfterThisSet;
+  String cellMode(String mode);
+  String get workFollowsProgression;
+  String get percentOfFirstWork;
+  String get percentOfAbove;
+  String get relativeNote;
+  String get enterPercentOf;
+  String get changeForAllSets;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -558,7 +558,11 @@ final class Commands {
           loadConventions: loadConventionsFromJson(request['loadConventions']),
           gymId: request['gym'] == null ? null : identifier(request, 'gym'),
         );
-        data = const TrainingService().expandWarmups(started).toJson();
+        data = const TrainingService()
+            .applyRelativeTargets(
+              const TrainingService().expandWarmups(started),
+            )
+            .toJson();
       case 'session load-status':
         keys({'session', 'instances'});
         final session = sessionFromJson(request['session']);

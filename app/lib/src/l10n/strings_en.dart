@@ -2011,4 +2011,29 @@ final class StringsEn extends S {
       'It has been run $n ${n == 1 ? 'time' : 'times'}, and its runs keep their history.';
   String get programFromBlueprint =>
       'It was filled in from a blueprint, which keeps track of it.';
+
+  // Set grid.
+  String get restColumn => 'Rest';
+  String get addSet => 'Add set';
+  String get addWarmups => 'Add warm-ups';
+  String get gridColumns => 'Columns';
+  String get amrapColumn => 'AMRAP (as many reps as possible)';
+  String get restAfterThisSet => 'Rest after this set (seconds)';
+  String cellMode(String mode) => switch (mode) {
+    'above' => 'Same as above',
+    'firstWork' => '% of first work set',
+    'previous' => '% of the set above',
+    'range' => 'Rep range',
+    'max' => 'As many as possible',
+    _ => 'Exact',
+  };
+  String get workFollowsProgression =>
+      'Work sets follow progression; make this a back-off or drop set first.';
+  String get percentOfFirstWork => 'Of first work set';
+  String get percentOfAbove => 'Of the set above';
+  String get relativeNote =>
+      'Worked out each time you start the workout, so it follows when the work set goes up.';
+  String get enterPercentOf =>
+      'Enter a percentage above 0 (at most 200) and a positive weight to round to.';
+  String get changeForAllSets => 'Change for all sets';
 }

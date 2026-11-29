@@ -106,17 +106,13 @@ void main() {
       // Edit Upper A: five bench sets become four.
       await tester.ensureVisible(find.text('Upper A').last);
       await tester.tap(find.text('Upper A').last);
-      await waitFor(tester, find.textContaining('Work · 5 ×'));
+      await waitFor(tester, find.text('Add set'));
       await settle();
-      await tester.tap(find.textContaining('Work · 5 ×'));
+      await tester.tap(find.text('5').first); // the fifth set's number
       await settle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Number of sets'),
-        '4',
-      );
-      await tester.tap(find.text('Done'));
+      await tester.tap(find.text('Remove'));
       await settle();
-      expect(find.textContaining('Work · 4 ×'), findsOneWidget);
+      expect(find.text('5'), findsNothing);
       await tester.tap(find.text('Save workout'));
       await waitFor(tester, find.text('Workout saved (revision 2)'));
       final after = await definition('upper-a');
@@ -151,45 +147,65 @@ void main() {
       await tester.tap(find.text('Done'));
       await settle();
       expect(find.text('CABLE CURL'), findsOneWidget);
-      await tester.tap(find.text('Add sets'));
+      // Three sets to start with; the first becomes a 7.5 kg warm-up.
+      await tester.tap(find.text('1').first);
       await settle();
-      await tester.tap(find.text('Work').last);
+      await tester.tap(find.text('Warm-up'));
       await settle();
-      await tester.tap(find.text('Warm-up').last);
+      expect(find.text('W1'), findsOneWidget);
+      await tester.tap(find.text('15').first);
       await settle();
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Number of sets'),
-        '1',
-      );
       await tester.enterText(find.widgetWithText(TextField, 'Weight'), '7.5');
       await tester.tap(find.text('Done'));
       await settle();
-      expect(find.textContaining('Warm-up · 1 ×'), findsOneWidget);
+      expect(find.text('7.5'), findsOneWidget);
 
       // Work sets: 8–12 reps, each side, 90–120 s between them.
-      await tester.tap(find.textContaining('Work · 3 ×'));
+      await tester.tap(find.text('12').last);
       await settle();
-      await tester.tap(find.text('Range'));
+      await tester.tap(find.text('Rep range'));
       await settle();
       await tester.enterText(find.widgetWithText(TextField, 'From'), '8');
       await tester.enterText(find.widgetWithText(TextField, 'To'), '12');
-      await tester.tap(find.text('Each side'));
+      await tester.tap(find.text('Change for all sets'));
+      await tester.tap(find.text('Done'));
+      await settle();
+      expect(find.text('8–12'), findsNWidgets(3));
+      for (final n in ['1', '2']) {
+        await tester.tap(find.text(n).first);
+        await settle();
+        await tester.tap(find.text('Each side'));
+        await settle();
+      }
+      await tester.tap(find.text('2:00').first);
+      await settle();
       await tester.enterText(
-        find.widgetWithText(TextField, 'Rest between sets (seconds)'),
+        find.widgetWithText(TextField, 'Rest after this set (seconds)'),
         '90',
       );
       await tester.enterText(
-        find.widgetWithText(TextField, 'Up to (s)').first,
+        find.widgetWithText(TextField, 'Up to (s)'),
         '120',
       );
+      await tester.tap(find.text('Change for all sets'));
       await tester.tap(find.text('Done'));
       await settle();
-      expect(
-        find.textContaining(
-          '8–12 reps · 15 kg · each side · rest 1 min 30 s–2 min',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text('1:30'), findsNWidgets(2));
+
+      // A back-off set at 90 % of the first work set, worked out at start.
+      await tester.tap(find.text('Add set'));
+      await settle();
+      await tester.tap(find.text('3 ⇆'));
+      await settle();
+      await tester.tap(find.text('Back-off'));
+      await settle();
+      await tester.tap(find.text('15').last);
+      await settle();
+      await tester.tap(find.text('% of first work set'));
+      await settle();
+      await tester.tap(find.text('Done'));
+      await settle();
+      expect(find.text('90 % ¹'), findsOneWidget);
       await tester.tap(find.text('Save workout'));
       await waitFor(tester, find.text('Workout saved (revision 1)'));
 
@@ -213,8 +229,13 @@ void main() {
           (((arms['plan']! as Map)['children']! as List).single
                   as Map)['children']!
               as List;
-      expect(groups.length, 3); // warm-up (placed first), rest, work
-      final work = groups.last as Map;
+      expect(groups.length, 5); // warm-up, rest, work, rest, back-off
+      expect(
+        ((((groups.last as Map)['child'] as Map)['children'] as List).first
+            as Map)['relative'],
+        containsPair('mass', containsPair('of', 'firstWork')),
+      );
+      final work = groups[2] as Map;
       expect(work['restBetweenMaxSeconds'], 120);
       final sides = ((work['child'] as Map)['children'] as List)
           .map((e) => (e as Map)['side'])
@@ -278,9 +299,15 @@ void main() {
       await settle();
       expect(find.text('Redigera pass'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.textContaining('Arbetsset · 5 ×').first);
+      await tester.tap(find.text('1').first);
       await settle();
-      expect(find.text('Antal set'), findsOneWidget);
+      expect(find.text('Duplicera'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tapAt(const Offset(180, 20));
+      await settle();
+      await tester.tap(find.text('2:00').first);
+      await settle();
+      expect(find.text('Ändra för alla set'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Klar'));
       await settle();

@@ -861,7 +861,9 @@ final class StoredTrainingService {
       derivedPlanInput: derivedInput,
       prescriptionOverrides: overridden.records,
     );
-    next = const TrainingService().expandWarmups(next);
+    next = const TrainingService().applyRelativeTargets(
+      const TrainingService().expandWarmups(next),
+    );
     if (derivedInput != null) {
       validateDerivedPlanReferences(
         [...await repository.sessions(), next],

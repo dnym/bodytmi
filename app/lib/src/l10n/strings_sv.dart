@@ -2095,4 +2095,29 @@ final class StringsSv extends S {
       'Det har körts $n ${n == 1 ? 'gång' : 'gånger'}, och körningarna behåller sin historik.';
   String get programFromBlueprint =>
       'Det fylldes i från en mall, som håller reda på det.';
+
+  // Set grid.
+  String get restColumn => 'Vila';
+  String get addSet => 'Lägg till set';
+  String get addWarmups => 'Lägg till uppvärmning';
+  String get gridColumns => 'Kolumner';
+  String get amrapColumn => 'AMRAP (så många reps som möjligt)';
+  String get restAfterThisSet => 'Vila efter detta set (sekunder)';
+  String cellMode(String mode) => switch (mode) {
+    'above' => 'Samma som ovan',
+    'firstWork' => '% av första arbetssetet',
+    'previous' => '% av setet ovan',
+    'range' => 'Repintervall',
+    'max' => 'Så många som möjligt',
+    _ => 'Exakt',
+  };
+  String get workFollowsProgression =>
+      'Arbetsset följer progressionen; gör detta till ett nedtrappnings- eller dropset först.';
+  String get percentOfFirstWork => 'Av första arbetssetet';
+  String get percentOfAbove => 'Av setet ovan';
+  String get relativeNote =>
+      'Räknas ut varje gång du startar passet, så det följer med när arbetssetet ökar.';
+  String get enterPercentOf =>
+      'Ange en procentsats över 0 (högst 200) och en positiv vikt att avrunda till.';
+  String get changeForAllSets => 'Ändra för alla set';
 }

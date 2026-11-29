@@ -53,7 +53,14 @@ sealed class Activity {
           'side',
           'settings',
           'rpe',
+          'relative',
         });
+        if (json.containsKey('relative')) {
+          final base = fromJson({...json}..remove('relative'), depth);
+          return (base as Effort).withRelative(
+            relativeTargetsFromJson(json['relative']),
+          );
+        }
         if (json.containsKey('rpe')) {
           final base = fromJson({...json}..remove('rpe'), depth);
           return (base as Effort).withTargetRpe(targetRpeFromJson(json['rpe']));
@@ -437,6 +444,72 @@ Activity resolveVariantActivity(
   }
 }
 
+/// A target taken from another set of the same slot at session start: a
+/// share ([factor]) of the first work set or of the set just before, rounded
+/// down to the bound instance's settings, else to [roundTo].
+final class RelativeTarget {
+  RelativeTarget(this.of, this.factor, this.roundTo) {
+    if (of != 'firstWork' && of != 'previous')
+      invalid('A relative target is of firstWork or previous.');
+    if (factor.compareTo(Decimal.zero) <= 0 ||
+        factor.compareTo(Decimal.parse('2')) > 0)
+      invalid('A relative factor is above 0 and at most 2.');
+    if (roundTo.value.compareTo(Decimal.zero) <= 0)
+      invalid('A relative target rounds to a positive step.');
+  }
+  factory RelativeTarget.fromJson(Object? input) {
+    final j = jsonObject(input, 'relative target');
+    checkKeys(j, {'of', 'factor', 'roundTo'});
+    return RelativeTarget(
+      requiredString(j, 'of'),
+      Decimal.parse(requiredString(j, 'factor')),
+      Quantity.fromJson(j['roundTo']),
+    );
+  }
+
+  /// `firstWork` or `previous`.
+  final String of;
+  final Decimal factor;
+  final Quantity roundTo;
+
+  /// [factor] × [reference], rounded down by [lower] when it gives a
+  /// setting, else to [roundTo] in its unit.
+  Quantity resolve(
+    Quantity reference, {
+    Quantity? Function(Quantity target)? lower,
+  }) {
+    if (reference.dimension != roundTo.dimension)
+      invalid('A relative target rounds in the dimension of its reference.');
+    final exact = reference.value * factor;
+    final setting = lower?.call(
+      Quantity(exact.toString(), reference.unit.name),
+    );
+    if (setting != null) return setting;
+    final n = exact.floorDivide(roundTo.value);
+    return Quantity(
+      (Decimal.parse(roundTo.enteredValue) * Decimal.parse('$n')).toString(),
+      roundTo.enteredUnit.name,
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+    'of': of,
+    'factor': factor.toString(),
+    'roundTo': {
+      'value': roundTo.enteredValue,
+      'unit': roundTo.enteredUnit.name,
+    },
+  };
+}
+
+Map<String, RelativeTarget> relativeTargetsFromJson(Object? input) {
+  final j = jsonObject(input, 'relative');
+  return {
+    for (final e in j.entries)
+      identifier({'metric': e.key}, 'metric'): RelativeTarget.fromJson(e.value),
+  };
+}
+
 /// A target effort: RPE from 1 to 10 in half points.
 Decimal targetRpeFromJson(Object? value) {
   if (value is! String) invalid('Effort rpe is a decimal string.');
@@ -454,7 +527,8 @@ final class Effort extends Activity {
       maxEffortMetrics = const {},
       criteria = const {},
       settings = const {},
-      targetRpe = null;
+      targetRpe = null,
+      relative = const {};
   const Effort._all(
     super.id,
     this.slotId,
@@ -465,6 +539,7 @@ final class Effort extends Activity {
     this.criteria,
     this.settings,
     this.targetRpe,
+    this.relative,
   );
 
   /// The same effort with authored categorical settings overriding its
@@ -479,6 +554,7 @@ final class Effort extends Activity {
     criteria,
     sortedSettings(settings),
     targetRpe,
+    relative,
   );
 
   /// The same effort with a target effort (RPE on the 0–10 scale, where
@@ -493,7 +569,37 @@ final class Effort extends Activity {
     criteria,
     settings,
     rpe,
+    relative,
   );
+
+  /// The same effort with targets taken, at session start, from another set
+  /// of its slot (metric → relation).
+  Effort withRelative(Map<String, RelativeTarget> relative) {
+    if (relative.isEmpty) invalid('Relative targets cannot be empty.');
+    if (role == 'work')
+      invalid(
+        'Work sets are moved by progression; only warm-up, back-off and drop '
+        'sets take relative targets.',
+      );
+    if (relative.keys.any(targets.containsKey))
+      invalid('A metric cannot have both a target and a relative target.');
+    return Effort._all(
+      id,
+      slotId,
+      role,
+      side,
+      targets,
+      maxEffortMetrics,
+      criteria,
+      settings,
+      targetRpe,
+      Map.unmodifiable(relative),
+    );
+  }
+
+  /// Targets worked out at session start from another set (metric →
+  /// relation), after progression and overrides.
+  final Map<String, RelativeTarget> relative;
 
   /// The target effort as RPE 1–10 in half points, else null.
   final Decimal? targetRpe;
@@ -525,7 +631,8 @@ final class Effort extends Activity {
        maxEffortMetrics = const {},
        criteria = const {},
        settings = const {},
-       targetRpe = null {
+       targetRpe = null,
+       relative = const {} {
     if (targets.isEmpty) invalid('Effort target overrides cannot be empty.');
   }
   Effort.withObjectives(
@@ -539,7 +646,8 @@ final class Effort extends Activity {
        maxEffortMetrics = Set.unmodifiable(metrics),
        criteria = const {},
        settings = const {},
-       targetRpe = null {
+       targetRpe = null,
+       relative = const {} {
     if (metrics.isEmpty || metrics.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in metrics) identifier({'metric': key}, 'metric');
@@ -567,7 +675,8 @@ final class Effort extends Activity {
          ),
        ),
        settings = const {},
-       targetRpe = null {
+       targetRpe = null,
+       relative = const {} {
     if (objectives.isEmpty || objectives.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in objectives.keys) identifier({'metric': key}, 'metric');
@@ -629,6 +738,8 @@ final class Effort extends Activity {
     if (side != null) 'side': side,
     if (settings.isNotEmpty) 'settings': settings,
     if (targetRpe != null) 'rpe': targetRpe.toString(),
+    if (relative.isNotEmpty)
+      'relative': {for (final e in relative.entries) e.key: e.value.toJson()},
     if (targets.isNotEmpty) 'targets': metricsToJson(targets),
     if (maxEffortMetrics.isNotEmpty || criteria.isNotEmpty)
       'objectives': objectivesJson,

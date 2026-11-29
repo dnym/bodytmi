@@ -197,6 +197,110 @@ final class TrainingService {
     );
   }
 
+  /// The highest setting of the slot's bound instance not above a target,
+  /// or null when the slot has no instance with settings.
+  static Quantity? Function(Quantity)? _lowerSetting(
+    TrainingSession session,
+    String slotId,
+  ) {
+    final instance = session.loadInputs[slotId]?.instance?.snapshot;
+    if (instance == null ||
+        (instance.scale != null) == (instance.loading != null))
+      return null;
+    final positions = [
+      for (final t in instancePositions(instance).ticks) t.quantity,
+    ];
+    return (target) => positions
+        .where((p) => p.compareTo(target) <= 0)
+        .fold<Quantity?>(
+          null,
+          (best, p) => best == null || p.compareTo(best) > 0 ? p : best,
+        );
+  }
+
+  /// Works out relative targets (a share of the first work set or of the
+  /// set before) from the suggestions as they now stand, in plan order so
+  /// chains follow. Program overrides and derived plans that set the same
+  /// metric win. Run once, at start, after progression and warm-ups.
+  TrainingSession applyRelativeTargets(TrainingSession session) {
+    final efforts = {
+      for (final o in session.definition.plan.occurrences())
+        if (o.activity case final Effort e when e.relative.isNotEmpty) o.id: e,
+    };
+    if (efforts.isEmpty) return session;
+    final fixed = <String>{
+      for (final r in session.prescriptionOverrides)
+        for (final a in r.applied) '${a.setId}\u0000${r.metric}',
+      if (session.derivedPlanInput case final input?)
+        for (final b in DerivedWorkoutPlan.fromJson(
+          input.snapshot['plan'],
+        ).bindings)
+          '${b['occurrenceId']}\u0000${b['metric']}',
+    };
+    final sets = [...session.sets];
+    final firstWork = <String, TrainingSet>{};
+    final previous = <String, TrainingSet>{};
+    for (var i = 0; i < sets.length; i++) {
+      var set = sets[i];
+      final effort = efforts[set.id];
+      if (effort != null) {
+        final suggested = {...set.suggested};
+        for (final entry in effort.relative.entries) {
+          if (fixed.contains('${set.id}\u0000${entry.key}')) continue;
+          final reference = entry.value.of == 'firstWork'
+              ? firstWork[set.slotId]
+              : previous[set.slotId];
+          final value = reference?.suggested[entry.key];
+          if (value == null) continue;
+          suggested[entry.key] = entry.value.resolve(
+            value,
+            lower: _lowerSetting(session, set.slotId),
+          );
+        }
+        set = TrainingSet(
+          id: set.id,
+          slotId: set.slotId,
+          role: set.role,
+          ordinal: set.ordinal,
+          suggested: suggested,
+          sources: {
+            for (final e in set.sources.entries)
+              if (!effort.relative.containsKey(e.key)) e.key: e.value,
+          },
+          maxEffortMetrics: set.maxEffortMetrics,
+          criteria: set.criteria,
+          settings: set.settings,
+          actualSettings: set.actualSettings,
+        );
+        sets[i] = set;
+      }
+      if (set.role == 'work') firstWork.putIfAbsent(set.slotId, () => set);
+      previous[set.slotId] = set;
+    }
+    return TrainingSession(
+      id: session.id,
+      revision: session.revision,
+      startedAt: session.startedAt,
+      startOffsetMinutes: session.startOffsetMinutes,
+      finishOffsetMinutes: session.finishOffsetMinutes,
+      endedAt: session.endedAt,
+      sets: sets,
+      extraSets: session.extraSets,
+      status: session.status,
+      finishedAt: session.finishedAt,
+      contentVersion: session.contentVersion,
+      bodyMassInputs: session.bodyMassInputs,
+      initialBodyMassOverrides: session.initialBodyMassOverrides,
+      derivedPlanInput: session.derivedPlanInput,
+      prescriptionOverrides: session.prescriptionOverrides,
+      loadInputs: session.loadInputs,
+      variantSelections: session.variantSelections,
+      warmupRamps: session.warmupRamps,
+      gymId: session.gymId,
+      gymSetupNotes: session.gymSetupNotes,
+    );
+  }
+
   /// Generates the session's warm-up sets from its first work sets as
   /// they now stand (after progression, overrides and derived plans), and
   /// freezes them. Weights round down to what the slot's bound instance
@@ -215,25 +319,9 @@ final class TrainingService {
           .firstOrNull;
       final mass = work?.suggested[rampMetrics(slot).mass];
       if (mass == null) continue;
-      final instance = session.loadInputs[ramp.slotId]?.instance?.snapshot;
-      List<Quantity>? positions;
-      if (instance != null &&
-          (instance.scale != null) != (instance.loading != null)) {
-        positions = [
-          for (final t in instancePositions(instance).ticks) t.quantity,
-        ];
-      }
       final steps = ramp.steps(
         mass,
-        lower: positions == null
-            ? null
-            : (target) => positions!
-                  .where((p) => p.compareTo(target) <= 0)
-                  .fold<Quantity?>(
-                    null,
-                    (best, p) =>
-                        best == null || p.compareTo(best) > 0 ? p : best,
-                  ),
+        lower: _lowerSetting(session, ramp.slotId),
       );
       if (steps.isNotEmpty) ramps[ramp.id] = steps;
     }

@@ -103,7 +103,9 @@ final class SetGroup {
     this.rightFirst = false,
     this.rpe,
     this.ramp,
-  }) : targets = targets ?? {},
+    Map<String, Object?>? relative,
+  }) : relative = relative ?? {},
+       targets = targets ?? {},
        objectives = objectives ?? {},
        sideEffortIds = sideEffortIds ?? [];
 
@@ -120,6 +122,10 @@ final class SetGroup {
 
   /// The target effort as RPE ("8"; RPE 10 = 0 reps in reserve), else null.
   String? rpe;
+
+  /// Targets taken at session start from another set (metric → `{of:
+  /// firstWork|previous, factor, roundTo}`), as published.
+  Map<String, Object?> relative;
 
   /// A generated warm-up ramp instead of fixed sets: the warm-up node's
   /// `scheme`, `roundTo` and `restSeconds` (sets follow the day's first
@@ -149,6 +155,7 @@ final class SetGroup {
     rightFirst: rightFirst,
     rpe: rpe,
     ramp: ramp == null ? null : {...ramp!},
+    relative: {...relative},
   );
 
   /// Decoded from a bare effort (no repeat); kept bare while count is 1.
@@ -515,6 +522,7 @@ SetGroup? _group(Map<String, Object?> node) {
     sideEffortIds: [for (final e in sides ?? const []) '${e['id']}'],
     rightFirst: sides != null && sides.first['side'] == 'right',
     rpe: effort['rpe'] as String?,
+    relative: {...((effort['relative'] as Map?) ?? const {}).cast()},
   );
 }
 
@@ -655,6 +663,7 @@ Map<String, Object?> _effort(
   Map<String, Object?> objectives = const {},
   String? side,
   String? rpe,
+  Map<String, Object?> relative = const {},
 ]) => {
   'id': id,
   'type': 'effort',
@@ -662,6 +671,7 @@ Map<String, Object?> _effort(
   'role': role,
   'side': ?side,
   'rpe': ?rpe,
+  if (relative.isNotEmpty) 'relative': {...relative},
   if (targets.isNotEmpty)
     'targets': {
       for (final e in targets.entries) e.key: {...e.value},
@@ -695,6 +705,7 @@ Map<String, Object?> _groupNode(SetGroup g, String slot) {
             g.objectives,
             side,
             g.rpe,
+            g.relative,
           ),
       ],
     };
@@ -707,6 +718,7 @@ Map<String, Object?> _groupNode(SetGroup g, String slot) {
       g.objectives,
       null,
       g.rpe,
+      g.relative,
     );
     if (g.bare && g.count == 1) return child;
   }
@@ -952,4 +964,211 @@ BlockDraft duplicateBlock(BlockDraft b, Set<String> taken) {
     ..restAfterFailed = b.restAfterFailed
     ..restAfterManual = b.restAfterManual
     ..restAfterFollows = b.restAfterFollows;
+}
+
+// ------------------------------------------------------------------ grid
+
+/// A rest after a set: seconds (0 = none), range end, until ready, and the
+/// lengths after a hard or failed set.
+typedef RowRest = ({
+  int seconds,
+  int? max,
+  bool manual,
+  int? hard,
+  int? failed,
+});
+
+const RowRest noRowRest = (
+  seconds: 0,
+  max: null,
+  manual: false,
+  hard: null,
+  failed: null,
+);
+
+/// One row of the set grid: one set (or, for generated warm-ups, the whole
+/// ramp) with the rest after it.
+final class SetRow {
+  SetRow({
+    required this.role,
+    Map<String, QuantityJson>? targets,
+    Map<String, Object?>? objectives,
+    Map<String, Object?>? relative,
+    this.rpe,
+    this.eachSide = false,
+    this.rightFirst = false,
+    this.rest = noRowRest,
+    this.ramp,
+    this.source,
+  }) : targets = targets ?? {},
+       objectives = objectives ?? {},
+       relative = relative ?? {};
+
+  String role;
+  Map<String, QuantityJson> targets;
+  Map<String, Object?> objectives;
+  Map<String, Object?> relative;
+  String? rpe;
+  bool eachSide, rightFirst;
+  RowRest rest;
+
+  /// Generated warm-ups (the ramp's fields), shown as one row.
+  Map<String, Object?>? ramp;
+
+  /// The set group the row came from, whose identifiers it keeps.
+  SetGroup? source;
+
+  SetRow copy() => SetRow(
+    role: role,
+    targets: {
+      for (final e in targets.entries) e.key: {...e.value},
+    },
+    objectives: {...objectives},
+    relative: {...relative},
+    rpe: rpe,
+    eachSide: eachSide,
+    rightFirst: rightFirst,
+    rest: rest,
+    ramp: ramp == null ? null : {...ramp!},
+    source: source,
+  );
+
+  /// Rows with the same content can share one set group.
+  String get content => _canonical({
+    'role': role,
+    'targets': targets,
+    'objectives': objectives,
+    'relative': relative,
+    'rpe': rpe,
+    'eachSide': eachSide,
+    'rightFirst': rightFirst,
+  });
+}
+
+String _canonical(Object? v) => switch (v) {
+  Map m =>
+    '{${(m.keys.map((k) => '$k').toList()..sort()).map((k) => '$k:${_canonical(m[k])}').join(',')}}',
+  List l => '[${l.map(_canonical).join(',')}]',
+  _ => '$v',
+};
+
+/// The grid rows of a straight block: one per set, one per generated
+/// warm-up ramp.
+List<SetRow> rowsOf(BlockDraft b) => [
+  for (final g in b.groups)
+    if (g.ramp != null)
+      SetRow(
+        role: 'warmup',
+        ramp: {...g.ramp!, 'restSeconds': g.restBetween},
+        rest: (
+          seconds: g.restAfter,
+          max: g.restAfterMax,
+          manual: g.restAfterManual,
+          hard: null,
+          failed: null,
+        ),
+        source: g,
+      )
+    else
+      for (var k = 0; k < g.count; k++)
+        SetRow(
+          role: g.role,
+          targets: {
+            for (final e in g.targets.entries) e.key: {...e.value},
+          },
+          objectives: {...g.objectives},
+          relative: {...g.relative},
+          rpe: g.rpe,
+          eachSide: g.eachSide,
+          rightFirst: g.rightFirst,
+          rest: k < g.count - 1
+              ? (
+                  seconds: g.restBetween,
+                  max: g.restBetweenMax,
+                  manual: false,
+                  hard: g.restBetweenHard,
+                  failed: g.restBetweenFailed,
+                )
+              : (
+                  seconds: g.restAfter,
+                  max: g.restAfterMax,
+                  manual: g.restAfterManual,
+                  hard: g.restAfterHard,
+                  failed: g.restAfterFailed,
+                ),
+          source: g,
+        ),
+];
+
+/// Writes grid rows back into [b]'s set groups: consecutive rows from the
+/// same group with the same content and rests stay one group (keeping its
+/// identifiers); anything else becomes its own group.
+void setRows(BlockDraft b, List<SetRow> rows) {
+  final groups = <SetGroup>[];
+  final used = <SetGroup>{};
+  var i = 0;
+  while (i < rows.length) {
+    final first = rows[i];
+    var end = i + 1;
+    if (first.ramp == null) {
+      while (end < rows.length &&
+          rows[end].ramp == null &&
+          // Published groups keep their shape; groups made while editing
+          // merge freely.
+          (rows[end].source == first.source ||
+              (rows[end].source?.id ?? '') == '') &&
+          rows[end].content == first.content &&
+          !rows[end - 1].rest.manual &&
+          rows[end - 1].rest == first.rest) {
+        end++;
+      }
+    }
+    final run = rows.sublist(i, end);
+    final last = run.last;
+    final source = first.source;
+    final g = source != null && used.add(source)
+        ? source
+        : SetGroup(id: '', effortId: '');
+    if (!identical(g, source)) g.sideEffortIds.clear();
+    if (first.ramp case final ramp?) {
+      g
+        ..role = 'warmup'
+        ..count = 1
+        ..ramp = ({...ramp}..remove('restSeconds'))
+        ..restBetween = (ramp['restSeconds'] as int?) ?? 0;
+    } else {
+      final between = run.length > 1 ? first.rest : null;
+      g
+        ..ramp = null
+        ..role = first.role
+        ..count = run.length
+        ..targets = {
+          for (final e in first.targets.entries) e.key: {...e.value},
+        }
+        ..objectives = {...first.objectives}
+        ..relative = {...first.relative}
+        ..rpe = first.rpe
+        ..eachSide = first.eachSide
+        ..rightFirst = first.rightFirst;
+      if (between != null) {
+        g
+          ..restBetween = between.seconds
+          ..restBetweenMax = between.max
+          ..restBetweenHard = between.hard
+          ..restBetweenFailed = between.failed;
+      }
+    }
+    g
+      ..restAfter = last.rest.seconds
+      ..restAfterMax = last.rest.max
+      ..restAfterManual = last.rest.manual
+      ..restAfterHard = last.rest.hard
+      ..restAfterFailed = last.rest.failed;
+    groups.add(g);
+    i = end;
+  }
+  b.groups
+    ..clear()
+    ..addAll(groups);
+  if (b.groups.length > 1) b.wrapped = true;
 }

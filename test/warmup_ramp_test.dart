@@ -191,6 +191,109 @@ void warmupRampTests() {
     );
   });
 
+  test('back-off and drop sets follow the work set live', () {
+    WorkoutDefinition workout(String work, {Map<String, Object?>? drop}) =>
+        WorkoutDefinition.fromJson({
+          'id': 'bench',
+          'name': 'Bench',
+          'slots': [
+            {
+              'id': 'bench',
+              'exercise': 'bench-press',
+              'implementation': 'barbell',
+              'targets': {
+                'mass': _kg(work),
+                'reps': {'value': '5', 'unit': 'rep'},
+              },
+            },
+          ],
+          'plan': {
+            'id': 'workout',
+            'type': 'sequence',
+            'children': [
+              {
+                'id': 'sets',
+                'type': 'repeat',
+                'count': 2,
+                'child': {'id': 'set', 'type': 'effort', 'slot': 'bench'},
+              },
+              {
+                'id': 'backoff',
+                'type': 'effort',
+                'slot': 'bench',
+                'role': 'backoff',
+                'relative': {
+                  'mass': {
+                    'of': 'firstWork',
+                    'factor': '0.9',
+                    'roundTo': _kg('2.5'),
+                  },
+                },
+              },
+              drop ??
+                  {
+                    'id': 'drop',
+                    'type': 'effort',
+                    'slot': 'bench',
+                    'role': 'drop',
+                    'relative': {
+                      'mass': {
+                        'of': 'previous',
+                        'factor': '0.8',
+                        'roundTo': _kg('2.5'),
+                      },
+                    },
+                  },
+            ],
+          },
+        });
+    List<String> masses(String work) {
+      final s = const TrainingService().applyRelativeTargets(
+        const TrainingService().start(
+          sessionId: 's',
+          revision: WorkoutRevision.publish(workout(work)),
+          startedAt: instant(1),
+        ),
+      );
+      jsonEqual(sessionFromJson(s.toJson()).toJson(), s.toJson());
+      return [for (final x in s.sets) x.suggested['mass']!.enteredValue];
+    }
+
+    // 90 % of 100 = 90; 80 % of 90 = 72, rounded down to 70.
+    jsonEqual(masses('100'), ['100', '100', '90', '70']);
+    // The work set moves; the back-off and drop follow.
+    jsonEqual(masses('110'), ['110', '110', '97.5', '77.5']);
+    // Work sets are moved by progression, not relative targets.
+    rejects(
+      () => workout(
+        '100',
+        drop: {
+          'id': 'extra',
+          'type': 'effort',
+          'slot': 'bench',
+          'relative': {
+            'mass': {'of': 'previous', 'factor': '0.8', 'roundTo': _kg('2.5')},
+          },
+        },
+      ),
+    );
+    // Only kinds the slot has.
+    rejects(
+      () => workout(
+        '100',
+        drop: {
+          'id': 'drop',
+          'type': 'effort',
+          'slot': 'bench',
+          'role': 'drop',
+          'relative': {
+            'reps': {'of': 'previous', 'factor': '0.8', 'roundTo': _kg('2.5')},
+          },
+        },
+      ),
+    );
+  });
+
   test('stored starts generate warm-ups from the progressed weight', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-ramp-');
     final store = await TrainingStore.open('${dir.path}/db.sqlite');
