@@ -1978,4 +1978,23 @@ final class StringsSv extends S {
   };
   String get endSet => 'Avsluta setet';
   String get setEnded => 'Setet avslutat';
+
+  // New progression preset (workout_options.dart).
+  String get newProgression => 'Ny progression';
+  String get newProgressionEllipsis => 'Ny progression…';
+  String get doubleNote =>
+      'Dubbel progression: varje pass en rep till på varje set. När alla set når toppen av intervallet ökar vikten och repsen börjar om längst ned. Du godkänner eller avböjer varje ändring efter passet.';
+  String doubleName(String low, String high, String step) =>
+      'Dubbel $low–$high reps, +$step';
+  String get weightStep => 'Viktökning';
+  String get enterWeightStep => 'Ange hur mycket vikten ökar.';
+  String get deloadAfterLabel => 'Avlasta efter';
+  String get deloadAfterHelp => 'misslyckade pass i rad';
+  String get deloadPercentLabel => 'Minska med';
+  String get enterDeload =>
+      'Ange misslyckade pass före avlastning och procentsatsen (0–100).';
+  String get maximumWeight => 'Maxvikt (valfritt)';
+  String get maximumWeightHelp =>
+      'Vikten går aldrig över detta, t.ex. den tyngsta hanteln';
+  String get progressionName => 'Namn (valfritt)';
 }

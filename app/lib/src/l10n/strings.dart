@@ -1369,6 +1369,21 @@ abstract class S {
   String tempoPhaseName(String id);
   String get endSet;
   String get setEnded;
+
+  // New progression preset (workout_options.dart).
+  String get newProgression;
+  String get newProgressionEllipsis;
+  String get doubleNote;
+  String doubleName(String low, String high, String step);
+  String get weightStep;
+  String get enterWeightStep;
+  String get deloadAfterLabel;
+  String get deloadAfterHelp;
+  String get deloadPercentLabel;
+  String get enterDeload;
+  String get maximumWeight;
+  String get maximumWeightHelp;
+  String get progressionName;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

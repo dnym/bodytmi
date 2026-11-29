@@ -1894,4 +1894,23 @@ final class StringsEn extends S {
   };
   String get endSet => 'End set';
   String get setEnded => 'Set ended';
+
+  // New progression preset (workout_options.dart).
+  String get newProgression => 'New progression';
+  String get newProgressionEllipsis => 'New progression…';
+  String get doubleNote =>
+      'Double progression: each session, one more rep on every set. When every set reaches the top of the range, the weight goes up and reps start again at the bottom. You accept or decline each change after the workout.';
+  String doubleName(String low, String high, String step) =>
+      'Double $low–$high reps, +$step';
+  String get weightStep => 'Weight step';
+  String get enterWeightStep => 'Enter how much the weight goes up.';
+  String get deloadAfterLabel => 'Deload after';
+  String get deloadAfterHelp => 'failed sessions in a row';
+  String get deloadPercentLabel => 'Deload by';
+  String get enterDeload =>
+      'Enter the failed sessions before a deload and its percentage (0–100).';
+  String get maximumWeight => 'Maximum weight (optional)';
+  String get maximumWeightHelp =>
+      'The weight never goes above this, e.g. the heaviest dumbbell';
+  String get progressionName => 'Name (optional)';
 }

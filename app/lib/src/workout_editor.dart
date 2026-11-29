@@ -1188,6 +1188,42 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           ],
           onChanged: (v) => setState(() => preset = v),
         ),
+        if (kind == TargetKind.repsWeight)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () async {
+                final row = await showModalBottomSheet<Map<String, Object?>>(
+                  context: context,
+                  isScrollControlled: true,
+                  builder: (_) => _PresetSheet(
+                    massKey: massKey,
+                    unit: unit,
+                    taken: widget.data.presets.keys.toSet(),
+                  ),
+                );
+                if (row == null) return;
+                final id = '${at(row, ['preset', 'id'])}';
+                final low = int.parse(
+                  '${at(row, ['preset', 'rule', 'lower', 'value'])}',
+                );
+                final high = int.parse(
+                  '${at(row, ['preset', 'rule', 'upper', 'value'])}',
+                );
+                setState(() {
+                  widget.data.presets[id] = row;
+                  preset = id;
+                  // Start inside the range: at its bottom unless already in.
+                  final now = int.tryParse(reps.text.trim());
+                  if (now == null || now < low || now > high) {
+                    reps.text = '$low';
+                  }
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: Text(s.newProgressionEllipsis),
+            ),
+          ),
         if (problem != null) ProblemText(problem!),
       ],
     );

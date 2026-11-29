@@ -512,3 +512,187 @@ final class _LeverSheetState extends State<_LeverSheet> {
     );
   }
 }
+
+/// A new double-progression preset: reps go up by one per session within
+/// a range; when every set reaches the top, the weight goes up and reps go
+/// back to the bottom. Publishes it and returns its `preset list` row.
+final class _PresetSheet extends StatefulWidget {
+  const _PresetSheet({
+    required this.massKey,
+    required this.unit,
+    required this.taken,
+  });
+  final String massKey;
+  final String unit;
+  final Set<String> taken;
+
+  @override
+  State<_PresetSheet> createState() => _PresetSheetState();
+}
+
+final class _PresetSheetState extends State<_PresetSheet> {
+  final low = TextEditingController(text: '8');
+  final high = TextEditingController(text: '12');
+  late final step = TextEditingController(
+    text: widget.unit == 'lb' ? '5' : '2.5',
+  );
+  final after = TextEditingController(text: '3');
+  final percent = TextEditingController(text: '10');
+  final maximum = TextEditingController();
+  final name = TextEditingController();
+  String? problem;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // The suggested name follows the range and step as they are typed.
+    for (final c in [low, high, step]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [low, high, step, after, percent, maximum, name]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _defaultName(S s) => s.doubleName(
+    low.text.trim(),
+    high.text.trim(),
+    '${step.text.trim()} ${widget.unit}',
+  );
+
+  Future<void> _save() async {
+    final s = S.of(context);
+    final locale = Fmt.of(context).locale;
+    final lo = int.tryParse(low.text.trim());
+    final hi = int.tryParse(high.text.trim());
+    final by = parseDecimal(locale, step.text.trim());
+    final n = int.tryParse(after.text.trim());
+    final pct = parseDecimal(locale, percent.text.trim());
+    final max = maximum.text.trim().isEmpty
+        ? null
+        : parseDecimal(locale, maximum.text.trim());
+    if (lo == null || hi == null || lo < 1 || hi <= lo) {
+      setState(() => problem = s.enterRepRange);
+      return;
+    }
+    if (by == null || (double.tryParse(by) ?? 0) <= 0) {
+      setState(() => problem = s.enterWeightStep);
+      return;
+    }
+    if (n == null || n < 1 || pct == null) {
+      setState(() => problem = s.enterDeload);
+      return;
+    }
+    if (maximum.text.trim().isNotEmpty && max == null) {
+      setState(() => problem = s.enterWeightTarget);
+      return;
+    }
+    final title = name.text.trim().isEmpty ? _defaultName(s) : name.text.trim();
+    final profile = ProfileScope.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => busy = true);
+    try {
+      final row = await profile.write<Map<String, Object?>>('preset publish', {
+        'preset': {
+          'id': freshId(title, widget.taken, fallback: 'progression'),
+          'name': title,
+          'ruleType': 'double',
+          'rule': {
+            'objective': 'reps',
+            'lever': widget.massKey,
+            'lower': {'value': '$lo', 'unit': 'rep'},
+            'upper': {'value': '$hi', 'unit': 'rep'},
+            'objectiveStep': {'value': '1', 'unit': 'rep'},
+            'leverStep': {'value': by, 'unit': widget.unit},
+            'maximumLever': ?(max == null
+                ? null
+                : {'value': max, 'unit': widget.unit}),
+            'deloadAfter': n,
+            'deloadPercent': pct,
+          },
+        },
+        'expectedRevision': 0,
+      });
+      navigator.pop(row);
+    } on BodyTmiException catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          problem = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.newProgression,
+      action: s.save,
+      onAction: busy ? null : _save,
+      children: [
+        Muted(s.doubleNote),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: CountField(controller: low, label: s.repsFrom),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: CountField(controller: high, label: s.repsTo),
+            ),
+          ],
+        ),
+        DecimalField(
+          controller: step,
+          label: s.weightStep,
+          suffix: widget.unit,
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: CountField(
+                controller: after,
+                label: s.deloadAfterLabel,
+                helper: s.deloadAfterHelp,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DecimalField(
+                controller: percent,
+                label: s.deloadPercentLabel,
+                suffix: '%',
+              ),
+            ),
+          ],
+        ),
+        DecimalField(
+          controller: maximum,
+          label: s.maximumWeight,
+          suffix: widget.unit,
+          helper: s.maximumWeightHelp,
+        ),
+        TextField(
+          controller: name,
+          decoration: InputDecoration(
+            labelText: s.progressionName,
+            hintText: _defaultName(s),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}

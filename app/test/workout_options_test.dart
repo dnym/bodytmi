@@ -246,4 +246,84 @@ void main() {
       await close(tester);
     }
   });
+
+  testWidgets('a new double progression for an exercise', (tester) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-preset-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('New workout'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('New workout'));
+      await tester.tap(find.text('New workout'));
+      await waitFor(tester, find.text('No exercises yet.'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Day 1');
+      await tester.tap(find.text('Add exercise'));
+      await settle(tester);
+      await tester.tap(find.text('Tap to choose'));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search or name a new exercise'),
+        'Bench',
+      );
+      await settle(tester);
+      await tester.tap(find.text('New exercise: Bench'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Reps'), '10');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '80');
+
+      await tester.ensureVisible(find.text('New progression…'));
+      await tester.tap(find.text('New progression…'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'From'), '4');
+      await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
+      await settle(tester);
+      expect(find.text('Double 4–6 reps, +2.5 kg'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settle(tester);
+      // Chosen, and the reps target moved into the range.
+      expect(find.text('Double 4–6 reps, +2.5 kg'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '4'), findsWidgets);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'day-1',
+        }),
+      );
+      final slot =
+          ((saved['definition']! as Map)['slots']! as List).single as Map;
+      expect(slot['targets'], containsPair('reps', containsPair('value', '4')));
+      final pinned = (slot['progression']! as Map)['preset']! as Map;
+      final presets = await pumped(
+        tester,
+        profile.call<List<Object?>>('preset list'),
+      );
+      final row = presets.cast<Map>().firstWhere(
+        (r) => (r['preset'] as Map)['id'] == pinned['id'],
+      );
+      expect(row['revision'], pinned['revision']);
+      final rule = (row['preset'] as Map)['rule'] as Map;
+      expect(rule['lower'], {'value': '4', 'unit': 'rep'});
+      expect(rule['upper'], {'value': '6', 'unit': 'rep'});
+      expect(rule['leverStep'], containsPair('value', '2.5'));
+      expect(rule['lever'], 'mass');
+    } finally {
+      await close(tester);
+    }
+  });
 }
