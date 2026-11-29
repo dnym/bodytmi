@@ -1723,4 +1723,51 @@ final class StringsSv extends S {
   // Label photo unit misreads (label_photo.dart).
   String unitMisread(String nutrient) =>
       'Enheten för $nutrient kan vara feltolkad';
+
+  // Program runs (train.dart).
+  String get pausedPrograms => 'Pausade program';
+  String get pauseProgram => 'Pausa programmet';
+  String get resumeProgram => 'Återuppta programmet';
+  String get endProgram => 'Avsluta programmet';
+  String endProgramTitle(String name) => 'Avsluta $name?';
+  String get endProgramBody =>
+      'Programmet får inga fler pass och kan inte återupptas. Gjorda pass, historik och progression finns kvar. Vill du köra det igen senare startar du det på nytt.';
+  String programPaused(String name) => '$name pausat';
+  String programResumed(String name) => '$name återupptaget';
+  String programEnded(String name) => '$name avslutat';
+
+  // Body log (body_entry.dart).
+  String get logBody => 'Logga kropp';
+  String get bodyFatScale => 'Kroppsfett (våg)';
+  String get bodyFatScaleHelp => 'Sparas som bioimpedansmätning';
+  String get measurementsOptional => 'Mått';
+  String get measurementsNote => 'Valfria mått med måttband';
+  String get addSite => 'Lägg till mått';
+  String get bodyEntryNotNumber => 'Varje ifyllt värde måste vara ett tal.';
+  String get bodyEntryNothing => 'Fyll i minst ett värde.';
+  String bodyEntrySaved(String what) => 'Sparat: $what';
+  String bodyEntryPartly(String saved, String error) =>
+      'Sparade $saved, sedan stopp: $error';
+  String circumferenceSite(String site) => switch (site) {
+    'waist' => 'Midja',
+    'navel' => 'Navel',
+    'hip' => 'Höft',
+    'neck' => 'Hals',
+    'chest' => 'Bröst',
+    'shoulders' => 'Axlar',
+    'upper-arm' => 'Överarm',
+    'forearm' => 'Underarm',
+    'thigh' => 'Lår',
+    'calf' => 'Vad',
+    'wrist' => 'Handled',
+    'ankle' => 'Fotled',
+    _ => prettyId(site),
+  };
+
+  // Body-fat trend (body.dart).
+  String bodyFatTrendNote(String day) => 'Trend; senaste mätningen $day';
+  String readingDays(int days) =>
+      days == 1 ? '1 dag med mätningar' : '$days dagar med mätningar';
+  String get bodyFatNeedMore =>
+      'Två dagar med mätningar i perioden ger ett diagram.';
 }

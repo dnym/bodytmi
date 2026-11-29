@@ -252,6 +252,7 @@ const storedCommandNames = [
   'run upgrades',
   'run pause',
   'run resume',
+  'run end',
   'import preview',
   'import apply',
   'import list',
@@ -756,6 +757,7 @@ Future<Map<String, Object?>> executeStored(
       'asOf',
       'resolution',
       'dailyMode',
+      'includeDays',
     },
     'observation list' => {
       'measure',
@@ -1123,6 +1125,7 @@ Future<Map<String, Object?>> executeStored(
     },
     'run upgrades' => {'runId'},
     'run pause' || 'run resume' => {'runId', 'expectedVersion'},
+    'run end' => {'runId', 'expectedVersion', 'at', 'confirm'},
     _ => invalid('Unknown stored command.'),
   };
   checkKeys(request, {'schemaVersion', 'database', ...fields});
@@ -2023,7 +2026,7 @@ Future<Map<String, Object?>> executeStored(
       case 'run list':
         final status = request['status'];
         if (status != null &&
-            !{'active', 'paused', 'completed'}.contains(status))
+            !{'active', 'paused', 'completed', 'ended'}.contains(status))
           invalid('Unknown run status filter.');
         final runs = await store.programRuns();
         runs.sort((a, b) => a.id.compareTo(b.id));
@@ -2046,6 +2049,16 @@ Future<Map<String, Object?>> executeStored(
             identifier(request, 'runId'),
             integer('expectedVersion'),
             command == 'run pause' ? 'paused' : 'active',
+          ),
+        );
+      case 'run end':
+        if (!flag('confirm')) invalid('Ending a run requires confirm:true.');
+        data = await runView(
+          await programs.end(
+            identifier(request, 'runId'),
+            integer('expectedVersion'),
+            parseInstant(request['at'], 'at'),
+            offsetMinutes: parseOffsetMinutes(request['at'], 'at'),
           ),
         );
       case 'run start':
@@ -3274,6 +3287,7 @@ Future<Map<String, Object?>> executeStored(
           dailyMode: request['dailyMode'] == null
               ? 'mean'
               : requiredString(request, 'dailyMode'),
+          includeDays: flag('includeDays'),
         )).toJson();
       case 'observation show':
         data = (await ObservationService(

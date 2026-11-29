@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/format.dart' show isoDate;
 import 'package:bodytmi_app/src/diet_plan.dart';
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -90,6 +91,40 @@ void main() {
       );
       expect(find.textContaining('Mifflin-St Jeor'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
+
+      // Change opens on the method in use, not on Mifflin.
+      await pumped(
+        profile.write('energy method', {
+          'from': isoDate(clock),
+          'method': {'formula': 'katch-mcardle', 'pal': '1.7'},
+          'expectedRevision': 1,
+        }),
+      );
+      await waitFor(tester, find.textContaining('Katch-McArdle'));
+      await settle();
+      await tester.tap(find.text('Change'));
+      await settle();
+      expect(
+        tester
+            .widget<SegmentedButton<String>>(
+              find.byType(SegmentedButton<String>),
+            )
+            .selected,
+        {'katch-mcardle'},
+      );
+      expect(find.widgetWithText(TextField, '1.7'), findsOneWidget);
+      await tester.tapAt(const Offset(10, 10));
+      await settle();
+      // Back to the demo's method for the rest of the test.
+      await pumped(
+        profile.write('energy method', {
+          'from': isoDate(clock),
+          'method': {'formula': 'mifflin-st-jeor', 'pal': '1.55'},
+          'expectedRevision': 2,
+        }),
+      );
+      await waitFor(tester, find.textContaining('Mifflin-St Jeor'));
+      await settle();
       expect(find.text('Deficit day'), findsWidgets);
 
       await tester.tap(find.text('Review'));

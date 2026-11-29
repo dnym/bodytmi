@@ -1180,6 +1180,35 @@ abstract class S {
 
   // Label photo unit misreads (label_photo.dart).
   String unitMisread(String nutrient);
+
+  // Program runs (train.dart).
+  String get pausedPrograms;
+  String get pauseProgram;
+  String get resumeProgram;
+  String get endProgram;
+  String endProgramTitle(String name);
+  String get endProgramBody;
+  String programPaused(String name);
+  String programResumed(String name);
+  String programEnded(String name);
+
+  // Body log (body_entry.dart).
+  String get logBody;
+  String get bodyFatScale;
+  String get bodyFatScaleHelp;
+  String get measurementsOptional;
+  String get measurementsNote;
+  String get addSite;
+  String get bodyEntryNotNumber;
+  String get bodyEntryNothing;
+  String bodyEntrySaved(String what);
+  String bodyEntryPartly(String saved, String error);
+  String circumferenceSite(String site);
+
+  // Body-fat trend (body.dart).
+  String bodyFatTrendNote(String day);
+  String readingDays(int days);
+  String get bodyFatNeedMore;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

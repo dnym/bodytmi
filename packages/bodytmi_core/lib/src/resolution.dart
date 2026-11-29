@@ -28,6 +28,7 @@ final class ObservationResolution {
     MeasurePolicy? policy,
     String dailyMode = 'mean',
     String? policySource,
+    bool includeDays = false,
   }) {
     final asOf = parseInstant(asOfText, 'asOf');
     final asOfDate = asOfText.substring(0, 10);
@@ -107,6 +108,7 @@ final class ObservationResolution {
         }
         Decimal? trend;
         var count = 0;
+        final perDay = <Map<String, Object?>>[];
         for (final date in (days.keys.toList()..sort())) {
           final selected = dailyMode == 'replace'
               ? [days[date]!.last]
@@ -120,6 +122,13 @@ final class ObservationResolution {
                   1,
                 );
           count++;
+          if (includeDays) {
+            perDay.add({
+              'date': date,
+              'daily': daily.toString(),
+              'trend': trend.toString(),
+            });
+          }
         }
         return ObservationResolution._(
           finish(
@@ -131,7 +140,13 @@ final class ObservationResolution {
             },
             last.localDate,
             'trend',
-            extra: {'dailyMode': dailyMode, 'days': count},
+            extra: {
+              'dailyMode': dailyMode,
+              'days': count,
+              // Every day with data, oldest first: its daily value and the
+              // trend after it, in the canonical unit (on request).
+              if (includeDays) 'trendDays': perDay,
+            },
           ),
         );
       default:

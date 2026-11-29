@@ -156,7 +156,7 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
       final runs = [
         for (final run in d.runs)
           if (at(run, ['program', 'definition', 'id']) == draft.id &&
-              run['status'] != 'completed' &&
+              {'active', 'paused'}.contains(run['status']) &&
               ((at(run, ['program', 'revision']) as int?) ?? 0) < revision)
             run,
       ];

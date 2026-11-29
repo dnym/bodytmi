@@ -77,6 +77,42 @@ void main() {
       e['entry']! as Map<String, Object?>,
   ];
 
+  testWidgets('swipe right and left to change the day', (tester) async {
+    final (dir, profile) = await open(tester);
+    try {
+      await tester.tap(find.text('Food'));
+      await waitFor(tester, find.byTooltip('Previous day'));
+      await settle(tester);
+      final body = find.byType(ListView).first;
+      await tester.fling(body, const Offset(300, 0), 1000);
+      await settle(tester);
+      expect(find.text('Tuesday 17 November'), findsOneWidget);
+      await tester.fling(body, const Offset(300, 0), 1000);
+      await settle(tester);
+      expect(find.text('Monday 16 November'), findsOneWidget);
+      await tester.fling(body, const Offset(-300, 0), 1000);
+      await settle(tester);
+      expect(find.text('Tuesday 17 November'), findsOneWidget);
+      await tester.fling(body, const Offset(-300, 0), 1000);
+      await settle(tester);
+      // Today; swiping on never goes past it.
+      await tester.fling(body, const Offset(-300, 0), 1000);
+      await settle(tester);
+      expect(find.text('Tuesday 17 November'), findsNothing);
+      expect(find.byTooltip('Next day'), findsOneWidget);
+      expect(
+        tester
+            .widget<IconButton>(
+              find.widgetWithIcon(IconButton, Icons.chevron_right),
+            )
+            .onPressed,
+        isNull,
+      );
+    } finally {
+      await close(tester, dir, profile);
+    }
+  });
+
   testWidgets('add food to the day shown; copy and paste a meal', (
     tester,
   ) async {

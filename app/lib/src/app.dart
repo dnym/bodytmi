@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:material_ui/material_ui.dart';
 
 import 'body.dart';
+import 'body_entry.dart';
 import 'food.dart';
 import 'format.dart';
 import 'help.dart';
@@ -122,6 +123,15 @@ final class _HomeShellState extends State<HomeShell> {
             const Padding(
               padding: EdgeInsets.only(right: 8),
               child: HelpButton(HelpTopic.training),
+            ),
+          if (index == 3)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: IconButton.filledTonal(
+                tooltip: s.logBody,
+                onPressed: () => showBodyEntry(context, clock: widget.clock),
+                icon: const Icon(Icons.add),
+              ),
             ),
           if (index == 0)
             Padding(

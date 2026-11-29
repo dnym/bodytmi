@@ -184,139 +184,154 @@ final class _FoodScreenState extends State<FoodScreen> {
           ),
         ),
         Expanded(
-          child: ProfileLoader<Map<String, Object?>>(
-            key: ValueKey(dayOffset),
-            load: (p) => p.call('diary day', {'date': isoDate(_day)}),
-            builder: (context, diary) {
-              final meals = <String, List<Map<String, Object?>>>{};
-              for (final e in (diary['entries'] as List?) ?? const []) {
-                // '' collects entries without a meal.
-                final meal = '${at(e, ['entry', 'meal']) ?? ''}';
-                meals
-                    .putIfAbsent(meal, () => [])
-                    .add(e as Map<String, Object?>);
+          // Swipe right for the day before, left for the day after (never
+          // past today), like the arrows above.
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v > 300) {
+                setState(() => dayOffset--);
+              } else if (v < -300 && dayOffset < 0) {
+                setState(() => dayOffset++);
               }
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      onPressed: () => openMyFoods(context),
-                      icon: const Icon(Icons.menu_book_outlined),
-                      label: Text(s.myFoods),
-                    ),
-                  ),
-                  SectionCard(
-                    title:
-                        at(diary, ['budget', 'dayType', 'name']) as String? ??
-                        s.totals,
-                    trailing: Pill(
-                      s.diaryStatus('${diary['status']}'),
-                      warn: diary['status'] != 'complete',
-                    ),
-                    child: FoodSummary(
-                      diary: diary,
-                      energy: at(diary, [
-                        'budget',
-                        'goals',
-                        'energy',
-                      ]) as Map<String, Object?>?,
-                    ),
-                  ),
-                  if (copiedMeal.value case final copied?)
-                    Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.content_paste),
-                        title: Text(s.copied(_copiedLabel(f, copied))),
-                        subtitle: Text(s.pasteHint),
-                        onTap: _pasteInto,
-                        trailing: IconButton(
-                          tooltip: s.forgetCopied,
-                          icon: const Icon(Icons.close),
-                          onPressed: () => copiedMeal.value = null,
-                        ),
-                      ),
-                    ),
-                  if (meals.isEmpty)
-                    GestureDetector(
-                      onLongPress: _pasteInto,
-                      child: SectionCard(child: EmptyNote(s.nothingLogged)),
-                    ),
-                  for (final MapEntry(key: meal, value: entries)
-                      in meals.entries)
-                    GestureDetector(
-                      onLongPress: meal.isEmpty
-                          ? null
-                          : () => _mealMenu(meal, entries.length),
-                      child: SectionCard(
-                        title:
-                            '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
-                            '${f.clock(at(entries.first, ['entry', 'at']))}',
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Muted(
-                              '${f.number(entries.fold<double>(0, (a, e) => a + (double.tryParse('${at(e, ['nutrition', 'nutrients', 'energy', 'value'])}') ?? 0)), digits: 0)} kcal',
-                            ),
-                            if (meal.isNotEmpty)
-                              IconButton(
-                                tooltip: s.copyOrPaste(
-                                  s.meal(meal).toLowerCase(),
-                                ),
-                                visualDensity: VisualDensity.compact,
-                                onPressed: () =>
-                                    _mealMenu(meal, entries.length),
-                                icon: const Icon(Icons.more_vert),
-                              ),
-                          ],
-                        ),
-                        child: Column(
-                          children: [
-                            for (final e in entries)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(8),
-                                onTap: () => editDiaryEntry(context, e),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${e['foodName'] ?? s.quickEntry}',
-                                            ),
-                                            Muted(_amount(f, at(e, ['entry']))),
-                                          ],
-                                        ),
-                                      ),
-                                      Muted(
-                                        f.number(
-                                          at(e, [
-                                            'nutrition',
-                                            'nutrients',
-                                            'energy',
-                                            'value',
-                                          ]),
-                                          digits: 0,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              );
             },
+            child: ProfileLoader<Map<String, Object?>>(
+              key: ValueKey(dayOffset),
+              load: (p) => p.call('diary day', {'date': isoDate(_day)}),
+              builder: (context, diary) {
+                final meals = <String, List<Map<String, Object?>>>{};
+                for (final e in (diary['entries'] as List?) ?? const []) {
+                  // '' collects entries without a meal.
+                  final meal = '${at(e, ['entry', 'meal']) ?? ''}';
+                  meals
+                      .putIfAbsent(meal, () => [])
+                      .add(e as Map<String, Object?>);
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                  children: [
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () => openMyFoods(context),
+                        icon: const Icon(Icons.menu_book_outlined),
+                        label: Text(s.myFoods),
+                      ),
+                    ),
+                    SectionCard(
+                      title:
+                          at(diary, ['budget', 'dayType', 'name']) as String? ??
+                          s.totals,
+                      trailing: Pill(
+                        s.diaryStatus('${diary['status']}'),
+                        warn: diary['status'] != 'complete',
+                      ),
+                      child: FoodSummary(
+                        diary: diary,
+                        energy: at(diary, [
+                          'budget',
+                          'goals',
+                          'energy',
+                        ]) as Map<String, Object?>?,
+                      ),
+                    ),
+                    if (copiedMeal.value case final copied?)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.content_paste),
+                          title: Text(s.copied(_copiedLabel(f, copied))),
+                          subtitle: Text(s.pasteHint),
+                          onTap: _pasteInto,
+                          trailing: IconButton(
+                            tooltip: s.forgetCopied,
+                            icon: const Icon(Icons.close),
+                            onPressed: () => copiedMeal.value = null,
+                          ),
+                        ),
+                      ),
+                    if (meals.isEmpty)
+                      GestureDetector(
+                        onLongPress: _pasteInto,
+                        child: SectionCard(child: EmptyNote(s.nothingLogged)),
+                      ),
+                    for (final MapEntry(key: meal, value: entries)
+                        in meals.entries)
+                      GestureDetector(
+                        onLongPress: meal.isEmpty
+                            ? null
+                            : () => _mealMenu(meal, entries.length),
+                        child: SectionCard(
+                          title:
+                              '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
+                              '${f.clock(at(entries.first, ['entry', 'at']))}',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Muted(
+                                '${f.number(entries.fold<double>(0, (a, e) => a + (double.tryParse('${at(e, ['nutrition', 'nutrients', 'energy', 'value'])}') ?? 0)), digits: 0)} kcal',
+                              ),
+                              if (meal.isNotEmpty)
+                                IconButton(
+                                  tooltip: s.copyOrPaste(
+                                    s.meal(meal).toLowerCase(),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () =>
+                                      _mealMenu(meal, entries.length),
+                                  icon: const Icon(Icons.more_vert),
+                                ),
+                            ],
+                          ),
+                          child: Column(
+                            children: [
+                              for (final e in entries)
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(8),
+                                  onTap: () => editDiaryEntry(context, e),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 6,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                '${e['foodName'] ?? s.quickEntry}',
+                                              ),
+                                              Muted(
+                                                _amount(f, at(e, ['entry'])),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Muted(
+                                          f.number(
+                                            at(e, [
+                                              'nutrition',
+                                              'nutrients',
+                                              'energy',
+                                              'value',
+                                            ]),
+                                            digits: 0,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
       ],

@@ -228,6 +228,8 @@ final class ProgramService {
         final current = await run(id);
         if (current.contentVersion != expectedVersion)
           programConflict('Run version changed.');
+        if (current.status == 'ended')
+          programConflict('Ended runs keep their gym.');
         if (gym != null) await StoredTrainingService(repository).latestGym(gym);
         if (current.gymId == gym) return current;
         final next = current.withGym(gym);
@@ -246,11 +248,44 @@ final class ProgramService {
           programConflict(
             'Completed finite runs cannot resume; create a new run.',
           );
+        if (current.status == 'ended')
+          programConflict('Ended runs cannot resume; create a new run.');
         if (current.status == status) return current;
         final next = current.changed(status: status);
         await repository.saveProgramRun(next);
         return next;
       });
+
+  /// Ends a run by choice at [at]: it gets no further days and cannot be
+  /// resumed. Finished workouts, receipts and progression stay as they
+  /// are. A workout started for the current day must be finished or
+  /// skipped first. Ending an ended run again at the same time returns it.
+  Future<ProgramRun> end(
+    String id,
+    int expectedVersion,
+    DateTime at, {
+    int offsetMinutes = 0,
+  }) => repository.transaction(() async {
+    final current = await run(id);
+    if (current.status == 'ended' && current.endedAt == at) return current;
+    if (current.contentVersion != expectedVersion)
+      programConflict('Run version changed.');
+    if (current.status == 'completed')
+      programConflict('The run is already complete.');
+    if (current.status == 'ended') programConflict('The run already ended.');
+    if (at.isBefore(current.startedAt))
+      invalid('A run cannot end before it started.');
+    if ((await repository.sessionPrograms()).any(
+      (b) => b.runId == id && b.ordinal == current.cursor,
+    ))
+      programConflict(
+        'The current program day has a workout in progress; finish or '
+        'skip it before ending the run.',
+      );
+    final next = current.ended(at, offsetMinutes);
+    await repository.saveProgramRun(next);
+    return next;
+  });
 
   /// Explicitly re-pin one run onto another published revision of the same
   /// program. The receipt records the cursor, so completed days stay bound
@@ -278,6 +313,8 @@ final class ProgramService {
     }
     if (current.contentVersion != expectedVersion)
       programConflict('Run version changed.');
+    if (current.status == 'ended')
+      programConflict('Ended runs cannot be upgraded.');
     if (current.status == 'completed')
       programConflict(
         'Completed finite runs cannot upgrade; create a new run.',
@@ -353,6 +390,8 @@ final class ProgramService {
     }
     if (current.contentVersion != expectedVersion)
       programConflict('Run version changed.');
+    if (current.status == 'ended')
+      programConflict('Ended runs cannot move; create a new run.');
     if (at.isBefore(current.startedAt) ||
         (current.jumps.isNotEmpty && at.isBefore(current.jumps.last.at)))
       invalid('A jump cannot precede its run or an earlier jump.');

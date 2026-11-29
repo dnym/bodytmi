@@ -477,6 +477,8 @@ final class ProgramRun {
     this.status = 'active',
     List<RunJump> jumps = const [],
     this.gymId,
+    this.endedAt,
+    this.endOffsetMinutes = 0,
   }) : jumps = List.unmodifiable(jumps) {
     identifier({'id': id}, 'id');
     if (gymId != null) identifier({'gym': gymId}, 'gym');
@@ -497,10 +499,13 @@ final class ProgramRun {
     final position = positionAt(cursor);
     if (cursor < 0 ||
         contentVersion <= cursor ||
-        !{'active', 'paused', 'completed'}.contains(status) ||
+        !{'active', 'paused', 'completed', 'ended'}.contains(status) ||
         (!loop && position > days) ||
-        ((status == 'completed') != (!loop && position == days)))
+        ((status == 'completed') != (!loop && position == days)) ||
+        ((status == 'ended') != (endedAt != null)) ||
+        (endedAt != null && endedAt!.isBefore(startedAt)))
       invalid('Invalid program run state.');
+    checkOffsetMinutes(endOffsetMinutes, 'endedAt');
   }
   factory ProgramRun.fromJson(Object? input) {
     final j = jsonObject(input, 'program run');
@@ -514,6 +519,7 @@ final class ProgramRun {
       'status',
       'jumps',
       'gym',
+      'endedAt',
     });
     if (j.containsKey('gym') && j['gym'] == null)
       invalid('A run without a default gym omits gym.');
@@ -535,9 +541,21 @@ final class ProgramRun {
           for (final jump in jsonList(j, 'jumps')) RunJump.fromJson(jump),
       ],
       gymId: j['gym'] == null ? null : identifier(j, 'gym'),
+      endedAt: j['endedAt'] == null
+          ? null
+          : parseInstant(j['endedAt'], 'endedAt'),
+      endOffsetMinutes: j['endedAt'] == null
+          ? 0
+          : parseOffsetMinutes(j['endedAt'], 'endedAt'),
     );
   }
   final String id, status;
+
+  /// When the run was ended by choice (status `ended`), else null.
+  final DateTime? endedAt;
+
+  /// The offset [endedAt] was entered with (minutes east of UTC).
+  final int endOffsetMinutes;
 
   /// The gym this run's sessions start at unless a start names another.
   final String? gymId;
@@ -568,7 +586,23 @@ final class ProgramRun {
       program.definition.dayAt(positionAt(ordinal));
 
   ProgramDayOccurrence? get current =>
-      status == 'completed' ? null : dayAtOrdinal(cursor);
+      status == 'completed' || status == 'ended' ? null : dayAtOrdinal(cursor);
+
+  /// This run ended by choice at [at]: no further days, never resumed.
+  ProgramRun ended(DateTime at, int offsetMinutes) => ProgramRun(
+    id: id,
+    program: program,
+    startedAt: startedAt,
+    startOffsetMinutes: startOffsetMinutes,
+    loop: loop,
+    cursor: cursor,
+    contentVersion: contentVersion + 1,
+    status: 'ended',
+    jumps: jumps,
+    gymId: gymId,
+    endedAt: at,
+    endOffsetMinutes: offsetMinutes,
+  );
 
   /// The completed status a finite run has at [position].
   String _statusAt(int position, String fallback) =>
@@ -591,6 +625,8 @@ final class ProgramRun {
       status: _statusAt(positionAt(next), status ?? this.status),
       jumps: jumps,
       gymId: gymId,
+      endedAt: endedAt,
+      endOffsetMinutes: endOffsetMinutes,
     );
   }
 
@@ -650,6 +686,7 @@ final class ProgramRun {
     'status': status,
     if (jumps.isNotEmpty) 'jumps': [for (final jump in jumps) jump.toJson()],
     if (gymId != null) 'gym': gymId,
+    if (endedAt != null) 'endedAt': formatInstant(endedAt!, endOffsetMinutes),
   };
 }
 

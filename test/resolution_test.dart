@@ -106,6 +106,43 @@ void resolutionTests() {
         0,
       );
       equal(resolved['days'], 14);
+      check(!resolved.containsKey('trendDays'), 'trendDays only on request');
+
+      // includeDays lists every day with its daily value and the trend,
+      // matching the body-mass trend day by day.
+      final days =
+          (ObservationResolution.resolve(
+                    measure: _builtIn('body-mass'),
+                    attributes: {'context': 'health'},
+                    observations: [
+                      for (final m in measurements) Observation.fromBodyMass(m),
+                    ],
+                    asOfText: '${_date(13)}T23:00:00+01:00',
+                    dailyMode: mode.name,
+                    includeDays: true,
+                  ).toJson()['trendDays']!
+                  as List)
+              .cast<Map<String, Object?>>();
+      final reference = BodyMassTrend.calculate(
+        measurements: measurements,
+        context: 'health',
+        asOf: DateTime.parse('${_date(13)}T23:00:00+01:00'),
+        dailyMode: mode,
+      ).days;
+      equal(days.length, reference.length);
+      for (var i = 0; i < days.length; i++) {
+        equal(days[i]['date'], reference[i].date);
+        equal(
+          Decimal.parse(
+            '${days[i]['trend']}',
+          ).compareTo(reference[i].trend.value),
+          0,
+        );
+      }
+      equal(
+        Decimal.parse('${days.last['trend']}').compareTo(expected.value),
+        0,
+      );
     }
   });
 

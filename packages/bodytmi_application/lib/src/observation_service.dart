@@ -152,6 +152,7 @@ final class ObservationService {
     Map<String, String> attributes = const {},
     MeasurePolicy? policy,
     String dailyMode = 'mean',
+    bool includeDays = false,
   }) => repository.transaction(() async {
     final definition = await measure(measureId);
     final effective = policy == null
@@ -174,6 +175,7 @@ final class ObservationService {
       asOfText: asOfText,
       policy: effective.policy,
       dailyMode: dailyMode,
+      includeDays: includeDays,
     );
   });
 

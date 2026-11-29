@@ -289,7 +289,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          builder: (_) => MethodSheet(today: _now),
+          builder: (_) => MethodSheet(today: _now, current: method),
         ),
         child: Text(method == null ? s.chooseMethod : s.change),
       ),
@@ -590,8 +590,12 @@ String methodName(Map<Object?, Object?> m, [S s = const StringsEn()]) {
 
 /// Chooses the maintenance method from today on.
 final class MethodSheet extends StatefulWidget {
-  const MethodSheet({super.key, required this.today});
+  const MethodSheet({super.key, required this.today, this.current});
   final DateTime today;
+
+  /// The method in use (`energy methods` latest), shown as the starting
+  /// choice so saving without changes keeps it.
+  final Map<Object?, Object?>? current;
 
   @override
   State<MethodSheet> createState() => _MethodSheetState();
@@ -602,6 +606,28 @@ final class _MethodSheetState extends State<MethodSheet> {
   final pal = TextEditingController(text: '1.5');
   final energy = TextEditingController();
   String? problem;
+  bool _filled = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_filled) return;
+    _filled = true;
+    final m = widget.current;
+    if (m == null) return;
+    final f = Fmt.of(context);
+    final current = '${m['formula']}';
+    if (const {
+      'mifflin-st-jeor',
+      'katch-mcardle',
+      'manual',
+    }.contains(current)) {
+      formula = current;
+    }
+    if (m['pal'] != null) pal.text = f.number(m['pal'], digits: 2);
+    final kcal = at(m, ['energy', 'value']);
+    if (kcal != null) energy.text = f.number(kcal, digits: 0);
+  }
 
   @override
   void dispose() {

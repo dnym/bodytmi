@@ -14,7 +14,10 @@ import 'session.dart';
 import 'widgets.dart';
 
 final class _TrainData {
-  _TrainData(this.next, this.history, this.gymNames, this.names);
+  _TrainData(this.next, this.history, this.gymNames, this.names, this.paused);
+
+  /// Paused runs: shown so they can be resumed or ended.
+  final List<Map<String, Object?>> paused;
   final Map<String, String> gymNames;
   final CatalogNames names;
   final List<
@@ -83,6 +86,12 @@ final class TrainScreen extends StatelessWidget {
       history.take(20).toList(),
       gymNames,
       await CatalogNames.load(p),
+      [
+        for (final r in await p.call<List<Object?>>('run list', {
+          'status': 'paused',
+        }))
+          r! as Map<String, Object?>,
+      ],
     );
   }
 
@@ -173,9 +182,14 @@ final class TrainScreen extends StatelessWidget {
           for (final n in data.next)
             SectionCard(
               title: at(n.run, ['program', 'definition', 'name']) as String?,
-              trailing: n.run['gym'] == null
-                  ? null
-                  : Pill(data.gymNames['${n.run['gym']}'] ?? '${n.run['gym']}'),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (n.run['gym'] != null)
+                    Pill(data.gymNames['${n.run['gym']}'] ?? '${n.run['gym']}'),
+                  _RunMenu(run: n.run),
+                ],
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -221,6 +235,22 @@ final class TrainScreen extends StatelessWidget {
                           : s.startThisWorkout,
                     ),
                   ),
+                ],
+              ),
+            ),
+          if (data.paused.isNotEmpty)
+            SectionCard(
+              title: s.pausedPrograms,
+              child: Column(
+                children: [
+                  for (final r in data.paused)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        '${at(r, ['program', 'definition', 'name']) ?? r['id']}',
+                      ),
+                      trailing: _RunMenu(run: r),
+                    ),
                 ],
               ),
             ),
@@ -378,3 +408,74 @@ Future<void> openRunSession(
 Future<void> openSession(BuildContext context, String id) => Navigator.of(
   context,
 ).push(MaterialPageRoute<void>(builder: (_) => SessionScreen(sessionId: id)));
+
+/// Pause, resume or end one program run.
+final class _RunMenu extends StatelessWidget {
+  const _RunMenu({required this.run});
+  final Map<String, Object?> run;
+
+  Future<void> _act(BuildContext context, String action) async {
+    final s = S.of(context);
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final name = '${at(run, ['program', 'definition', 'name']) ?? run['id']}';
+    if (action == 'end') {
+      final sure = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.endProgramTitle(name)),
+          content: Text(s.endProgramBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.endProgram),
+            ),
+          ],
+        ),
+      );
+      if (sure != true) return;
+    }
+    try {
+      await profile.write('run $action', {
+        'runId': run['id'],
+        'expectedVersion': run['contentVersion'],
+        if (action == 'end') ...{
+          'at': isoInstant(DateTime.now()),
+          'confirm': true,
+        },
+      });
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(switch (action) {
+            'pause' => s.programPaused(name),
+            'resume' => s.programResumed(name),
+            _ => s.programEnded(name),
+          }),
+        ),
+      );
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final paused = run['status'] == 'paused';
+    return PopupMenuButton<String>(
+      tooltip: s.moreOptions,
+      onSelected: (a) => _act(context, a),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: paused ? 'resume' : 'pause',
+          child: Text(paused ? s.resumeProgram : s.pauseProgram),
+        ),
+        PopupMenuItem(value: 'end', child: Text(s.endProgram)),
+      ],
+    );
+  }
+}

@@ -1639,4 +1639,51 @@ final class StringsEn extends S {
 
   // Label photo unit misreads (label_photo.dart).
   String unitMisread(String nutrient) => 'The unit on $nutrient may be misread';
+
+  // Program runs (train.dart).
+  String get pausedPrograms => 'Paused programs';
+  String get pauseProgram => 'Pause program';
+  String get resumeProgram => 'Resume program';
+  String get endProgram => 'End program';
+  String endProgramTitle(String name) => 'End $name?';
+  String get endProgramBody =>
+      'The program gets no more workouts and cannot be resumed. Finished workouts, history and progression are kept. To do it again later, start it anew.';
+  String programPaused(String name) => '$name paused';
+  String programResumed(String name) => '$name resumed';
+  String programEnded(String name) => '$name ended';
+
+  // Body log (body_entry.dart).
+  String get logBody => 'Log body';
+  String get bodyFatScale => 'Body fat (scale)';
+  String get bodyFatScaleHelp => 'Saved as a bio-impedance reading';
+  String get measurementsOptional => 'Measurements';
+  String get measurementsNote => 'Optional tape measurements';
+  String get addSite => 'Add a site';
+  String get bodyEntryNotNumber => 'Each filled-in value must be a number.';
+  String get bodyEntryNothing => 'Fill in at least one value.';
+  String bodyEntrySaved(String what) => 'Saved: $what';
+  String bodyEntryPartly(String saved, String error) =>
+      'Saved $saved, then stopped: $error';
+  String circumferenceSite(String site) => switch (site) {
+    'waist' => 'Waist',
+    'navel' => 'Navel',
+    'hip' => 'Hip',
+    'neck' => 'Neck',
+    'chest' => 'Chest',
+    'shoulders' => 'Shoulders',
+    'upper-arm' => 'Upper arm',
+    'forearm' => 'Forearm',
+    'thigh' => 'Thigh',
+    'calf' => 'Calf',
+    'wrist' => 'Wrist',
+    'ankle' => 'Ankle',
+    _ => prettyId(site),
+  };
+
+  // Body-fat trend (body.dart).
+  String bodyFatTrendNote(String day) => 'Trend; latest reading $day';
+  String readingDays(int days) =>
+      plural(days, '$days day with readings', '$days days with readings');
+  String get bodyFatNeedMore =>
+      'Two days with readings in this period draw a chart.';
 }

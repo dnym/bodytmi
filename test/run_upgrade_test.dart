@@ -93,6 +93,136 @@ void runUpgradeTests() {
   }
 
   test(
+    'a run ends by choice: no more days, never resumed or moved',
+    () => withStore((store, _) async {
+      final programs = ProgramService(store);
+      await programs.publish(
+        ProgramDefinition.fromJson(
+          _program([_day('a', 'upper-a', 1), _day('b', 'upper-a', 1)]),
+        ),
+        0,
+      );
+      await programs.create('run-1', 'upgrade-program', 1, _at(1), loop: true);
+      var run = await advance(store, 'run-1', 'session-a', 1);
+
+      // A workout in progress on the current day blocks ending.
+      final started = await programs.start(
+        'run-1',
+        run.contentVersion,
+        'session-b',
+        _at(2),
+      );
+      run = await programs.run('run-1');
+      final busy = await failure(
+        () => programs.end('run-1', run.contentVersion, _at(2)),
+      );
+      equal(busy.code, 'conflict');
+      // Finish it (all as planned); the run moves on to the next day.
+      await StoredTrainingService(store).edit(
+        'session-b',
+        started.contentVersion,
+        (s) {
+          for (final set in s.sets) {
+            s = const TrainingService().complete(
+              s,
+              set.id,
+              const {},
+              acceptSuggested: true,
+            );
+          }
+          return s.finish(_at(2).add(const Duration(hours: 1)));
+        },
+      );
+      run = await programs.run('run-1');
+
+      final before = await failure(
+        () => programs.end('run-1', run.contentVersion, _at(0)),
+      );
+      equal(before.code, 'validation');
+      final ended = await programs.end('run-1', run.contentVersion, _at(3));
+      equal(ended.status, 'ended');
+      equal(ended.endedAt, _at(3));
+      check(ended.current == null, 'an ended run has no current day');
+      equal(ended.cursor, run.cursor);
+      // Same end again returns the run unchanged.
+      equal(
+        canonicalJson(
+          (await programs.end('run-1', run.contentVersion, _at(3))).toJson(),
+        ),
+        canonicalJson(ended.toJson()),
+      );
+      for (final attempt in <Future<Object?> Function()>[
+        () => programs.status('run-1', ended.contentVersion, 'active'),
+        () => programs.start('run-1', ended.contentVersion, 's-c', _at(4)),
+        () => programs.end('run-1', ended.contentVersion, _at(4)),
+        () => programs.jump('run-1', ended.contentVersion, '0', 'j', _at(4)),
+        () => programs.setGym('run-1', ended.contentVersion, null),
+      ]) {
+        final e = await failure(attempt);
+        check(e.code == 'conflict' || e.code == 'validation', e.message);
+      }
+      // Finished work stays.
+      equal(
+        (await store.session('session-a'))!.status,
+        SessionStatus.finalized,
+      );
+      equal(
+        canonicalJson((await programs.run('run-1')).toJson()),
+        canonicalJson(ended.toJson()),
+      );
+      // Round-trips through JSON and portability validation.
+      equal(
+        canonicalJson(ProgramRun.fromJson(ended.toJson()).toJson()),
+        canonicalJson(ended.toJson()),
+      );
+      await store.archive();
+    }),
+  );
+
+  test('run end through the CLI needs confirmation', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-run-end-');
+    final path = '${dir.path}/profile.sqlite';
+    try {
+      final store = await TrainingStore.open(path);
+      await StoredTrainingService(store).publish(definition(), 0);
+      final programs = ProgramService(store);
+      await programs.publish(
+        ProgramDefinition.fromJson(_program([_day('a', 'upper-a', 1)])),
+        0,
+      );
+      await programs.create('run-1', 'upgrade-program', 1, _at(1), loop: true);
+      await store.close();
+      Future<({int code, String output, String error})> run(
+        Map<String, Object?> fields,
+      ) => invoke(
+        ['run', 'end'],
+        jsonEncode({
+          'schemaVersion': 1,
+          'database': path,
+          'runId': 'run-1',
+          'expectedVersion': 1,
+          'at': '2026-10-05T10:00:00+01:00',
+          ...fields,
+        }),
+      );
+      equal((await run({})).code, 2);
+      final ok = await run({'confirm': true});
+      check(ok.code == 0, ok.error);
+      final data = (jsonDecode(ok.output) as Map)['data'] as Map;
+      equal(data['status'], 'ended');
+      equal(data['endedAt'], '2026-10-05T10:00:00.000+01:00');
+      equal(data['current'], null);
+      final listed = await invoke([
+        'run',
+        'list',
+      ], jsonEncode({'schemaVersion': 1, 'database': path, 'status': 'ended'}));
+      equal(((jsonDecode(listed.output) as Map)['data'] as List).length, 1);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
+  test(
     'an explicit run upgrade re-pins the run without moving its cursor',
     () => withStore((store, _) async {
       final programs = ProgramService(store);

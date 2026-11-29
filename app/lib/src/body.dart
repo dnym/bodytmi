@@ -9,8 +9,21 @@ import 'theme.dart';
 import 'widgets.dart';
 
 final class _BodyData {
-  _BodyData(this.report, this.trend, this.steps, this.heart);
+  _BodyData(
+    this.report,
+    this.trend,
+    this.steps,
+    this.heart,
+    this.fatMethod,
+    this.fatDays,
+  );
   final Map<String, Object?> report;
+
+  /// The measured body-fat series charted (the selected source's method,
+  /// else the scale's bio-impedance) and its days: {date, daily, trend}
+  /// as fractions, oldest first.
+  final String fatMethod;
+  final List<Map<String, Object?>> fatDays;
   final List<Map<String, Object?>> trend;
   final List<Map<String, Object?>> steps;
 
@@ -58,8 +71,23 @@ final class _BodyScreenState extends State<BodyScreen> {
       if (ob['date'] == null || stat == null || value == null) continue;
       (heart['${ob['date']}'] ??= {})['$stat'] = value;
     }
+    final report = await p.call<Map<String, Object?>>('body report', {
+      'asOf': asOf,
+    });
+    // Calculated sources (Navy, Jackson–Pollock, a mean) have no daily
+    // readings to chart, so the scale's series is shown, named as such.
+    final fatMethod =
+        at(report, ['bodyFatSource', 'source', 'method']) as String? ??
+        'bio-impedance';
+    final fat = await p.call<Map<String, Object?>>('observation resolve', {
+      'measure': 'body-fat',
+      'attributes': {'method': fatMethod},
+      'asOf': asOf,
+      'resolution': {'policy': 'trend'},
+      'includeDays': true,
+    });
     return _BodyData(
-      await p.call<Map<String, Object?>>('body report', {'asOf': asOf}),
+      report,
       [
         for (final d in (trend['days'] as List?) ?? const [])
           d as Map<String, Object?>,
@@ -69,6 +97,11 @@ final class _BodyScreenState extends State<BodyScreen> {
           if (o['deleted'] != true) o['observation']! as Map<String, Object?>,
       ],
       heart,
+      fatMethod,
+      [
+        for (final d in (fat['trendDays'] as List?) ?? const [])
+          d as Map<String, Object?>,
+      ],
     );
   }
 
@@ -178,6 +211,7 @@ final class _BodyScreenState extends State<BodyScreen> {
               ],
             ),
           ),
+          if (d.fatDays.isNotEmpty) _fatCard(context, d, cutoff),
           SectionCard(
             title: s.stepsLast7,
             onOpen: () => openSteps(context, clock: widget.clock),
@@ -328,6 +362,52 @@ final class _HeartCard extends StatelessWidget {
 double _day(Map<String, Object?> row) =>
     DateTime.parse('${row['date']}T00:00:00Z').millisecondsSinceEpoch /
     Duration.millisecondsPerDay;
+
+Widget _fatCard(BuildContext context, _BodyData d, DateTime cutoff) {
+  final f = Fmt.of(context);
+  final s = f.s;
+  final shown = [
+    for (final day in d.fatDays)
+      if (!DateTime.parse('${day['date']}').isBefore(cutoff)) day,
+  ];
+  double pct(Map<String, Object?> day, String key) =>
+      double.parse('${day[key]}') * 100;
+  final last = d.fatDays.last;
+  return SectionCard(
+    title: s.bodyFat,
+    trailing: Muted(
+      s.bodyFatSource(switch (d.fatMethod) {
+        'bio-impedance' => 'bia',
+        final m => m,
+      }),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        BigFigure(f.number(pct(last, 'trend')), unit: '%'),
+        Muted(s.bodyFatTrendNote(f.shortDateYear('${last['date']}'))),
+        if (shown.length >= 2) ...[
+          const SizedBox(height: 8),
+          LineChart(
+            values: [for (final x in shown) pct(x, 'trend')],
+            xs: [for (final x in shown) _day(x)],
+            raw: [for (final x in shown) pct(x, 'daily')],
+            rawXs: [for (final x in shown) _day(x)],
+            yLabel: (v) => '${f.number(v)} %',
+            height: 110,
+          ),
+          const SizedBox(height: 4),
+          Muted(
+            '${f.shortDateYear('${shown.first['date']}')} – '
+            '${f.shortDateYear('${shown.last['date']}')} · '
+            '${s.readingDays(shown.length)}',
+          ),
+        ] else
+          Muted(s.bodyFatNeedMore),
+      ],
+    ),
+  );
+}
 
 /// A body-fat value in percent: series values are entered in percent,
 /// calculations return a ratio.
