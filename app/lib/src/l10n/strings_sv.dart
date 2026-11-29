@@ -1880,4 +1880,32 @@ final class StringsSv extends S {
   String get editRound => 'Redigera varvet';
   String get enterAmrapMinutes => 'Ange tiden i minuter.';
   String get amrapRound => 'AMRAP-varv';
+
+  // EMOM and AMRAP runners (timed_blocks.dart).
+  String get timedWorkout => 'Tidsatt pass';
+  String get timedWorkoutDone => 'Alla fönster är klara. Avsluta passet nedan.';
+  String get startClock => 'Starta klockan';
+  String get windowTimeUp => 'Tiden är ute för fönstret. Blev setet klart?';
+  String windowRecover(String set) => 'Klart: $set. Vila till nästa fönster.';
+  String get doneInTime => 'Klart i tid';
+  String get logPartialSet => 'Logga vad jag gjorde';
+  String get didNotDoIt => 'Gjorde det inte';
+  String get enterWhatIDid => 'Ange vad jag gjorde';
+  String get recoverClock =>
+      'Klockan avbröts. Fortsätt från senast sparade tid';
+  String get amrapStartNote =>
+      'Så många varv som möjligt innan tiden är ute. Tryck Klar efter varje set.';
+  String get startAmrap => 'Starta AMRAP';
+  String get skipAmrap => 'Hoppa över denna AMRAP';
+  String get skipAmrapTitle => 'Hoppa över AMRAP?';
+  String get skipAmrapBody => 'Den sparas som överhoppad, utan varv.';
+  String get skipThis => 'Hoppa över';
+  String amrapRoundNow(int round, String set) => 'Varv $round · $set';
+  String amrapTimeUp(int rounds) =>
+      'Tid! $rounds hela varv. Logga setet du var på om du gjorde en del av det.';
+  String get finishAmrap => 'Avsluta AMRAP';
+  String amrapDone(int rounds) => 'AMRAP klar: $rounds hela varv.';
+  String get nextWindow => 'Nästa fönster…';
+  String get windowsAndAmrap =>
+      'Obs: passet har både tidsfönster och ett AMRAP-block. Passkärmen kan köra det ena eller det andra i ett pass, inte båda än.';
 }

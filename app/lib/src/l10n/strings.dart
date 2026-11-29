@@ -1297,6 +1297,30 @@ abstract class S {
   String get editRound;
   String get enterAmrapMinutes;
   String get amrapRound;
+
+  // EMOM and AMRAP runners (timed_blocks.dart).
+  String get timedWorkout;
+  String get timedWorkoutDone;
+  String get startClock;
+  String get windowTimeUp;
+  String windowRecover(String set);
+  String get doneInTime;
+  String get logPartialSet;
+  String get didNotDoIt;
+  String get enterWhatIDid;
+  String get recoverClock;
+  String get amrapStartNote;
+  String get startAmrap;
+  String get skipAmrap;
+  String get skipAmrapTitle;
+  String get skipAmrapBody;
+  String get skipThis;
+  String amrapRoundNow(int round, String set);
+  String amrapTimeUp(int rounds);
+  String get finishAmrap;
+  String amrapDone(int rounds);
+  String get nextWindow;
+  String get windowsAndAmrap;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

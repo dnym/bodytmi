@@ -14,6 +14,7 @@ import 'set_clock.dart';
 import 'set_equipment.dart';
 import 'profile.dart';
 import 'theme.dart';
+import 'timed_blocks.dart';
 import 'widgets.dart';
 
 /// Starts the next workout of [runId] and returns the new session id.
@@ -70,6 +71,9 @@ final class _SessionScreenState extends State<SessionScreen>
   SetClock? clock;
   String? gymLabel;
   CatalogNames names = CatalogNames.empty;
+
+  /// Stops a running window clock before finishing early.
+  final windows = WindowRunnerController();
   Object? error;
   bool busy = false;
   Timer? _tick;
@@ -213,6 +217,12 @@ final class _SessionScreenState extends State<SessionScreen>
         continue;
       }
       if (cur['kind'] == 'rest' && timer?['status'] == 'completed') {
+        await _exec('advance', const {});
+        continue;
+      }
+      // A finished (or skipped) AMRAP block: the traversal moves past it.
+      if (cur['kind'] == 'amrap' &&
+          at(cur, ['block', 'status']) == 'finished') {
         await _exec('advance', const {});
         continue;
       }
@@ -456,6 +466,24 @@ final class _SessionScreenState extends State<SessionScreen>
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
+          if (!_finished && _current?['kind'] == 'amrap')
+            AmrapRunner(
+              key: ValueKey('amrap/${at(_current, ['block', 'amrapId'])}'),
+              sessionId: widget.sessionId,
+              block: (_current!['block']! as Map).cast<String, Object?>(),
+              slotName: (exercise) => names.exercise(context, exercise),
+              onFinished: () async {
+                await _reload();
+              },
+            ),
+          if (!_finished && execution == null && hasWindows(session!))
+            WindowRunner(
+              session: session!,
+              setTitle: (set) =>
+                  [_slotTitle('${set['slot']}'), _setLabel(set)].join(' · '),
+              onChanged: _reload,
+              controller: windows,
+            ),
           if (_finished && _pinnedSlots.isNotEmpty)
             ProgressionReview(
               sessionId: widget.sessionId,
@@ -887,6 +915,15 @@ final class _SessionScreenState extends State<SessionScreen>
     );
     if (confirmed != true) return;
     await clock?.pause();
+    try {
+      await windows.release();
+    } on BodyTmiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
     if (execution != null && execution!['status'] != 'completed') {
       // Skip what is left of the walk in one step (its outermost group).
       final groups = (execution!['groups'] as List?) ?? const [];

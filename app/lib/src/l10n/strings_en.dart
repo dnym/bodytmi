@@ -1795,4 +1795,34 @@ final class StringsEn extends S {
   String get editRound => 'Edit the round';
   String get enterAmrapMinutes => 'Enter the time in minutes.';
   String get amrapRound => 'AMRAP round';
+
+  // EMOM and AMRAP runners (timed_blocks.dart).
+  String get timedWorkout => 'Timed workout';
+  String get timedWorkoutDone =>
+      'All windows are done. Finish the workout below.';
+  String get startClock => 'Start the clock';
+  String get windowTimeUp => 'Time is up for this window. Was the set done?';
+  String windowRecover(String set) => 'Done: $set. Rest until the next window.';
+  String get doneInTime => 'Done in time';
+  String get logPartialSet => 'Log what I did';
+  String get didNotDoIt => 'Did not do it';
+  String get enterWhatIDid => 'Enter what I did';
+  String get recoverClock =>
+      'The clock was interrupted. Continue from the last saved time';
+  String get amrapStartNote =>
+      'As many rounds as possible before the time is up. Tap Done after each set.';
+  String get startAmrap => 'Start AMRAP';
+  String get skipAmrap => 'Skip this AMRAP';
+  String get skipAmrapTitle => 'Skip the AMRAP?';
+  String get skipAmrapBody => 'It is recorded as skipped, with no rounds.';
+  String get skipThis => 'Skip';
+  String amrapRoundNow(int round, String set) => 'Round $round · $set';
+  String amrapTimeUp(int rounds) =>
+      'Time! ${plural(rounds, "1 full round", "$rounds full rounds")}. Log the set you were on if you did some of it.';
+  String get finishAmrap => 'Finish the AMRAP';
+  String amrapDone(int rounds) =>
+      'AMRAP done: ${plural(rounds, "1 full round", "$rounds full rounds")}.';
+  String get nextWindow => 'Next window…';
+  String get windowsAndAmrap =>
+      'Note: this workout has both time windows and an AMRAP block. The workout screen can run one or the other in a workout, not both yet.';
 }
