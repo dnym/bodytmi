@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar icon for reminders: the launcher glyph, white on transparent,
+     cropped to the adaptive safe zone (Android draws only its alpha). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="58"
+    android:viewportHeight="58">
+    <group
+        android:translateX="-25.5"
+        android:translateY="-25.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M38,27 a5,5 0 0 1 5,5 v43 a5,5 0 0 1 -10,0 v-43 a5,5 0 0 1 5,-5 z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M57,44 a19,19 0 1 1 0,38 a19,19 0 1 1 0,-38 z M57,54 a9,9 0 1 0 0,18 a9,9 0 1 0 0,-18 z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M57,58.5 a4.5,4.5 0 1 1 0,9 a4.5,4.5 0 1 1 0,-9 z" />
+    </group>
+</vector>

@@ -17,7 +17,8 @@
     <application
         android:label="BodyTMI"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <!-- ML Kit (barcode scanning) bundles Google's datatransport, which
              uploads ML Kit usage logs. Removing its backend discovery and
              schedulers leaves it no way to send anything; scanning runs

@@ -4,6 +4,7 @@ import 'language.dart';
 
 import 'dart:io';
 
+import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -32,7 +33,7 @@ final class LocalNotifier implements Notifier {
     tzdata.initializeTimeZones();
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
       ),
     );
     _ready = true;
@@ -68,6 +69,9 @@ final class LocalNotifier implements Notifier {
           'routines',
           currentStrings().reminderChannel,
           channelDescription: currentStrings().reminderChannelDescription,
+          // The white status-bar glyph, tinted with the app's accent.
+          icon: '@drawable/ic_notification',
+          color: const Color(0xFF2F7D5B),
           // Secure lock screens hide the routine name.
           visibility: NotificationVisibility.private,
         ),

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A deeper shade of the app's accent green (#2F7D5B). -->
+    <color name="ic_launcher_background">#23694C</color>
+</resources>
