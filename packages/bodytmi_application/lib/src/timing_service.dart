@@ -495,8 +495,8 @@ int? restMaximumSeconds(Rest rest) {
 }
 
 /// Which rest the set before [restOccurrence] calls for: `failed` when it
-/// fell short of a count or duration target, `hard` when its rating is at
-/// or past the exercise's hard threshold (a failed set without a failed
+/// fell short of a count or duration target, `hard` when it was rated at
+/// least one point above its target effort (a failed set without a failed
 /// length counts as hard), else `normal`.
 ({int seconds, String basis}) restAfter(
   TrainingSession s,
@@ -506,8 +506,10 @@ int? restMaximumSeconds(Rest rest) {
   final plan = s.definition.plan.occurrences().toList();
   final at = plan.indexWhere((o) => o.id == restOccurrence);
   TrainingSet? before;
+  Effort? effort;
   for (var i = at - 1; i >= 0; i--) {
-    if (plan[i].activity is Effort) {
+    if (plan[i].activity case final Effort e) {
+      effort = e;
       before = s.sets.where((x) => x.id == plan[i].id).firstOrNull;
       break;
     }
@@ -520,9 +522,7 @@ int? restMaximumSeconds(Rest rest) {
       final actual = before.actuals[e.key];
       if (actual != null && actual.compareTo(e.value) < 0) failed = true;
     }
-    hard =
-        s.definition.slot(before.slotId).effort?.isHard(before.observations) ==
-        true;
+    hard = effort!.harderThanPlanned(before.observations) == true;
   }
   if (failed && rest.failedSeconds != null) {
     return (seconds: rest.failedSeconds!, basis: 'failed');

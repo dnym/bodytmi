@@ -4,6 +4,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
+import 'effort.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
@@ -680,7 +681,10 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       ),
     ].where((x) => x.isNotEmpty).join(' · ');
     return [
-      '${_capital(s.role(g.role))} · ${g.count} × $what',
+      [
+        '${_capital(s.role(g.role))} · ${g.count} × $what',
+        if (g.rpe != null) s.atEffort(effortLabel(s, g.rpe!)),
+      ].join(' '),
       if (g.eachSide) s.eachSideLower,
       if (g.count > 1 && g.restBetween > 0)
         s.restLower(
@@ -770,7 +774,8 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         ..restAfterFailed = r.restAfter.failed
         ..targets = r.targets
         ..objectives = r.objectives
-        ..eachSide = r.eachSide;
+        ..eachSide = r.eachSide
+        ..rpe = r.rpe;
       if (index == null) {
         // The group before the new one rests as long as between its sets
         // unless it already has its own rest.
@@ -907,8 +912,6 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       if (at(extra, ['timing', 'tempo']) != null) s.tempoLabel,
       if (extra['effectiveMass'] != null) s.bodyweightLoad,
       if (extra['convention'] != null) s.weightEntered,
-      if (at(extra, ['effort', 'scale']) case final String scale)
-        scale.toUpperCase(),
     ];
     return parts.isEmpty ? s.moreOptionsNote : parts.join(' · ');
   }
@@ -1540,6 +1543,7 @@ final class _GroupResult {
     required this.targets,
     required this.objectives,
     required this.eachSide,
+    required this.rpe,
   }) : delete = false;
   _GroupResult.deleted()
     : role = '',
@@ -1549,6 +1553,7 @@ final class _GroupResult {
       targets = const {},
       objectives = const {},
       eachSide = false,
+      rpe = null,
       delete = true;
   final String role;
   final int count;
@@ -1556,6 +1561,7 @@ final class _GroupResult {
   final Map<String, QuantityJson> targets;
   final Map<String, Object?> objectives;
   final bool eachSide;
+  final String? rpe;
   final bool delete;
 }
 
@@ -1598,6 +1604,7 @@ final class _GroupSheetState extends State<_GroupSheet> {
     failed: widget.group.restAfterFailed,
   ));
   late bool eachSide = widget.group.eachSide;
+  late String? rpe = widget.group.rpe;
 
   late _RepsMode reps = switch ((widget.group.objectives['reps']
       as Map?)?['mode']) {
@@ -1702,6 +1709,7 @@ final class _GroupSheetState extends State<_GroupSheet> {
         targets: targets,
         objectives: objectives,
         eachSide: eachSide,
+        rpe: rpe,
       ),
     );
   }
@@ -1783,6 +1791,10 @@ final class _GroupSheetState extends State<_GroupSheet> {
           }),
           const SizedBox(height: 8),
         ],
+        EffortTargetField(
+          value: rpe,
+          onChanged: (v) => setState(() => rpe = v),
+        ),
         rest.fields(
           context,
           s.restBetweenSetsSeconds,

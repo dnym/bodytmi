@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
+import 'effort.dart';
 import 'format.dart';
 import 'gym_start.dart';
 import 'l10n/strings.dart';
@@ -324,6 +325,7 @@ final class _SessionScreenState extends State<SessionScreen>
     );
     if (!mounted || asPlanned == null) return;
     Map<String, Object?>? actuals;
+    String? rating;
     if (!asPlanned) {
       final slotId = '${at(cur, ['set', 'slot'])}';
       final result = await showModalBottomSheet<_SetResult>(
@@ -338,12 +340,23 @@ final class _SessionScreenState extends State<SessionScreen>
       );
       if (result is! _Actuals) return;
       actuals = result.actuals;
+      rating = result.rating;
+    } else if (_targetRpe[at(cur, ['set', 'id'])] case final target?) {
+      final asked = await askEffort(context, target);
+      if (asked == null || !mounted) return;
+      rating = effortOf(asked);
     }
     await _guard(
       () => _exec('confirm', {
         'timerId': c.id,
         'timerVersion': c.clock['version'],
         if (actuals == null) 'acceptSuggested': true else 'actuals': actuals,
+        if (rating != null)
+          'observations': {
+            ...((at(cur, ['set', 'observations']) as Map?) ?? const {})
+                .cast<String, Object?>(),
+            ...effortObservations(rating),
+          },
       }),
     );
     await _settle();
@@ -402,6 +415,21 @@ final class _SessionScreenState extends State<SessionScreen>
 
   Map<String, Object?> get definition =>
       at(session, ['revision', 'definition'])! as Map<String, Object?>;
+
+  /// Target effort (RPE) by set, from the pinned workout.
+  late final Map<String, String> _targetRpe = () {
+    try {
+      return {
+        for (final o in WorkoutDefinition.fromJson(
+          definition,
+        ).plan.structuralOccurrences())
+          if (o.activity case Effort(:final targetRpe?))
+            o.id: targetRpe.toString(),
+      };
+    } on Object {
+      return <String, String>{};
+    }
+  }();
 
   List<Map<String, Object?>> get _sets => [
     for (final s in (session!['sets'] as List?) ?? const [])
@@ -661,31 +689,50 @@ final class _SessionScreenState extends State<SessionScreen>
         } else {
           await _change('store skip', {'setId': set['id'], 'confirm': true});
         }
-      case _Actuals(:final actuals):
-        await _logSet(set, {'actuals': actuals});
+      case _Actuals(:final actuals, :final rating):
+        await _logSet(set, {'actuals': actuals}, rating: (rating,));
     }
   }
 
   /// The current set goes through the traversal (which prepares the next
   /// rest); any other set is logged ahead or corrected directly.
+  ///
+  /// [rating] is the effort chosen in the set sheet (its record holds null
+  /// for none); without it, a set with a target effort asks for one.
   Future<void> _logSet(
     Map<String, Object?> set,
-    Map<String, Object?> what,
-  ) async {
-    // Exercises that record effort ask for a quick rating (skippable);
-    // the rest that follows can depend on it.
+    Map<String, Object?> what, {
+    (String?,)? rating,
+  }) async {
+    final existing = {
+      ...((set['observations'] as Map?) ?? const {}).cast<String, Object?>(),
+    };
+    String? chosen = effortOf(existing);
+    if (rating != null) {
+      chosen = rating.$1;
+    } else if (_targetRpe[set['id']] case final target?) {
+      // The rest that follows can depend on how hard it was.
+      final asked = await askEffort(context, target);
+      if (asked == null) return; // cancelled
+      if (asked.isNotEmpty) chosen = effortOf(asked);
+    }
     Map<String, Object?>? observations;
-    final effort = at(_slot('${set['slot']}'), ['effort']) as Map?;
-    if (effort != null && set['role'] != 'warmup') {
-      final rating = await askEffort(context, '${effort['scale']}');
-      if (rating == null) return; // cancelled
-      if (rating.isNotEmpty) observations = rating;
+    if (chosen != effortOf(existing)) {
+      observations = {
+        ...existing
+          ..remove('rpe')
+          ..remove('rir'),
+        if (chosen != null) ...effortObservations(chosen),
+      };
     }
     if (set['id'] == _currentEffort &&
         set['status'] == 'planned' &&
         clock == null) {
       await _guard(
-        () => _exec('complete', {...what, 'observations': ?observations}),
+        () => _exec('complete', {
+          ...what,
+          if (observations?.isNotEmpty ?? false) 'observations': observations,
+        }),
       );
       await _settle();
     } else {
@@ -694,6 +741,7 @@ final class _SessionScreenState extends State<SessionScreen>
         await _change('store annotate', {
           'setId': set['id'],
           'observations': observations,
+          if (observations.isEmpty) 'confirm': true,
         });
       }
     }
@@ -1183,8 +1231,11 @@ final class _Other extends _SetResult {}
 final class _Missing extends _SetResult {}
 
 final class _Actuals extends _SetResult {
-  _Actuals(this.actuals);
+  _Actuals(this.actuals, this.rating);
   final Map<String, Object?> actuals;
+
+  /// The chosen effort (an RPE choice), or null for none.
+  final String? rating;
 }
 
 /// Enter or correct a set's actuals, prefilled from the logged result or
@@ -1216,6 +1267,9 @@ final class _SetSheet extends StatefulWidget {
 final class _SetSheetState extends State<_SetSheet> {
   late final Map<String, ({TextEditingController text, String unit})> fields;
   String? problem;
+  late String? rating = effortOf(
+    (widget.set['observations'] as Map?)?.cast<String, Object?>(),
+  );
 
   @override
   void initState() {
@@ -1284,7 +1338,7 @@ final class _SetSheetState extends State<_SetSheet> {
       }
       actuals[e.key] = {'value': value, 'unit': e.value.unit};
     }
-    Navigator.pop(context, _Actuals(actuals));
+    Navigator.pop(context, _Actuals(actuals, rating));
   }
 
   @override
@@ -1325,6 +1379,15 @@ final class _SetSheetState extends State<_SetSheet> {
                 ),
               ),
             ),
+          if (fields.isNotEmpty) ...[
+            Text(s.effortRating),
+            const SizedBox(height: 6),
+            EffortChips(
+              value: rating,
+              onChanged: (v) => setState(() => rating = v),
+            ),
+            const SizedBox(height: 10),
+          ],
           if (problem != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1399,63 +1462,3 @@ String? parseDecimal(PresentationLocale locale, String text) {
   }
   return null;
 }
-
-/// Asks how hard a set was on [scale] (rpe or rir). Returns observations
-/// with the rating, an empty map to log without one, or null to cancel.
-Future<Map<String, Object?>?> askEffort(BuildContext context, String scale) =>
-    showModalBottomSheet<Map<String, Object?>>(
-      context: context,
-      builder: (context) {
-        final s = S.of(context);
-        final rpe = scale == 'rpe';
-        final values = rpe
-            ? const ['6', '7', '7.5', '8', '8.5', '9', '9.5', '10']
-            : const ['5', '4', '3', '2', '1', '0'];
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  rpe ? s.howHardRpe : s.howHardRir,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Muted(rpe ? s.rpeHint : s.rirHint),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final v in values)
-                      ActionChip(
-                        label: Text(rpe ? v : (v == '5' ? '5+' : v)),
-                        onPressed: () =>
-                            Navigator.pop(context, <String, Object?>{
-                              if (rpe)
-                                'rpe': {'value': v, 'scale': '0-10'}
-                              else
-                                'rir': v,
-                            }),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () =>
-                        Navigator.pop(context, <String, Object?>{}),
-                    child: Text(s.logWithoutRating),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );

@@ -455,6 +455,7 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
               f.number(at(reps, ['maximum', 'value']), digits: 0),
             ),
           _WorkoutEditorScreenState._targets(f, targets),
+          if (n['rpe'] case final String rpe) s.atEffort(effortLabel(s, rpe)),
         ].where((x) => x.isNotEmpty).join(' · ');
       case 'amrap':
         final spec = o.amrap('${n['amrapId']}');
@@ -672,6 +673,7 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
   late String slot = '${widget.node['slot']}';
   late String role = '${widget.node['role'] ?? 'work'}';
   late String side = '${widget.node['side'] ?? ''}';
+  late String? rpe = widget.node['rpe'] as String?;
   late _RepsMode reps = switch (((widget.node['objectives'] as Map?)?['reps']
       as Map?)?['mode']) {
     'range' => _RepsMode.range,
@@ -767,6 +769,7 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
       ..['slot'] = slot
       ..['role'] = role
       ..remove('side')
+      ..remove('rpe')
       ..remove('targets')
       ..remove('objectives')
       ..remove('settings');
@@ -777,6 +780,7 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
     };
     if (chosen.isNotEmpty) next['settings'] = chosen;
     if (side.isNotEmpty) next['side'] = side;
+    if (rpe != null) next['rpe'] = rpe;
     if (targets.isNotEmpty) next['targets'] = targets;
     if (objectives.isNotEmpty) next['objectives'] = objectives;
     Navigator.pop(context, next);
@@ -845,6 +849,10 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
             showSelectedIcon: false,
             onSelectionChanged: (v) => setState(() => side = v.single),
           ),
+        ),
+        EffortTargetField(
+          value: rpe,
+          onChanged: (v) => setState(() => rpe = v),
         ),
         if (_levers.isNotEmpty) ...[
           Muted(s.settingsForSet),

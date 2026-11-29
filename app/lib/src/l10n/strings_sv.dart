@@ -2012,23 +2012,21 @@ final class StringsSv extends S {
       'Vilan föreslår då dessa i stället; du fortsätter ändå när du är redo.';
   String get afterHardSet => 'Efter tungt set (s)';
   String get afterFailedSet => 'Efter misslyckat set (s)';
-  String get recordEffort => 'Ange ansträngning vid loggning';
-  String get recordEffortNote =>
-      'När du loggar ett set kan du snabbt ange ansträngning. Tunga set får den längre vila du angett.';
-  String get effortNone => 'Ingen';
-  String get hardAtRpe => 'Tungt från RPE';
-  String get hardAtRir => 'Tungt vid RIR eller lägre';
-  String get hardAtHelp => 'Ett set med detta betyg räknas som tungt';
-  String get enterHardAt =>
-      'Ange var tungt börjar (RPE 0–10, RIR 0 eller mer).';
-  String get howHardRpe => 'Hur tungt var det? (RPE)';
-  String get howHardRir => 'Reps kvar i tanken? (RIR)';
-  String get rpeHint => '10 = inget kvar, 9 = en rep till, 8 = två till';
-  String get rirHint => 'Hur många reps till du hade klarat';
   String get logWithoutRating => 'Logga utan betyg';
   String restElapsed(String time) => 'Vila $time';
   String restReadyElapsed(String time) => 'Vila $time · redo';
   String suggestRest(String time) => 'Förslag $time';
   String suggestAfterHard(String time) => 'Tungt set: förslag $time';
   String suggestAfterFailed(String time) => 'Misslyckat set: förslag $time';
+
+  // Effort targets.
+  String effortChoice(String rpe, String rir) => 'RPE $rpe · $rir RIR';
+  String get targetEffort => 'Målansträngning';
+  String get targetEffortHelp =>
+      'Valfritt. När du loggar ett set frågas hur tungt det var; en poäng eller mer tyngre än planerat ger den längre vilan.';
+  String get noEffortTarget => 'Ingen målansträngning';
+  String get howHardWasIt => 'Hur tungt var det?';
+  String effortTargetWas(String target) => 'Mål: $target';
+  String get effortRating => 'Ansträngning (valfritt)';
+  String atEffort(String effort) => '@ $effort';
 }

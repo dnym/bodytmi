@@ -1928,23 +1928,21 @@ final class StringsEn extends S {
       'The rest clock suggests these instead; you still go on when ready.';
   String get afterHardSet => 'After a hard set (s)';
   String get afterFailedSet => 'After a failed set (s)';
-  String get recordEffort => 'Rate effort when logging';
-  String get recordEffortNote =>
-      'Logging a set offers a quick rating. Hard sets get the longer rest you set on rests.';
-  String get effortNone => 'None';
-  String get hardAtRpe => 'Hard from RPE';
-  String get hardAtRir => 'Hard at RIR or below';
-  String get hardAtHelp => 'A set rated like this counts as hard';
-  String get enterHardAt =>
-      'Enter where hard starts (RPE 0–10, RIR 0 or more).';
-  String get howHardRpe => 'How hard was it? (RPE)';
-  String get howHardRir => 'Reps left in the tank? (RIR)';
-  String get rpeHint => '10 = nothing left, 9 = one more rep, 8 = two more';
-  String get rirHint => 'How many more reps you could have done';
   String get logWithoutRating => 'Log without rating';
   String restElapsed(String time) => 'Rest $time';
   String restReadyElapsed(String time) => 'Rest $time · ready';
   String suggestRest(String time) => 'Suggested $time';
   String suggestAfterHard(String time) => 'Hard set: suggested $time';
   String suggestAfterFailed(String time) => 'Failed set: suggested $time';
+
+  // Effort targets.
+  String effortChoice(String rpe, String rir) => 'RPE $rpe · $rir RIR';
+  String get targetEffort => 'Target effort';
+  String get targetEffortHelp =>
+      'Optional. Logging a set then asks how hard it was; a point or more harder than planned gets the longer rest.';
+  String get noEffortTarget => 'No effort target';
+  String get howHardWasIt => 'How hard was it?';
+  String effortTargetWas(String target) => 'Target: $target';
+  String get effortRating => 'Effort (optional)';
+  String atEffort(String effort) => '@ $effort';
 }

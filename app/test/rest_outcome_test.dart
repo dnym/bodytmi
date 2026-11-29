@@ -35,7 +35,6 @@ void main() {
                 'mass': {'value': '50', 'unit': 'kg'},
                 'reps': {'value': '8', 'unit': 'rep'},
               },
-              'effort': {'scale': 'rpe', 'hard': '9'},
             },
           ],
           'plan': {
@@ -45,7 +44,12 @@ void main() {
             'restBetweenSeconds': 60,
             'restBetweenHardSeconds': 90,
             'restBetweenFailedSeconds': 120,
-            'child': {'id': 'set', 'type': 'effort', 'slot': 'press'},
+            'child': {
+              'id': 'set',
+              'type': 'effort',
+              'slot': 'press',
+              'rpe': '8',
+            },
           },
         },
         'expectedRevision': 0,
@@ -66,9 +70,9 @@ void main() {
       openSession(tester.element(find.byType(Scaffold).first), 'today');
       await waitFor(tester, find.byTooltip('Done as planned'));
       await tester.tap(find.byTooltip('Done as planned').first);
-      await waitFor(tester, find.text('How hard was it? (RPE)'));
+      await waitFor(tester, find.text('How hard was it?'));
       await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.text('9'));
+      await tester.tap(find.text('RPE 9 · 1 RIR'));
       for (var i = 0; i < 20; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -88,6 +92,7 @@ void main() {
               as Map;
       expect(set['observations'], {
         'rpe': {'value': '9', 'scale': '0-10'},
+        'rir': '1',
       });
     } finally {
       await tester.runAsync(() async {

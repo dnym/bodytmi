@@ -1,6 +1,7 @@
 import 'categorical.dart';
 import 'errors.dart';
 import 'quantity.dart';
+import 'set_observations.dart';
 import 'objective.dart';
 
 /// Explicit effort roles. Stored progression defaults to `work` and can select another role.
@@ -51,7 +52,12 @@ sealed class Activity {
           'objectives',
           'side',
           'settings',
+          'rpe',
         });
+        if (json.containsKey('rpe')) {
+          final base = fromJson({...json}..remove('rpe'), depth);
+          return (base as Effort).withTargetRpe(targetRpeFromJson(json['rpe']));
+        }
         if (json.containsKey('settings')) {
           final settings = categoricalSettingsFromJson(
             json['settings'],
@@ -423,12 +429,24 @@ Activity resolveVariantActivity(
   }
 }
 
+/// A target effort: RPE from 1 to 10 in half points.
+Decimal targetRpeFromJson(Object? value) {
+  if (value is! String) invalid('Effort rpe is a decimal string.');
+  final rpe = Decimal.parse(value);
+  if (rpe.compareTo(Decimal.parse('1')) < 0 ||
+      rpe.compareTo(Decimal.parse('10')) > 0 ||
+      !(rpe * Decimal.parse('2')).isInteger)
+    invalid('Effort rpe is 1 to 10 in half points.');
+  return rpe;
+}
+
 final class Effort extends Activity {
   const Effort(super.id, this.slotId, [this.role = 'work', this.side])
     : targets = const {},
       maxEffortMetrics = const {},
       criteria = const {},
-      settings = const {};
+      settings = const {},
+      targetRpe = null;
   const Effort._all(
     super.id,
     this.slotId,
@@ -438,6 +456,7 @@ final class Effort extends Activity {
     this.maxEffortMetrics,
     this.criteria,
     this.settings,
+    this.targetRpe,
   );
 
   /// The same effort with authored categorical settings overriding its
@@ -451,7 +470,40 @@ final class Effort extends Activity {
     maxEffortMetrics,
     criteria,
     sortedSettings(settings),
+    targetRpe,
   );
+
+  /// The same effort with a target effort (RPE on the 0–10 scale, where
+  /// RPE 10 is 0 reps in reserve).
+  Effort withTargetRpe(Decimal rpe) => Effort._all(
+    id,
+    slotId,
+    role,
+    side,
+    targets,
+    maxEffortMetrics,
+    criteria,
+    settings,
+    rpe,
+  );
+
+  /// The target effort as RPE 1–10 in half points, else null.
+  final Decimal? targetRpe;
+
+  /// The set's rating is at least one full point above [targetRpe]: harder
+  /// than planned. Null without a target or a rating. A rating in reps in
+  /// reserve reads as RPE 10 − RIR.
+  bool? harderThanPlanned(SetObservations? o) {
+    final target = targetRpe;
+    if (target == null || o == null) return null;
+    final rpe = o.rpe != null && o.rpeScale == '0-10'
+        ? o.rpe
+        : o.rir == null
+        ? null
+        : Decimal.parse('10') - o.rir!;
+    if (rpe == null) return null;
+    return rpe.compareTo(target + Decimal.parse('1')) >= 0;
+  }
 
   /// Authored categorical settings (lever → value) over slot defaults.
   final Map<String, String> settings;
@@ -464,7 +516,8 @@ final class Effort extends Activity {
   ]) : targets = Map.unmodifiable(targets),
        maxEffortMetrics = const {},
        criteria = const {},
-       settings = const {} {
+       settings = const {},
+       targetRpe = null {
     if (targets.isEmpty) invalid('Effort target overrides cannot be empty.');
   }
   Effort.withObjectives(
@@ -477,7 +530,8 @@ final class Effort extends Activity {
   }) : targets = Map.unmodifiable(targets),
        maxEffortMetrics = Set.unmodifiable(metrics),
        criteria = const {},
-       settings = const {} {
+       settings = const {},
+       targetRpe = null {
     if (metrics.isEmpty || metrics.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in metrics) identifier({'metric': key}, 'metric');
@@ -504,7 +558,8 @@ final class Effort extends Activity {
            objectives.entries.where((e) => e.value.mode != 'maxEffort'),
          ),
        ),
-       settings = const {} {
+       settings = const {},
+       targetRpe = null {
     if (objectives.isEmpty || objectives.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in objectives.keys) identifier({'metric': key}, 'metric');
@@ -565,6 +620,7 @@ final class Effort extends Activity {
     'role': role,
     if (side != null) 'side': side,
     if (settings.isNotEmpty) 'settings': settings,
+    if (targetRpe != null) 'rpe': targetRpe.toString(),
     if (targets.isNotEmpty) 'targets': metricsToJson(targets),
     if (maxEffortMetrics.isNotEmpty || criteria.isNotEmpty)
       'objectives': objectivesJson,
@@ -592,8 +648,8 @@ final class Rest extends Activity {
       failedSeconds = null,
       isManual = true;
 
-  /// The rest suggested after a hard set (rated at or past the exercise's
-  /// hard threshold) and after a failed set (short of its target); null
+  /// The rest suggested after a hard set (rated a point or more above its
+  /// target effort) and after a failed set (short of its target); null
   /// uses [durationSeconds].
   final int? hardSeconds, failedSeconds;
 

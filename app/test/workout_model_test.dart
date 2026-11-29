@@ -29,6 +29,21 @@ void main() {
     expect(stored(encodeWorkout(draft)), def);
   });
 
+  test('effort targets and outcome rests round-trip', () {
+    final draft = decodeWorkout(example('upper-a.json'));
+    final g = draft.blocks.first.groups.single
+      ..rpe = '8'
+      ..restBetweenHard = 180
+      ..restBetweenFailed = 240;
+    final def = stored(encodeWorkout(draft));
+    final again = decodeWorkout(def).blocks.first.groups.single;
+    expect(again.rpe, '8');
+    expect(again.restBetweenHard, 180);
+    expect(again.restBetweenFailed, 240);
+    expect(g.rpe, again.rpe);
+    expect(stored(encodeWorkout(decodeWorkout(def))), def);
+  });
+
   test('structures the editor cannot write back are refused', () {
     // Drop sets (bouts), clusters and rest-pause.
     expect(

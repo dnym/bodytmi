@@ -22,17 +22,16 @@ void restRangeTests() {
             'mass': {'value': '50', 'unit': 'kg'},
             'reps': {'value': '8', 'unit': 'rep'},
           },
-          'effort': {'scale': 'rpe', 'hard': '9'},
         },
       ],
       'plan': {
         'id': 'sets',
         'type': 'repeat',
-        'count': 4,
+        'count': 5,
         'restBetweenSeconds': 120,
         'restBetweenHardSeconds': 180,
         'restBetweenFailedSeconds': 240,
-        'child': {'id': 'set', 'type': 'effort', 'slot': 'press'},
+        'child': {'id': 'set', 'type': 'effort', 'slot': 'press', 'rpe': '8'},
       },
     });
     jsonEqual(WorkoutDefinition.fromJson(def.toJson()).toJson(), def.toJson());
@@ -44,12 +43,16 @@ void restRangeTests() {
         'hardSeconds': 60,
       }),
     );
-    rejects(
-      () => ExerciseSlot.fromJson({
-        ...(def.toJson()['slots']! as List).single as Map<String, Object?>,
-        'effort': {'scale': 'rpe', 'hard': '11'},
-      }),
-    );
+    for (final bad in ['11', '7.25', '0']) {
+      rejects(
+        () => Activity.fromJson({
+          'id': 'e',
+          'type': 'effort',
+          'slot': 'press',
+          'rpe': bad,
+        }),
+      );
+    }
 
     final dir = await Directory.systemTemp.createTemp('bodytmi-rest-out-');
     final store = await TrainingStore.open('${dir.path}/db.sqlite');
@@ -103,7 +106,7 @@ void restRangeTests() {
         return suggested;
       }
 
-      // Rated RPE 9: hard.
+      // Rated RPE 9 against a target of 8: hard.
       equal(
         await logAndRest(
           observations: {
@@ -113,6 +116,15 @@ void restRangeTests() {
         180000,
       );
       equal(session.sets.first.observations!.rpe.toString(), '9');
+      // Half a point above the target is not hard.
+      equal(
+        await logAndRest(
+          observations: {
+            'rpe': {'value': '8.5', 'scale': '0-10'},
+          },
+        ),
+        120000,
+      );
       // Six of eight reps: failed.
       equal(
         await logAndRest(

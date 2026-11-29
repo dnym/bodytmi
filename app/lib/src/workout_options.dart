@@ -48,12 +48,6 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
       at(extra, ['effectiveMass', 'addedMass', 'metric']) != null;
   late String? basis = at(extra, ['convention', 'massBasis']) as String?;
 
-  /// Effort rating recorded when logging a set: null, 'rpe' or 'rir'.
-  late String? effortScale = at(extra, ['effort', 'scale']) as String?;
-  late final hardAt = TextEditingController(
-    text:
-        '${at(extra, ['effort', 'hard']) ?? (effortScale == 'rir' ? '1' : '9')}',
-  );
   late final implements = TextEditingController(
     text: '${at(extra, ['convention', 'implements']) ?? 1}',
   );
@@ -87,7 +81,7 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
 
   @override
   void dispose() {
-    for (final c in [tempo, nearEnd, fraction, implements, hardAt]) {
+    for (final c in [tempo, nearEnd, fraction, implements]) {
       c.dispose();
     }
     super.dispose();
@@ -235,18 +229,6 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
         ..remove('bodyMass');
     }
 
-    if (effortScale == null) {
-      extra.remove('effort');
-    } else {
-      final hard = parseDecimal(locale, hardAt.text.trim());
-      final v = double.tryParse(hard ?? '');
-      if (v == null || v < 0 || (effortScale == 'rpe' && v > 10)) {
-        setState(() => problem = s.enterHardAt);
-        return;
-      }
-      extra['effort'] = {'scale': effortScale, 'hard': hard};
-    }
-
     if (basis == null) {
       extra.remove('convention');
     } else {
@@ -307,35 +289,6 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
             label: Text(s.addSetting),
           ),
         ),
-        const Divider(),
-        // Effort rating when logging.
-        Text(
-          s.recordEffort,
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-        Muted(s.recordEffortNote),
-        const SizedBox(height: 6),
-        SegmentedButton<String?>(
-          segments: [
-            ButtonSegment(value: null, label: Text(s.effortNone)),
-            const ButtonSegment(value: 'rpe', label: Text('RPE')),
-            const ButtonSegment(value: 'rir', label: Text('RIR')),
-          ],
-          selected: {effortScale},
-          showSelectedIcon: false,
-          onSelectionChanged: (v) => setState(() {
-            final next = v.single;
-            if (next != effortScale) hardAt.text = next == 'rir' ? '1' : '9';
-            effortScale = next;
-          }),
-        ),
-        const SizedBox(height: 10),
-        if (effortScale != null)
-          DecimalField(
-            controller: hardAt,
-            label: effortScale == 'rpe' ? s.hardAtRpe : s.hardAtRir,
-            helper: s.hardAtHelp,
-          ),
         const Divider(),
         // Tempo.
         TextField(

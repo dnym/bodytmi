@@ -101,6 +101,7 @@ final class SetGroup {
     this.sideSequenceId = '',
     List<String>? sideEffortIds,
     this.rightFirst = false,
+    this.rpe,
   }) : targets = targets ?? {},
        objectives = objectives ?? {},
        sideEffortIds = sideEffortIds ?? [];
@@ -115,6 +116,9 @@ final class SetGroup {
 
   /// Per-effort overrides of the exercise's targets; empty uses them as is.
   Map<String, QuantityJson> targets;
+
+  /// The target effort as RPE ("8"; RPE 10 = 0 reps in reserve), else null.
+  String? rpe;
 
   /// Decoded from a bare effort (no repeat); kept bare while count is 1.
   bool bare;
@@ -465,6 +469,7 @@ SetGroup? _group(Map<String, Object?> node) {
     sideSequenceId: sideSequence,
     sideEffortIds: [for (final e in sides ?? const []) '${e['id']}'],
     rightFirst: sides != null && sides.first['side'] == 'right',
+    rpe: effort['rpe'] as String?,
   );
 }
 
@@ -602,12 +607,14 @@ Map<String, Object?> _effort(
   Map<String, QuantityJson> targets = const {},
   Map<String, Object?> objectives = const {},
   String? side,
+  String? rpe,
 ]) => {
   'id': id,
   'type': 'effort',
   'slot': slot,
   'role': role,
   'side': ?side,
+  'rpe': ?rpe,
   if (targets.isNotEmpty)
     'targets': {
       for (final e in targets.entries) e.key: {...e.value},
@@ -631,11 +638,20 @@ Map<String, Object?> _groupNode(SetGroup g, String slot) {
             g.targets,
             g.objectives,
             side,
+            g.rpe,
           ),
       ],
     };
   } else {
-    child = _effort(g.effortId, slot, g.role, g.targets, g.objectives);
+    child = _effort(
+      g.effortId,
+      slot,
+      g.role,
+      g.targets,
+      g.objectives,
+      null,
+      g.rpe,
+    );
     if (g.bare && g.count == 1) return child;
   }
   final ranged = g.count > 1 && g.restBetween > 0 && g.restBetweenMax != null;

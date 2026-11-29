@@ -1396,23 +1396,22 @@ abstract class S {
   String get restByOutcomeNote;
   String get afterHardSet;
   String get afterFailedSet;
-  String get recordEffort;
-  String get recordEffortNote;
-  String get effortNone;
-  String get hardAtRpe;
-  String get hardAtRir;
-  String get hardAtHelp;
-  String get enterHardAt;
-  String get howHardRpe;
-  String get howHardRir;
-  String get rpeHint;
-  String get rirHint;
   String get logWithoutRating;
   String restElapsed(String time);
   String restReadyElapsed(String time);
   String suggestRest(String time);
   String suggestAfterHard(String time);
   String suggestAfterFailed(String time);
+
+  // Effort targets.
+  String effortChoice(String rpe, String rir);
+  String get targetEffort;
+  String get targetEffortHelp;
+  String get noEffortTarget;
+  String get howHardWasIt;
+  String effortTargetWas(String target);
+  String get effortRating;
+  String atEffort(String effort);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
