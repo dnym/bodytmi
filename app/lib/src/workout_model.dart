@@ -244,8 +244,20 @@ final class WorkoutDraft {
 
 /// A fresh identifier from [text], not in [taken].
 String freshId(String text, Set<String> taken, {String fallback = 'item'}) {
+  const fold = {
+    'å': 'a',
+    'ä': 'a',
+    'ö': 'o',
+    'é': 'e',
+    'ü': 'u',
+    'æ': 'ae',
+    'ø': 'o',
+  };
   var base = text
       .toLowerCase()
+      .split('')
+      .map((c) => fold[c] ?? c)
+      .join()
       .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
       .replaceAll(RegExp(r'^-+|-+$'), '');
   if (base.isEmpty) base = fallback;

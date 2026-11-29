@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,6 +13,7 @@ import 'outline_model.dart';
 import 'widgets.dart';
 import 'workout_model.dart';
 
+part 'workout_options.dart';
 part 'workout_outline.dart';
 
 /// The latest revision of each id in a `<kind> list` result.
@@ -809,6 +812,14 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   late bool prefill =
       widget.existing == null || widget.existing!.prefill.contains(massKey);
   late String? preset = widget.existing?.preset?.id;
+
+  /// Slot fields edited under More options, and the metrics other than
+  /// weight that start from last time.
+  late Map<String, Object?> extra = {...?widget.existing?.extra};
+  late Set<String> otherPrefill = {
+    for (final p in widget.existing?.prefill ?? const <String>[])
+      if (p != massKey) p,
+  };
   String? problem;
   bool _filled = false;
 
@@ -855,6 +866,17 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       final impls = widget.data.implementationsOf(id);
       implementation = impls.isEmpty ? 'standard' : impls.first.key;
     });
+  }
+
+  String _optionsSummary(S s) {
+    final parts = [
+      if (extra['categories'] case final Map c)
+        for (final k in c.keys) prettyId('$k'),
+      if (at(extra, ['timing', 'tempo']) != null) s.tempoLabel,
+      if (extra['effectiveMass'] != null) s.bodyweightLoad,
+      if (extra['convention'] != null) s.weightEntered,
+    ];
+    return parts.isEmpty ? s.moreOptionsNote : parts.join(' · ');
   }
 
   Set<String> get _metrics => switch (kind) {
@@ -933,11 +955,21 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           ..preset = pinned
           ..prefill = [
             if (prefill && targets.containsKey(massKey)) massKey,
-            for (final p in existing?.prefill ?? const <String>[])
-              if (p != massKey) p,
-          ];
+            for (final p in otherPrefill)
+              if (targets.containsKey(p)) p,
+          ]
+          ..extra = {...extra};
     final timing = draft.extra['timing'];
-    if (timing is Map && !targets.containsKey(timing['metric'])) {
+    // Timing on a target metric needs that target; an open-ended clock
+    // (tempo on rep sets) must not be one.
+    if (timing is Map &&
+        timing['openEnded'] != true &&
+        !targets.containsKey(timing['metric'])) {
+      draft.extra.remove('timing');
+    }
+    if (timing is Map &&
+        timing['openEnded'] == true &&
+        targets.containsKey(timing['metric'])) {
       draft.extra.remove('timing');
     }
     final text = note.text.trim();
@@ -1099,6 +1131,31 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
             value: prefill,
             onChanged: (v) => setState(() => prefill = v),
           ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.tune),
+          title: Text(s.moreOptionsTitle),
+          subtitle: Text(_optionsSummary(s)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () async {
+            final r = await showModalBottomSheet<_SlotOptions>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => _SlotOptionsSheet(
+                extra: extra,
+                metrics: _metrics,
+                massKey: massKey,
+                prefill: otherPrefill,
+              ),
+            );
+            if (r != null) {
+              setState(() {
+                extra = r.extra;
+                otherPrefill = r.prefill;
+              });
+            }
+          },
+        ),
         Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: TextField(

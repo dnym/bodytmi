@@ -1,0 +1,249 @@
+import 'dart:io';
+
+import 'package:bodytmi/bodytmi.dart';
+import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/format.dart' show isoInstant;
+import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/program_start.dart';
+import 'package:bodytmi_app/src/train.dart' show openSession;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'gym_start_test.dart' show pumped;
+import 'lock_test.dart' show FakeKeyStore, waitFor;
+
+void main() {
+  final clock = DateTime(2026, 11, 18, 9, 30);
+  late Directory dir;
+  late ProfileClient profile;
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 12; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 40)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Future<void> close(WidgetTester tester) async {
+    await tester.runAsync(() async {
+      await tester.pumpWidget(const SizedBox());
+    });
+    await pumped(tester, profile.close());
+    await tester.runAsync(() => dir.delete(recursive: true));
+  }
+
+  Finder inSheet(Finder f) =>
+      find.descendant(of: find.byType(BottomSheet), matching: f);
+
+  testWidgets('more options: a setting, tempo and bodyweight; vary by it', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-options-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('New workout'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('New workout'));
+      await tester.tap(find.text('New workout'));
+      await waitFor(tester, find.text('No exercises yet.'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Pull');
+      await tester.tap(find.text('Add exercise'));
+      await settle(tester);
+      await tester.tap(find.text('Tap to choose'));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search or name a new exercise'),
+        'Pull-up',
+      );
+      await settle(tester);
+      await tester.tap(find.text('New exercise: Pull-up'));
+      await settle(tester);
+      await tester.tap(find.text('Reps').first);
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Reps'), '8');
+
+      // More options: a grip setting, a 3-1-2-0 tempo, bodyweight load.
+      await tester.tap(find.text('More options'));
+      await settle(tester);
+      await tester.tap(find.text('Add a setting'));
+      await settle(tester);
+      await tester.enterText(
+        inSheet(find.widgetWithText(TextField, 'Name')).last,
+        'Grip',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Choices, separated by commas'),
+        'Narrow, Wide',
+      );
+      await settle(tester);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      expect(find.text('Narrow (default) · Wide'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tempo'),
+        '3-1-2-0',
+      );
+      await tester.tap(find.text('Bodyweight load'));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Share of body mass'),
+        '1',
+      );
+      await tester.ensureVisible(find.text('Done').last);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      expect(find.text('Grip · Tempo · Bodyweight load'), findsOneWidget);
+      await tester.ensureVisible(find.text('Done').last);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+
+      // Advanced view: make the sets vary by grip.
+      await tester.tap(find.text('Advanced'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('More options').at(1));
+      await settle(tester);
+      await tester.tap(find.text('Vary by a setting…'));
+      await settle(tester);
+      await tester.tap(find.text('Pull-up · Grip'));
+      await settle(tester);
+      expect(find.text('Varies by Grip'), findsOneWidget);
+      expect(find.textContaining('Grip: Narrow · 3 ×'), findsOneWidget);
+      expect(find.textContaining('Grip: Wide · 3 ×'), findsOneWidget);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'pull',
+        }),
+      );
+      final def = saved['definition']! as Map;
+      final slot = (def['slots']! as List).single as Map;
+      expect(slot['categories'], {
+        'grip': {
+          'values': ['narrow', 'wide'],
+          'default': 'narrow',
+        },
+      });
+      final timing = slot['timing']! as Map;
+      expect(timing['openEnded'], isTrue);
+      expect(
+        [
+          for (final p in (timing['tempo']! as Map)['phases']! as List)
+            (p as Map)['id'],
+        ],
+        ['lower', 'bottom', 'lift'],
+      );
+      expect((slot['effectiveMass']! as Map)['bodyMassFraction'], '1');
+      expect(slot['bodyMass'], containsPair('context', 'health'));
+      final plan = def['plan']! as Map;
+      final variant = (plan['children']! as List).single as Map;
+      expect(variant['type'], 'variant');
+      expect((variant['branches']! as Map).keys, ['narrow', 'wide']);
+    } finally {
+      await close(tester);
+    }
+  });
+
+  testWidgets('a rep set with a tempo runs on a clock and ends by hand', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-tempo-');
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+      await profile.write('store publish', {
+        'definition': {
+          'id': 'slow',
+          'name': 'Slow',
+          'slots': [
+            {
+              'id': 'squat',
+              'exercise': 'squat',
+              'implementation': 'bodyweight',
+              'targets': {
+                'reps': {'value': '5', 'unit': 'rep'},
+              },
+              'timing': {
+                'metric': 'duration',
+                'openEnded': true,
+                'tempo': {
+                  'phases': [
+                    {'id': 'lower', 'milliseconds': 3000},
+                    {'id': 'lift', 'milliseconds': 1000},
+                  ],
+                },
+              },
+            },
+          ],
+          'plan': {'id': 'set', 'type': 'effort', 'slot': 'squat'},
+        },
+        'expectedRevision': 0,
+      });
+      await profile.write('store start', {
+        'id': 'today',
+        'templateId': 'slow',
+        'revision': 1,
+        'startedAt': isoInstant(
+          DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+      });
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile));
+      await tester.pump(const Duration(milliseconds: 300));
+      openSession(tester.element(find.byType(Scaffold).first), 'today');
+      await waitFor(tester, find.text('Start timer'));
+      await tester.tap(find.text('Start timer'));
+      await waitFor(tester, find.textContaining('Lower'));
+      await waitFor(tester, find.text('End set'));
+      // Let the set run a little before ending it.
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      await tester.tap(find.text('End set'));
+      // Ending the set opens its review.
+      await waitFor(tester, find.text('As planned'));
+      await tester.tap(find.text('As planned'));
+      Map set = const {};
+      for (var i = 0; i < 20; i++) {
+        await settle(tester);
+        set =
+            ((await pumped(
+                          tester,
+                          profile.call<Map<String, Object?>>('store show', {
+                            'id': 'today',
+                          }),
+                        ))['sets']!
+                        as List)
+                    .single
+                as Map;
+        if (set['status'] == 'completed') break;
+      }
+      expect(set['status'], 'completed');
+      expect((set['actuals']! as Map).keys, containsAll(['reps', 'duration']));
+    } finally {
+      await close(tester);
+    }
+  });
+}

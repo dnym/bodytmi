@@ -89,12 +89,28 @@ final class Outline {
   // ---------------------------------------------------------------- tree
 
   /// The child nodes of [n]: a sequence's children, a repeat's or time
-  /// window's single child, none otherwise (variants keep theirs closed).
+  /// window's single child, a variant's branches (by value), none
+  /// otherwise.
   static List<Node> children(Node n) => switch (n['type']) {
     'sequence' => [for (final c in n['children']! as List) c! as Node],
     'repeat' || 'window' => [n['child']! as Node],
+    'variant' => [
+      for (final v in branchValues(n)) (n['branches']! as Map)[v]! as Node,
+    ],
     _ => const [],
   };
+
+  /// A variant's branch values in order (the order the core keeps).
+  static List<String> branchValues(Node variant) =>
+      [for (final k in (variant['branches']! as Map).keys) '$k']..sort();
+
+  /// For a node directly in a variant's branch: (variant, value).
+  (Node, String)? branchOf(List<int> path) {
+    if (path.isEmpty) return null;
+    final parent = node(path.sublist(0, path.length - 1));
+    if (parent['type'] != 'variant') return null;
+    return (parent, branchValues(parent)[path.last]);
+  }
 
   static bool isContainer(Node n) =>
       const {'sequence', 'repeat', 'window'}.contains(n['type']);
@@ -130,6 +146,8 @@ final class Outline {
     final i = path.last;
     if (parent['type'] == 'sequence') {
       (parent['children']! as List)[i] = value;
+    } else if (parent['type'] == 'variant') {
+      (parent['branches']! as Map)[branchValues(parent)[i]] = value;
     } else {
       parent['child'] = value;
     }
@@ -158,11 +176,11 @@ final class Outline {
     if (parent['type'] == 'sequence') {
       (parent['children']! as List).insert(path.last + 1, value);
     } else {
-      parent['child'] = {
+      _set(path, {
         'id': fresh('group'),
         'type': 'sequence',
-        'children': [parent['child'], value],
-      };
+        'children': [node(path), value],
+      });
     }
   }
 
@@ -322,8 +340,58 @@ final class Outline {
   void renameSlot(String from, String to) {
     if (from == to) return;
     for (final (_, n) in rows()) {
-      if (n['type'] == 'effort' && n['slot'] == from) n['slot'] = to;
+      if ((n['type'] == 'effort' || n['type'] == 'variant') &&
+          n['slot'] == from) {
+        n['slot'] = to;
+      }
     }
+  }
+
+  // ---------------------------------------------------------------- variants
+
+  /// Makes the node at [path] vary by [lever] of [slot]: one branch per
+  /// value, each a copy (with its own identifiers) to change separately.
+  void varyBy(List<int> path, String slot, String lever, List<String> values) {
+    final n = node(path);
+    final taken = takenIds;
+    String fresh(String base) {
+      final id = freshId(base, taken, fallback: 'node');
+      taken.add(id);
+      return id;
+    }
+
+    Node copy(Node c, String value) {
+      final out = _copy(c)! as Node;
+      void rename(Node x) {
+        x['id'] = fresh('${x['id']}-$value');
+        // The branch decides this setting for the slot's sets.
+        if (x['type'] == 'effort' && x['slot'] == slot) {
+          final settings = (x['settings'] as Map?)?..remove(lever);
+          if (settings != null && settings.isEmpty) x.remove('settings');
+        }
+        for (final k in children(x)) {
+          rename(k);
+        }
+      }
+
+      rename(out);
+      return out;
+    }
+
+    _set(path, {
+      'id': fresh('${n['id']}-by-$lever'),
+      'type': 'variant',
+      'slot': slot,
+      'lever': lever,
+      'branches': {for (final v in values) v: copy(n, v)},
+    });
+  }
+
+  /// Replaces the variant at [path] by its branch for [value].
+  void keepBranch(List<int> path, String value) {
+    final n = node(path);
+    if (n['type'] != 'variant') return;
+    _set(path, (n['branches']! as Map)[value]! as Node);
   }
 }
 

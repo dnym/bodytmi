@@ -1321,6 +1321,54 @@ abstract class S {
   String amrapDone(int rounds);
   String get nextWindow;
   String get windowsAndAmrap;
+
+  // Workout editor: more options and variants.
+  String get moreOptionsTitle;
+  String get moreOptionsNote;
+  String get settingsTitle;
+  String get settingsNote;
+  String get defaultLower;
+  String get addSetting;
+  String get editSetting;
+  String get removeSetting;
+  String get settingName;
+  String get settingNameHint;
+  String get settingValues;
+  String get settingValuesHint;
+  String get settingDefault;
+  String get settingNeedsName;
+  String get settingNeedsValues;
+  String get tempoLabel;
+  String get tempoHelp;
+  String get enterTempo;
+  String get nearEndLabel;
+  String get nearEndHelp;
+  String get confirmOnTarget;
+  String get confirmOnTargetNote;
+  String get bodyweightLoad;
+  String get bodyweightLoadNote;
+  String get bodyShare;
+  String get bodyShareHelp;
+  String get enterBodyShare;
+  String get weightIsAdded;
+  String get weightEntered;
+  String get notSaid;
+  String massBasis(String basis);
+  String get implementsLabel;
+  String get enterImplements;
+  String get startFromLastTime;
+  String variesBy(String lever);
+  String whenSetting(String lever, String value);
+  String get varyBySetting;
+  String get keepOneBranch;
+  String get chooseSetting;
+  String get chooseBranch;
+  String get noSettingsYet;
+  String get settingsForSet;
+  String defaultSetting(String value);
+  String tempoPhaseName(String id);
+  String get endSet;
+  String get setEnded;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

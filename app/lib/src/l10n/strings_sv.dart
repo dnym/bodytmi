@@ -1908,4 +1908,74 @@ final class StringsSv extends S {
   String get nextWindow => 'Nästa fönster…';
   String get windowsAndAmrap =>
       'Obs: passet har både tidsfönster och ett AMRAP-block. Passkärmen kan köra det ena eller det andra i ett pass, inte båda än.';
+
+  // Workout editor: more options and variants.
+  String get moreOptionsTitle => 'Fler alternativ';
+  String get moreOptionsNote =>
+      'Inställningar, tempo, kroppsvikt, hur vikten anges';
+  String get settingsTitle => 'Inställningar';
+  String get settingsNote =>
+      'Val som grepp eller fotställning. Varje set kan använda ett; progression kan flytta mellan dem.';
+  String get defaultLower => 'standard';
+  String get addSetting => 'Lägg till en inställning';
+  String get editSetting => 'Redigera inställning';
+  String get removeSetting => 'Ta bort inställningen';
+  String get settingName => 'Namn';
+  String get settingNameHint => 't.ex. Grepp';
+  String get settingValues => 'Val, åtskilda med kommatecken';
+  String get settingValuesHint => 't.ex. Smalt, Axelbrett, Brett';
+  String get settingDefault => 'Standard';
+  String get settingNeedsName =>
+      'Ge inställningen ett namn som inte redan används.';
+  String get settingNeedsValues => 'Ange minst två val.';
+  String get tempoLabel => 'Tempo';
+  String get tempoHelp =>
+      'Sekunder: sänkning, paus, lyft, paus (t.ex. 3-1-2-0). Klockan markerar varje fas.';
+  String get enterTempo => 'Ange tempot som sekunder per fas, t.ex. 3-1-2-0.';
+  String get nearEndLabel => 'Varna före slutet (s)';
+  String get nearEndHelp =>
+      'En signal så många sekunder innan ett tidsatt set slutar';
+  String get confirmOnTarget => 'Klart när tiden nås';
+  String get confirmOnTargetNote =>
+      'När hela tiden nås sparas setet som planerat, utan tryck (intervaller).';
+  String get bodyweightLoad => 'Kroppsviktsbelastning';
+  String get bodyweightLoadNote =>
+      'Uppskatta belastningen från din kroppsvikt, t.ex. armhävningar eller chins.';
+  String get bodyShare => 'Andel av kroppsvikten';
+  String get bodyShareHelp =>
+      'Från 0 till 1: cirka 0,65 för armhävningar, 1 för chins och dips';
+  String get enterBodyShare => 'Ange en andel över 0 och högst 1.';
+  String get weightIsAdded => 'Viktfältet är extra vikt';
+  String get weightEntered => 'Vikten anges som';
+  String get notSaid => 'Inte angivet';
+  String massBasis(String basis) => switch (basis) {
+    'per-implement' => 'Per hantel eller kettlebell',
+    'per-side' => 'Per sida av stången',
+    'assembly-total' => 'Totalt, med stången',
+    'added-load' => 'Bara viktskivor, utan stången',
+    'nominal-setting' => 'Maskinens inställning',
+    _ => basis,
+  };
+  String get implementsLabel => 'Hur många (t.ex. 2 hantlar)';
+  String get enterImplements => 'Ange 1–64.';
+  String get startFromLastTime => 'Börja från förra gången';
+  String variesBy(String lever) => 'Varierar efter $lever';
+  String whenSetting(String lever, String value) => '$lever: $value';
+  String get varyBySetting => 'Variera efter en inställning…';
+  String get keepOneBranch => 'Behåll ett val…';
+  String get chooseSetting => 'Variera efter vilken inställning?';
+  String get chooseBranch => 'Behåll vilket val?';
+  String get noSettingsYet =>
+      'Ingen övning har inställningar än. Lägg till en under övningens Fler alternativ.';
+  String get settingsForSet => 'Inställningar för setet';
+  String defaultSetting(String value) => 'Standard ($value)';
+  String tempoPhaseName(String id) => switch (id) {
+    'lower' => 'Sänk',
+    'bottom' => 'Paus',
+    'lift' => 'Lyft',
+    'top' => 'Paus',
+    _ => prettyId(id),
+  };
+  String get endSet => 'Avsluta setet';
+  String get setEnded => 'Setet avslutat';
 }

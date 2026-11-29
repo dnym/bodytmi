@@ -1825,4 +1825,73 @@ final class StringsEn extends S {
   String get nextWindow => 'Next window…';
   String get windowsAndAmrap =>
       'Note: this workout has both time windows and an AMRAP block. The workout screen can run one or the other in a workout, not both yet.';
+
+  // Workout editor: more options and variants.
+  String get moreOptionsTitle => 'More options';
+  String get moreOptionsNote =>
+      'Settings, tempo, bodyweight, how weight is entered';
+  String get settingsTitle => 'Settings';
+  String get settingsNote =>
+      'Choices like grip or stance. Each set can use one; progression can move between them.';
+  String get defaultLower => 'default';
+  String get addSetting => 'Add a setting';
+  String get editSetting => 'Edit setting';
+  String get removeSetting => 'Remove this setting';
+  String get settingName => 'Name';
+  String get settingNameHint => 'e.g. Grip';
+  String get settingValues => 'Choices, separated by commas';
+  String get settingValuesHint => 'e.g. Narrow, Shoulder width, Wide';
+  String get settingDefault => 'Default';
+  String get settingNeedsName => 'Give the setting a name not used by another.';
+  String get settingNeedsValues => 'Give at least two choices.';
+  String get tempoLabel => 'Tempo';
+  String get tempoHelp =>
+      'Seconds: lowering, pause, lifting, pause (e.g. 3-1-2-0). The clock cues each phase.';
+  String get enterTempo =>
+      'Enter the tempo as seconds per phase, e.g. 3-1-2-0.';
+  String get nearEndLabel => 'Warn before the end (s)';
+  String get nearEndHelp => 'A cue this many seconds before a timed set ends';
+  String get confirmOnTarget => 'Done when the time is reached';
+  String get confirmOnTargetNote =>
+      'Reaching the full time records the set as planned, without a tap (intervals).';
+  String get bodyweightLoad => 'Bodyweight load';
+  String get bodyweightLoadNote =>
+      'Estimate the load from your body mass, e.g. push-ups or pull-ups.';
+  String get bodyShare => 'Share of body mass';
+  String get bodyShareHelp =>
+      'From 0 to 1: about 0.65 for push-ups, 1 for pull-ups and dips';
+  String get enterBodyShare => 'Enter a share above 0 and at most 1.';
+  String get weightIsAdded => 'The weight field is added weight';
+  String get weightEntered => 'Weight is entered as';
+  String get notSaid => 'Not said';
+  String massBasis(String basis) => switch (basis) {
+    'per-implement' => 'Per dumbbell or kettlebell',
+    'per-side' => 'Per side of the bar',
+    'assembly-total' => 'Total, bar included',
+    'added-load' => 'Plates only, bar not included',
+    'nominal-setting' => 'The machine\'s setting',
+    _ => basis,
+  };
+  String get implementsLabel => 'How many (e.g. 2 dumbbells)';
+  String get enterImplements => 'Enter 1–64.';
+  String get startFromLastTime => 'Start from last time';
+  String variesBy(String lever) => 'Varies by $lever';
+  String whenSetting(String lever, String value) => '$lever: $value';
+  String get varyBySetting => 'Vary by a setting…';
+  String get keepOneBranch => 'Keep one choice…';
+  String get chooseSetting => 'Vary by which setting?';
+  String get chooseBranch => 'Keep which choice?';
+  String get noSettingsYet =>
+      'No exercise has settings yet. Add one under the exercise\'s More options.';
+  String get settingsForSet => 'Settings for this set';
+  String defaultSetting(String value) => 'Default ($value)';
+  String tempoPhaseName(String id) => switch (id) {
+    'lower' => 'Lower',
+    'bottom' => 'Pause',
+    'lift' => 'Lift',
+    'top' => 'Pause',
+    _ => prettyId(id),
+  };
+  String get endSet => 'End set';
+  String get setEnded => 'Set ended';
 }

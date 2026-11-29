@@ -233,6 +233,7 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
           node: n,
           slots: o.slots,
           names: {for (final x in o.slots) x.slotId: _name(x.exercise)},
+          imposed: _imposedLevers(path),
         ),
       ),
       'repeat' => await _sheet(_RepeatNodeSheet(node: n)),
@@ -243,6 +244,96 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
       _ => null,
     };
     if (changed != null) _update(() => o.replace(path, changed));
+  }
+
+  /// Settings that variants around [path] decide for their slot.
+  Map<String, Set<String>> _imposedLevers(List<int> path) {
+    final out = <String, Set<String>>{};
+    for (var i = 0; i < path.length; i++) {
+      final n = o.node(path.sublist(0, i));
+      if (n['type'] == 'variant') {
+        (out['${n['slot']}'] ??= {}).add('${n['lever']}');
+      }
+    }
+    return out;
+  }
+
+  /// Every (slot, setting) the workout's exercises declare.
+  List<(String, String, List<String>)> get _levers => [
+    for (final slot in o.slots)
+      if (slot.extra['categories'] case final Map c)
+        for (final e in c.entries)
+          (
+            slot.slotId,
+            '${e.key}',
+            [
+              for (final v in (at(e.value, ['values']) as List?) ?? const [])
+                '$v',
+            ],
+          ),
+  ];
+
+  Future<void> _varyBy(List<int> path) async {
+    final s = S.of(context);
+    final levers = _levers;
+    if (levers.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.noSettingsYet)));
+      return;
+    }
+    final picked = await showModalBottomSheet<(String, String, List<String>)>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(
+                s.chooseSetting,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final l in levers)
+              ListTile(
+                title: Text('${_slotName(l.$1)} · ${prettyId(l.$2)}'),
+                subtitle: Text(l.$3.map(prettyId).join(' · ')),
+                onTap: () => Navigator.pop(context, l),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    _update(() => o.varyBy(path, picked.$1, picked.$2, picked.$3));
+  }
+
+  Future<void> _keepBranch(List<int> path) async {
+    final s = S.of(context);
+    final n = o.node(path);
+    final value = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+              child: Text(
+                s.chooseBranch,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            for (final v in Outline.branchValues(n))
+              ListTile(
+                title: Text(prettyId(v)),
+                onTap: () => Navigator.pop(context, v),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (value != null) _update(() => o.keepBranch(path, value));
   }
 
   Future<Node?> _editRest(Node n) async {
@@ -360,6 +451,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
           for (final x in (round?['slots'] as List?) ?? const [])
             _name('${(x as Map)['exercise']}'),
         ].join(' · ');
+      case 'variant':
+        return s.variesBy(prettyId('${n['lever']}'));
       default:
         return s.lockedPart('${n['type']}');
     }
@@ -372,6 +465,7 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
     'rest' => Icons.timer_outlined,
     'effort' => Icons.fitness_center,
     'amrap' => Icons.all_inclusive,
+    'variant' => Icons.call_split,
     _ => Icons.lock_outline,
   };
 
@@ -399,7 +493,12 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                child: Text(_summary(n)),
+                child: Text(switch (o.branchOf(path)) {
+                  (final v, final value) =>
+                    '${s.whenSetting(prettyId('${v['lever']}'), prettyId(value))}'
+                        ' · ${_summary(n)}',
+                  null => _summary(n),
+                }),
               ),
             ),
             PopupMenuButton<String>(
@@ -414,6 +513,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
                 'window' => _update(() => o.wrap(path, a)),
                 'unwrap' => _update(() => o.unwrap(path)),
                 'delete' => _update(() => o.remove(path)),
+                'vary' => _varyBy(path),
+                'keep' => _keepBranch(path),
                 _ => null,
               },
               itemBuilder: (_) => [
@@ -429,6 +530,10 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
                 PopupMenuItem(value: 'window', child: Text(s.wrapWindow)),
                 if (o.canUnwrap(path))
                   PopupMenuItem(value: 'unwrap', child: Text(s.unwrap)),
+                if (n['type'] != 'amrap')
+                  PopupMenuItem(value: 'vary', child: Text(s.varyBySetting)),
+                if (n['type'] == 'variant')
+                  PopupMenuItem(value: 'keep', child: Text(s.keepOneBranch)),
                 if (o.canRemove(path))
                   PopupMenuItem(value: 'delete', child: Text(s.remove)),
               ],
@@ -536,10 +641,14 @@ final class _EffortNodeSheet extends StatefulWidget {
     required this.node,
     required this.slots,
     required this.names,
+    this.imposed = const {},
   });
   final Node node;
   final List<ExerciseDraft> slots;
   final Map<String, String> names;
+
+  /// Settings decided by variants around this set: slot → levers.
+  final Map<String, Set<String>> imposed;
 
   @override
   State<_EffortNodeSheet> createState() => _EffortNodeSheetState();
@@ -558,8 +667,20 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
   final repsLow = TextEditingController();
   final repsHigh = TextEditingController();
   final overrides = <String, TextEditingController>{};
+  late final Map<String, String> settings = {
+    for (final e in ((widget.node['settings'] as Map?) ?? const {}).entries)
+      '${e.key}': '${e.value}',
+  };
   String? problem;
   bool _filled = false;
+
+  /// The slot's settings this set may choose (not decided around it).
+  Map<String, Map> get _levers => {
+    if (_slot?.extra['categories'] case final Map c)
+      for (final e in c.entries)
+        if (!(widget.imposed[slot]?.contains(e.key) ?? false))
+          '${e.key}': e.value as Map,
+  };
 
   ExerciseDraft? get _slot =>
       widget.slots.where((x) => x.slotId == slot).firstOrNull;
@@ -633,7 +754,14 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
       ..['role'] = role
       ..remove('side')
       ..remove('targets')
-      ..remove('objectives');
+      ..remove('objectives')
+      ..remove('settings');
+    final levers = _levers;
+    final chosen = {
+      for (final e in settings.entries)
+        if (levers.containsKey(e.key)) e.key: e.value,
+    };
+    if (chosen.isNotEmpty) next['settings'] = chosen;
     if (side.isNotEmpty) next['side'] = side;
     if (targets.isNotEmpty) next['targets'] = targets;
     if (objectives.isNotEmpty) next['objectives'] = objectives;
@@ -704,6 +832,39 @@ final class _EffortNodeSheetState extends State<_EffortNodeSheet> {
             onSelectionChanged: (v) => setState(() => side = v.single),
           ),
         ),
+        if (_levers.isNotEmpty) ...[
+          Muted(s.settingsForSet),
+          const SizedBox(height: 6),
+          for (final e in _levers.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: DropdownButtonFormField<String?>(
+                isExpanded: true,
+                initialValue: settings[e.key],
+                decoration: InputDecoration(
+                  labelText: prettyId(e.key),
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  DropdownMenuItem(
+                    value: null,
+                    child: Text(
+                      s.defaultSetting(prettyId('${e.value['default']}')),
+                    ),
+                  ),
+                  for (final v in (e.value['values'] as List?) ?? const [])
+                    DropdownMenuItem(value: '$v', child: Text(prettyId('$v'))),
+                ],
+                onChanged: (v) => setState(() {
+                  if (v == null) {
+                    settings.remove(e.key);
+                  } else {
+                    settings[e.key] = v;
+                  }
+                }),
+              ),
+            ),
+        ],
         if (hasReps) ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

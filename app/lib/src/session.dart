@@ -306,7 +306,9 @@ final class _SessionScreenState extends State<SessionScreen>
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        title: Text(s.timesUp),
+        title: Text(
+          c.clock['termination'] == 'manual' ? s.setEnded : s.timesUp,
+        ),
         content: Text(s.timesUpBody),
         actions: [
           TextButton(
@@ -844,7 +846,12 @@ final class _SessionScreenState extends State<SessionScreen>
       if (c.status == 'awaitingConfirmation') {
         return Row(
           children: [
-            Expanded(child: big(s.timesUp, s.reviewTheSet)),
+            Expanded(
+              child: big(
+                c.clock['termination'] == 'manual' ? s.setEnded : s.timesUp,
+                s.reviewTheSet,
+              ),
+            ),
             Flexible(
               child: TextButton(
                 onPressed: busy ? null : _review,
@@ -858,14 +865,34 @@ final class _SessionScreenState extends State<SessionScreen>
         'preparation' => s.getReady,
         _ => s.effort,
       };
+      final tempo = c.tempoPhase;
+      final open = c.plan['openEnded'] == true;
       return Row(
         children: [
           Expanded(
             child: big(
-              '$label ${countdown(c.remaining ?? c.elapsed)}',
-              c.running ? s.timing : s.pausedLower,
+              tempo != null
+                  ? '${s.tempoPhaseName(tempo.$2)} ${countdown(tempo.$3)}'
+                  : '$label ${countdown(c.remaining ?? c.elapsed)}',
+              [
+                if (tempo != null)
+                  '$label ${countdown(c.remaining ?? c.elapsed)}',
+                c.running ? s.timing : s.pausedLower,
+              ].join(' · '),
             ),
           ),
+          if (open && c.phase == 'effort')
+            Flexible(
+              child: TextButton(
+                onPressed: busy
+                    ? null
+                    : () => _guard(() async {
+                        await c.endEffort();
+                        if (mounted) setState(() {});
+                      }),
+                child: Text(s.endSet),
+              ),
+            ),
           IconButton(
             tooltip: c.running ? s.pause : s.resume,
             onPressed: busy ? null : () => c.running ? c.pause() : c.start(),
@@ -875,9 +902,12 @@ final class _SessionScreenState extends State<SessionScreen>
       );
     }
     final left = _planned.length;
+    final set = cur?['set'] as Map<String, Object?>?;
     final timed =
         cur?['kind'] == 'effort' &&
-        _timed(cur?['set'] as Map<String, Object?>?);
+        (_timed(set) ||
+            // Rep sets with a tempo run on an open-ended clock.
+            at(_slot('${set?['slot']}'), ['timing', 'openEnded']) == true);
     return Row(
       children: [
         Expanded(child: Muted(left == 0 ? s.allSetsLogged : s.setsToGo(left))),

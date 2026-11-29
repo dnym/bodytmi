@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
@@ -75,7 +76,18 @@ final class SetClock extends ChangeNotifier {
 
   String _at() => isoInstant(DateTime.now());
 
+  bool _starting = false;
+
   Future<void> start() async {
+    _starting = true;
+    try {
+      await _start();
+    } finally {
+      _starting = false;
+    }
+  }
+
+  Future<void> _start() async {
     if (orphaned) {
       _clock = await profile.call<Map<String, Object?>>('timer recover', {
         'id': id,
@@ -106,8 +118,49 @@ final class SetClock extends ChangeNotifier {
     _notify();
   }
 
+  int? _lastTempo;
+
+  /// The tempo phase now: (index, phase id, milliseconds left in it), or
+  /// null without a tempo or outside the effort.
+  (int, String, int)? get tempoPhase {
+    final phases = (at(plan, ['tempo', 'phases']) as List?) ?? const [];
+    if (phases.isEmpty || phase != 'effort') return null;
+    final prep = plan['preparationMilliseconds'] as int? ?? 0;
+    final ms = [for (final p in phases) (p as Map)['milliseconds']! as int];
+    final cycle = ms.fold<int>(0, (a, b) => a + b);
+    var pos = (elapsed - prep) % cycle;
+    for (var i = 0; i < ms.length; i++) {
+      if (pos < ms[i]) return (i, '${(phases[i] as Map)['id']}', ms[i] - pos);
+      pos -= ms[i];
+    }
+    return null;
+  }
+
+  /// Ends an open-ended effort (rep sets on a tempo clock); the clock then
+  /// awaits review like a timed set that ran out.
+  Future<void> endEffort() async {
+    while (_starting) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    await pause();
+    // Read the saved clock: the screen may have re-attached it meanwhile.
+    _clock = await profile.call<Map<String, Object?>>('timer show', {'id': id});
+    _clock = await profile.call<Map<String, Object?>>('timer end-effort', {
+      'id': id,
+      'expectedVersion': _clock['version'],
+      'at': _at(),
+    });
+    onStopped?.call(_clock);
+    _notify();
+  }
+
   void _tick() {
     if (!running) return;
+    final tempo = tempoPhase?.$1;
+    if (tempo != null && _lastTempo != null && tempo != _lastTempo) {
+      HapticFeedback.selectionClick();
+    }
+    _lastTempo = tempo;
     final due =
         _watch.elapsedMilliseconds - _sampledAt >= 1000 ||
         (remaining != null && remaining == 0);

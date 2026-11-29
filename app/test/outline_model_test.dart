@@ -131,4 +131,49 @@ void main() {
     expect(o.usedSlots, {'bench-main', 'bench-light'});
     stored(o.definition());
   });
+
+  test('variants: branches open as children; vary by and keep a branch', () {
+    final def = example('set-scheme-practice.json');
+    final o = Outline.fromDefinition(def);
+    final variant = o.node([0]);
+    expect(variant['type'], 'variant');
+    expect(Outline.branchValues(variant), ['doubles', 'singles', 'triples']);
+    // The doubles branch's set is reachable and editable.
+    final (v, value) = o.branchOf([0, 0])!;
+    expect(v['lever'], 'scheme');
+    expect(value, 'doubles');
+    expect(o.node([0, 0, 0])['type'], 'effort');
+    o.replace(
+      [0, 0],
+      {
+        ...o.node([0, 0]),
+        'count': 7,
+      },
+    );
+    expect(
+      ((stored(o.definition())['plan']! as Map)['children'] as List).first,
+      containsPair(
+        'branches',
+        containsPair('doubles', containsPair('count', 7)),
+      ),
+    );
+    // A set added after a branch's repeat makes that branch a sequence.
+    o.insertAfter([0, 1], Templates.rest(o));
+    expect(o.node([0, 1])['type'], 'sequence');
+    stored(o.definition());
+
+    // Keep one branch: the variant becomes that structure.
+    o.keepBranch([0], 'triples');
+    expect(o.node([0])['type'], 'repeat');
+    stored(o.definition());
+
+    // Vary it again: three copies with their own identifiers.
+    o.varyBy([0], 'squat', 'scheme', ['triples', 'doubles', 'singles']);
+    final again = o.node([0]);
+    expect(again['type'], 'variant');
+    final ids = o.rows().map((r) => r.$2['id']).toList();
+    expect(ids.toSet().length, ids.length);
+    stored(o.definition());
+    expect(o.usedSlots, {'squat'});
+  });
 }
