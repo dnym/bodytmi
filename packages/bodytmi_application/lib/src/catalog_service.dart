@@ -88,4 +88,67 @@ final class CatalogService {
     await repository.insertImplementationRevision(next);
     return next;
   });
+
+  /// Copies a reference-dataset exercise into the profile catalog, with its
+  /// source (dataset, ID, version) and muscles. Picking it again returns the
+  /// same exercise. An existing exercise of the same name and ID without a
+  /// source (from the starter catalog, say) is linked instead of copied
+  /// twice; another one under that ID gets a fresh ID. [exerciseId] links
+  /// an explicit exercise.
+  Future<({ExerciseRevision revision, bool published})> adoptFromDataset(
+    ExerciseDataset dataset,
+    String datasetId, {
+    String? exerciseId,
+  }) => repository.transaction(() async {
+    final e =
+        dataset.exercise(datasetId) ??
+        (throw BodyTmiException(
+          'not_found',
+          'No exercise $datasetId in ${dataset.id}.',
+        ));
+    final latest = <String, ExerciseRevision>{};
+    for (final r in await repository.exerciseRevisions()) {
+      final had = latest[r.exercise.id];
+      if (had == null || r.number > had.number) latest[r.exercise.id] = r;
+    }
+    bool fromHere(ExerciseRevision r) =>
+        r.exercise.source?.dataset == dataset.id &&
+        dataset.exercise(r.exercise.source!.id)?.id == e.id;
+    if (exerciseId == null) {
+      for (final r in latest.values) {
+        if (fromHere(r)) return (revision: r, published: false);
+      }
+    }
+    var id = exerciseId ?? e.slug;
+    final existing = latest[id];
+    final link =
+        existing != null &&
+        (exerciseId != null ||
+            (existing.exercise.source == null &&
+                existing.exercise.name?.toLowerCase().trim() ==
+                    e.name.toLowerCase().trim()));
+    if (existing != null && !link) {
+      var n = 2;
+      while (latest.containsKey('${e.slug}-$n')) {
+        n++;
+      }
+      id = '${e.slug}-$n';
+    }
+    final before = link ? existing.exercise.toJson() : <String, Object?>{};
+    final definition = ExerciseDefinition.fromJson({
+      ...before,
+      'id': id,
+      'name': before['name'] ?? e.name,
+      'source': {'dataset': dataset.id, 'id': e.id, 'version': dataset.version},
+      'muscles': {
+        'primary': e.primary,
+        if (e.secondary.isNotEmpty) 'secondary': e.secondary,
+      },
+    });
+    final revision = await publishExercise(
+      definition,
+      link ? existing.number : 0,
+    );
+    return (revision: revision, published: true);
+  });
 }

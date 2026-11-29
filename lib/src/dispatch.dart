@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'commands.dart';
 import 'daily_commands.dart';
+import 'exercise_dataset_commands.dart';
 import 'food_commands.dart';
 import 'planning_commands.dart';
 import 'sleep_commands.dart';
@@ -12,6 +13,7 @@ bool isCommand(String command) =>
     commandNames.contains(command) ||
     storedCommandNames.contains(command) ||
     foodCommandNames.contains(command) ||
+    exerciseDatasetCommandNames.contains(command) ||
     sleepCommandNames.contains(command) ||
     dailyCommandNames.contains(command) ||
     planningCommandNames.contains(command);
@@ -29,6 +31,8 @@ Future<Map<String, Object?>> executeCommand(
   if (sleepCommandNames.contains(command))
     return executeSleep(command, request);
   if (foodCommandNames.contains(command)) return executeFood(command, request);
+  if (exerciseDatasetCommandNames.contains(command))
+    return executeExerciseDataset(command, request);
   if (storedCommandNames.contains(command))
     return executeStored(command, request);
   if (commandNames.contains(command))

@@ -11,10 +11,38 @@ final class ExerciseDefinition {
     this.name,
     this.notes, [
     this.labels = CatalogLabels.empty,
+    this.source,
+    this.muscles,
   ]);
   factory ExerciseDefinition.fromJson(Object? input) {
     final j = jsonObject(input, 'exercise definition');
-    checkKeys(j, {'id', 'name', 'notes', 'labels'});
+    checkKeys(j, {'id', 'name', 'notes', 'labels', 'source', 'muscles'});
+    ExerciseSource? source;
+    if (j['source'] != null) {
+      final s = jsonObject(j['source'], 'source');
+      checkKeys(s, {'dataset', 'id', 'version'});
+      source = (
+        dataset: identifier(s, 'dataset'),
+        id: requiredString(s, 'id'),
+        version: requiredString(s, 'version'),
+      );
+    }
+    ExerciseMuscles? muscles;
+    if (j['muscles'] != null) {
+      final m = jsonObject(j['muscles'], 'muscles');
+      checkKeys(m, {'primary', 'secondary'});
+      List<String> ids(String key) {
+        final v = m[key] ?? const <Object?>[];
+        if (v is! List || v.length > 64) invalid('muscles.$key is a list.');
+        return [
+          for (final x in v) identifier({'muscle': x}, 'muscle'),
+        ];
+      }
+
+      muscles = (primary: ids('primary'), secondary: ids('secondary'));
+      if (muscles.primary.isEmpty)
+        invalid('Exercise muscles name at least one primary muscle.');
+    }
     final name = j['name'];
     if (name != null &&
         (name is! String || name.trim().isEmpty || name.length > 200)) {
@@ -36,18 +64,38 @@ final class ExerciseDefinition {
       j.containsKey('labels')
           ? CatalogLabels.fromJson(j['labels'])
           : CatalogLabels.empty,
+      source,
+      muscles,
     );
   }
   final String id;
   final String? name, notes;
   final CatalogLabels labels;
+
+  /// Where the exercise was copied from (a reference dataset and its ID
+  /// and version), if it was.
+  final ExerciseSource? source;
+
+  /// Muscles it trains (the dataset's muscle IDs), if known.
+  final ExerciseMuscles? muscles;
+
   Map<String, Object?> toJson() => {
     'id': id,
     if (name != null) 'name': name,
     if (notes != null) 'notes': notes,
     if (!labels.isEmpty) 'labels': labels.toJson(),
+    if (source case final s?)
+      'source': {'dataset': s.dataset, 'id': s.id, 'version': s.version},
+    if (muscles case final m?)
+      'muscles': {
+        'primary': m.primary,
+        if (m.secondary.isNotEmpty) 'secondary': m.secondary,
+      },
   };
 }
+
+typedef ExerciseSource = ({String dataset, String id, String version});
+typedef ExerciseMuscles = ({List<String> primary, List<String> secondary});
 
 /// One authored variant of an existing exercise, such as the three cable,
 /// barbell and dumbbell rows of one row exercise. Implementations are not

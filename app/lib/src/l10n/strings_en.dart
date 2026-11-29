@@ -2045,4 +2045,20 @@ final class StringsEn extends S {
       'You have changes that are not saved. Leaving now loses them.';
   String get keepEditing => 'Keep editing';
   String get discard => 'Discard';
+
+  // Exercise library.
+  String get aiWritten => 'AI-written';
+  String get aiWrittenReviewed => 'AI-written, reviewed';
+  String get unreviewedText => 'Not reviewed';
+  String get aboutThisExercise => 'About this exercise';
+  String primaryMuscles(String m) => 'Mainly: $m';
+  String secondaryMuscles(String m) => 'Also: $m';
+  String usesEquipment(String e) => 'Equipment: $e';
+  String exerciseSource(String name, String licence) =>
+      'From $name ($licence), derived in part from wger.';
+  String get exerciseLibrary => 'Exercise library';
+  String get exerciseLibraryNote =>
+      'OpenExerciseDB, in English. Pick one to add it to your exercises.';
+  String get yourExercises => 'Your exercises';
+  String get allMuscles => 'All';
 }

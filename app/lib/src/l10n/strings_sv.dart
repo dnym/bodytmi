@@ -2128,4 +2128,20 @@ final class StringsSv extends S {
       'Du har ändringar som inte är sparade. Om du går härifrån försvinner de.';
   String get keepEditing => 'Fortsätt redigera';
   String get discard => 'Släng';
+
+  // Exercise library.
+  String get aiWritten => 'AI-skriven';
+  String get aiWrittenReviewed => 'AI-skriven, granskad';
+  String get unreviewedText => 'Ej granskad';
+  String get aboutThisExercise => 'Om övningen';
+  String primaryMuscles(String m) => 'Främst: $m';
+  String secondaryMuscles(String m) => 'Även: $m';
+  String usesEquipment(String e) => 'Utrustning: $e';
+  String exerciseSource(String name, String licence) =>
+      'Från $name ($licence), delvis från wger.';
+  String get exerciseLibrary => 'Övningsbibliotek';
+  String get exerciseLibraryNote =>
+      'OpenExerciseDB, på engelska. Välj en för att lägga till den bland dina övningar.';
+  String get yourExercises => 'Dina övningar';
+  String get allMuscles => 'Alla';
 }

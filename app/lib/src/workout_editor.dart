@@ -5,6 +5,7 @@ import 'package:bodytmi_locale/bodytmi_locale.dart' show PresentationLocale;
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
+import 'exercise_dataset.dart';
 import 'effort.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
@@ -1063,6 +1064,10 @@ final class _ExerciseSheet extends StatefulWidget {
 final class _ExerciseSheetState extends State<_ExerciseSheet> {
   late String? exercise = widget.existing?.exercise;
   String? customName;
+
+  /// The name of an exercise just copied from the library (not yet in the
+  /// loaded catalog).
+  String? displayName;
   late String? implementation = widget.existing?.implementation;
   late String? equipment = widget.existing?.equipment;
   late TargetKind kind = targetKind(widget.existing?.targets ?? const {});
@@ -1122,24 +1127,42 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
 
   String _name(String id) =>
       widget.custom[id] ??
-      (id == exercise ? customName : null) ??
+      (id == exercise ? customName ?? displayName : null) ??
       widget.data.names.exercise(context, id);
 
   Future<void> _pickExercise() async {
-    final picked = await showModalBottomSheet<(String, String?)>(
+    final picked = await showModalBottomSheet<_Picked>(
       context: context,
       isScrollControlled: true,
       builder: (_) => _ExercisePicker(data: widget.data, custom: widget.custom),
     );
     if (picked == null) return;
     setState(() {
-      final (id, name) = picked;
-      exercise = id;
-      customName = name;
-      final impls = widget.data.implementationsOf(id);
-      implementation = impls.isEmpty ? 'standard' : impls.first.key;
+      exercise = picked.id;
+      customName = picked.customName;
+      displayName = picked.displayName;
+      _justAdopted = picked.libraryId;
+      final impls = widget.data.implementationsOf(picked.id);
+      implementation =
+          picked.implementation ??
+          (impls.isEmpty ? 'standard' : impls.first.key);
     });
   }
+
+  /// The library ID of the chosen exercise, when it came from there.
+  String? get _libraryId {
+    final e = exercise;
+    if (e == null) return null;
+    final entry = widget.data.exercises[e];
+    if (entry != null) {
+      return at(entry, ['source', 'dataset']) == 'openexercisedb'
+          ? '${at(entry, ['source', 'id'])}'
+          : null;
+    }
+    return _justAdopted;
+  }
+
+  String? _justAdopted;
 
   String _optionsSummary(S s) {
     final parts = [
@@ -1294,6 +1317,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           trailing: const Icon(Icons.chevron_right),
           onTap: _pickExercise,
         ),
+        if (_libraryId case final id?)
+          ExerciseInfo(key: ValueKey(id), datasetId: id),
         if (impls.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -1504,6 +1529,17 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
 }
 
 /// Picks a catalog exercise, or names a new one. Returns (id, new name).
+/// What the exercise picker chose: a catalog exercise (with a display name
+/// and implementation when it was just copied from the library), or a new
+/// custom one ([customName], published when the workout is saved).
+typedef _Picked = ({
+  String id,
+  String? customName,
+  String? displayName,
+  String? implementation,
+  String? libraryId,
+});
+
 final class _ExercisePicker extends StatefulWidget {
   const _ExercisePicker({required this.data, required this.custom});
   final _EditorData data;
@@ -1516,6 +1552,38 @@ final class _ExercisePicker extends StatefulWidget {
 final class _ExercisePickerState extends State<_ExercisePicker> {
   final query = TextEditingController();
 
+  /// The library's muscle groups (id, name), and the one chosen.
+  List<(String, String)> groups = [];
+  String? group;
+  List<Map<String, Object?>> library = [];
+  bool adopting = false;
+  int _search = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (groups.isNotEmpty) return;
+    final profile = ProfileScope.of(context);
+    () async {
+      try {
+        final info = await profile.pure<Map<String, Object?>>(
+          'exercise dataset-info',
+          {'dataset': await exerciseDataset()},
+        );
+        if (!mounted) return;
+        setState(
+          () => groups = [
+            for (final g in (info['groups'] as List?) ?? const [])
+              if (((g as Map)['exercises'] as int? ?? 0) > 0)
+                ('${g['id']}', '${g['name']}'),
+          ],
+        );
+      } on Object {
+        // Without the library, the picker still offers your exercises.
+      }
+    }();
+  }
+
   @override
   void dispose() {
     query.dispose();
@@ -1523,6 +1591,75 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
   }
 
   String _fold(String t) => t.toLowerCase().trim();
+
+  /// Searches the library for the query (or lists the chosen group).
+  Future<void> _searchLibrary() async {
+    final q = query.text.trim();
+    final n = ++_search;
+    if (q.isEmpty && group == null) {
+      setState(() => library = []);
+      return;
+    }
+    try {
+      final r = await ProfileScope.of(context)
+          .pure<Map<String, Object?>>('exercise dataset-search', {
+            'dataset': await exerciseDataset(),
+            'query': q,
+            'group': ?group,
+            'limit': q.isEmpty ? 1000 : 60,
+          });
+      if (!mounted || n != _search) return;
+      setState(
+        () => library = [
+          for (final x in (r['results'] as List?) ?? const [])
+            (x as Map).cast<String, Object?>(),
+        ],
+      );
+    } on Object {
+      if (mounted) setState(() => library = []);
+    }
+  }
+
+  /// Catalog exercises already copied from the library, by library ID.
+  Map<String, String> get _adopted => {
+    for (final e in widget.data.exercises.entries)
+      if (at(e.value, ['source', 'dataset']) == 'openexercisedb')
+        '${at(e.value, ['source', 'id'])}': e.key,
+  };
+
+  Future<void> _pickLibrary(Map<String, Object?> item) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final name = '${item['name']}';
+    final had = _adopted['${item['id']}'];
+    if (had != null) {
+      navigator.pop<_Picked>((
+        id: had,
+        customName: null,
+        displayName: name,
+        implementation: item['primaryEquipment'] as String?,
+        libraryId: '${item['id']}',
+      ));
+      return;
+    }
+    setState(() => adopting = true);
+    try {
+      final r = await ProfileScope.of(context).write<Map<String, Object?>>(
+        'exercise adopt',
+        {'dataset': await exerciseDataset(), 'id': item['id']},
+      );
+      navigator.pop<_Picked>((
+        id: '${at(r, ['exercise', 'id'])}',
+        customName: null,
+        displayName: '${at(r, ['exercise', 'name']) ?? name}',
+        implementation: r['implementation'] as String?,
+        libraryId: '${item['id']}',
+      ));
+    } on BodyTmiException catch (e) {
+      if (mounted) setState(() => adopting = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1546,8 +1683,9 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
           e,
     ]..sort((a, b) => _fold(a.value).compareTo(_fold(b.value)));
     final exact = all.values.any((n) => _fold(n) == q);
+    final adopted = _adopted;
     return SizedBox(
-      height: MediaQuery.of(context).size.height * 0.8,
+      height: MediaQuery.of(context).size.height * 0.85,
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
@@ -1566,13 +1704,12 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                 prefixIcon: const Icon(Icons.search),
                 border: const OutlineInputBorder(),
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                setState(() {});
+                _searchLibrary();
+              },
             ),
-            if (widget.data.exercises.isEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Muted(s.noCatalogExercises),
-              ),
+            if (adopting) const LinearProgressIndicator(),
             Expanded(
               child: ListView(
                 children: [
@@ -1583,18 +1720,83 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                       onTap: () {
                         final name = query.text.trim();
                         final taken = {...all.keys};
-                        Navigator.pop(context, (
-                          freshId(name, taken, fallback: 'exercise'),
-                          name,
+                        Navigator.pop<_Picked>(context, (
+                          id: freshId(name, taken, fallback: 'exercise'),
+                          customName: name,
+                          displayName: null,
+                          implementation: null,
+                          libraryId: null,
                         ));
                       },
                     ),
-                  for (final e in shown)
+                  if (shown.isNotEmpty && group == null) ...[
                     ListTile(
-                      title: Text(e.value),
-                      onTap: () =>
-                          Navigator.pop(context, (e.key, widget.custom[e.key])),
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        s.yourExercises.toUpperCase(),
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
                     ),
+                    for (final e in shown)
+                      ListTile(
+                        title: Text(e.value),
+                        onTap: () => Navigator.pop<_Picked>(context, (
+                          id: e.key,
+                          customName: widget.custom[e.key],
+                          displayName: null,
+                          implementation: null,
+                          libraryId: null,
+                        )),
+                      ),
+                  ],
+                  if (groups.isNotEmpty) ...[
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        s.exerciseLibrary.toUpperCase(),
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      subtitle: Text(s.exerciseLibraryNote),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final (id, name) in groups)
+                          ChoiceChip(
+                            label: Text(name),
+                            selected: group == id,
+                            onSelected: (on) {
+                              setState(() => group = on ? id : null);
+                              _searchLibrary();
+                            },
+                          ),
+                      ],
+                    ),
+                    for (final item in library)
+                      ListTile(
+                        title: Text('${item['name']}'),
+                        subtitle: Text(
+                          [
+                            if (item['primaryEquipment'] case final String q)
+                              prettyId(q),
+                            for (final g
+                                in (item['groups'] as List?) ?? const [])
+                              groups
+                                      .where((x) => x.$1 == g)
+                                      .map((x) => x.$2)
+                                      .firstOrNull ??
+                                  '$g',
+                          ].join(' · '),
+                        ),
+                        trailing: adopted.containsKey('${item['id']}')
+                            ? const Icon(Icons.check, size: 18)
+                            : null,
+                        onTap: adopting ? null : () => _pickLibrary(item),
+                      ),
+                  ],
                 ],
               ),
             ),

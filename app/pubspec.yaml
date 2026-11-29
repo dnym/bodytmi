@@ -62,6 +62,7 @@ flutter:
     # make app-check verifies it is identical.
     # Not .gz: Android packaging would silently decompress and rename it.
     - assets/slv-food-dataset.bin
+    - assets/exercise-dataset.bin
     # Copy of data/starter-catalog.json; make app-check verifies it.
     - assets/starter-catalog.json
     # Natural Earth country outlines (public domain), from

@@ -72,6 +72,18 @@ void registerLicences() {
       'omitted.',
     );
     yield const LicenseEntryWithLineBreaks(
+      ['OpenExerciseDB exercise data'],
+      'The exercise library contains data from OpenExerciseDB '
+      '(https://github.com/rfivesix/OpenExerciseDB), licensed under CC BY-SA '
+      '4.0 (https://creativecommons.org/licenses/by-sa/4.0/), and derived in '
+      'part from the wger project (https://wger.de). Each exercise keeps its '
+      'upstream licence (CC BY-SA 4.0, CC BY-SA 3.0 or CC0 1.0) and author; '
+      'the per-exercise authors are listed in OpenExerciseDB\'s ATTRIBUTION.md. '
+      'Converted to the app\'s format with English text only; descriptions '
+      'written by AI are labelled. The converted data is shared under the '
+      'same licence.',
+    );
+    yield const LicenseEntryWithLineBreaks(
       ['Natural Earth country outlines'],
       'Country outlines from Natural Earth (naturalearthdata.com), in the '
       'public domain, simplified to 0.01 degrees.',

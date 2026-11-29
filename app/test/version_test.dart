@@ -58,5 +58,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Livsmedelsverket food composition data'), findsOneWidget);
     expect(find.text('Natural Earth country outlines'), findsOneWidget);
+    expect(find.text('OpenExerciseDB exercise data'), findsOneWidget);
   });
 }

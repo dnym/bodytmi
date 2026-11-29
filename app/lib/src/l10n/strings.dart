@@ -1477,6 +1477,20 @@ abstract class S {
   String get discardChangesBody;
   String get keepEditing;
   String get discard;
+
+  // Exercise library.
+  String get aiWritten;
+  String get aiWrittenReviewed;
+  String get unreviewedText;
+  String get aboutThisExercise;
+  String primaryMuscles(String m);
+  String secondaryMuscles(String m);
+  String usesEquipment(String e);
+  String exerciseSource(String name, String licence);
+  String get exerciseLibrary;
+  String get exerciseLibraryNote;
+  String get yourExercises;
+  String get allMuscles;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
