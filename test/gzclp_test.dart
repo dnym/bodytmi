@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
@@ -38,9 +39,17 @@ void gzclpTests() {
           'row-start': _q('16', 'kg'),
         },
         expectedInstance: 0,
-        requireCatalog: true,
+        library: await readExerciseDataset(
+          'data/exercises/openexercisedb.json.gz',
+        ),
       );
       jsonEqual(receipt.workouts, {'a1': 1, 'a2': 1, 'b1': 1, 'b2': 1});
+      // Its lifts were copied from the exercise library, with muscles.
+      final squat = (await store.exerciseRevisions()).singleWhere(
+        (r) => r.exercise.id == 'squats',
+      );
+      equal(squat.exercise.source?.id, '615');
+      check(squat.exercise.muscles!.primary.isNotEmpty, 'muscles');
       final training = StoredTrainingService(store);
       final programs = ProgramService(store);
       final progression = StoredProgressionService(store);

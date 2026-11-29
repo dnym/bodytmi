@@ -11,6 +11,20 @@ Map<String, Object?> _starter() => jsonObject(
   'catalog',
 );
 
+/// The starter catalog plus a few exercises and implementations (with
+/// Swedish labels), for the import behaviour with every kind of entry.
+Map<String, Object?> _withLifts() {
+  final lifts = jsonObject(
+    jsonDecode(File('examples/catalog-import-lifts.json').readAsStringSync()),
+    'lifts',
+  );
+  return {
+    ..._starter(),
+    'exercises': lifts['exercises'],
+    'implementations': lifts['implementations'],
+  };
+}
+
 Future<BodyTmiException> _failure(Future<Object?> Function() action) async {
   try {
     await action();
@@ -26,7 +40,15 @@ void catalogImportTests() {
   test('the starter catalog validates and names its source', () {
     final document = CatalogImportDocument.fromJson(_starter());
     equal(document.sourceName, 'BodyTMI starter catalog');
-    check(document.exercises.length >= 10, 'exercises');
+    // Exercises come from the exercise library; GZCLP names them there.
+    check(document.exercises.isEmpty, 'no exercises of its own');
+    check(
+      document.blueprints
+          .singleWhere((b) => b.id == 'gzclp')
+          .libraryReferences
+          .containsAll({'615', '73', '184', '687'}),
+      'GZCLP uses library exercises',
+    );
     check(
       document.equipment.any((e) => e.id == 'barbell' && e.interchangeable),
       'barbells are interchangeable',
@@ -38,9 +60,10 @@ void catalogImportTests() {
       'machines are not',
     );
     // Every implementation names an exercise of the same file.
-    final exercises = {for (final e in document.exercises) e.id};
+    final lifts = CatalogImportDocument.fromJson(_withLifts());
+    final exercises = {for (final e in lifts.exercises) e.id};
     check(
-      document.implementations.every((i) => exercises.contains(i.exerciseId)),
+      lifts.implementations.every((i) => exercises.contains(i.exerciseId)),
       'implementation owners are in the catalog',
     );
     rejects(
@@ -70,7 +93,7 @@ void catalogImportTests() {
     final store = await TrainingStore.open('${dir.path}/db.sqlite');
     try {
       final imports = CatalogImportService(store);
-      final starter = CatalogImportDocument.fromJson(_starter());
+      final starter = CatalogImportDocument.fromJson(_withLifts());
       final preview = await imports.preview(starter);
       final total =
           starter.exercises.length +
@@ -106,7 +129,7 @@ void catalogImportTests() {
       equal((await store.exerciseRevisions()).length, starter.exercises.length);
 
       // A changed entry is refused as a whole, even beside a new one.
-      final edited = _starter();
+      final edited = _withLifts();
       final exercises = jsonList(edited, 'exercises');
       edited['exercises'] = [
         {...jsonObject(exercises.first, 'e'), 'name': 'Renamed'},

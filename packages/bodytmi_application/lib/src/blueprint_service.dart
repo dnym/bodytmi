@@ -1,4 +1,5 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'catalog_service.dart';
 import 'canonical_json.dart';
 import 'equipment_service.dart';
 import 'family_service.dart';
@@ -110,6 +111,7 @@ final class BlueprintService {
     Map<String, Object?> supplied,
     Map<String, int> workoutRevisions, [
     Map<String, int> presetRevisions = const {},
+    Map<String, String> library = const {},
   ]) async {
     final choices = blueprint.resolveChoices(supplied);
     for (final choice in blueprint.choices) {
@@ -126,6 +128,7 @@ final class BlueprintService {
       choices,
       workoutRevisions,
       presetRevisions,
+      library,
     );
     return (
       choices: choices,
@@ -147,13 +150,59 @@ final class BlueprintService {
     );
   }
 
+  /// The profile exercise each library reference of [blueprint] is (or
+  /// would be) copied as. With [adopt] the exercises are copied now.
+  Future<Map<String, String>> _library(
+    Blueprint blueprint,
+    ExerciseDataset? dataset, {
+    required bool adopt,
+  }) async {
+    final refs = blueprint.libraryReferences;
+    if (refs.isEmpty) return const {};
+    if (dataset == null)
+      invalid(
+        'Blueprint ${blueprint.id} uses exercises from the exercise library; '
+        'name the exercise dataset.',
+      );
+    final catalog = CatalogService(repository);
+    final out = <String, String>{};
+    final existing = await repository.exerciseRevisions();
+    for (final id in refs) {
+      final e =
+          dataset.exercise(id) ??
+          (throw BodyTmiException(
+            'not_found',
+            'No exercise $id in ${dataset.id}.',
+          ));
+      if (adopt) {
+        out[id] = (await catalog.adoptFromDataset(
+          dataset,
+          id,
+        )).revision.exercise.id;
+      } else {
+        out[id] =
+            existing
+                .where(
+                  (r) =>
+                      r.exercise.source?.dataset == dataset.id &&
+                      dataset.exercise(r.exercise.source!.id)?.id == e.id,
+                )
+                .map((r) => r.exercise.id)
+                .firstOrNull ??
+            e.slug;
+      }
+    }
+    return out;
+  }
+
   /// Read-only: what [instantiate] would publish.
   Future<Map<String, Object?>> preview(
     String blueprintId,
     int number,
     String name,
-    Map<String, Object?> supplied,
-  ) => repository.transaction(() async {
+    Map<String, Object?> supplied, {
+    ExerciseDataset? library,
+  }) => repository.transaction(() async {
     final blueprint = (await revision(blueprintId, number)).blueprint;
     final head = await instance(name);
     final filled = await fill(
@@ -168,6 +217,7 @@ final class BlueprintService {
         for (final key in blueprint.presets.keys)
           key: head == null ? 1 : (await _presetHead(head.presetId(key))) + 1,
       },
+      await _library(blueprint, library, adopt: false),
     );
     return {
       'policy': 'bodytmi-blueprint-fill/1',
@@ -215,6 +265,7 @@ final class BlueprintService {
     Map<String, Object?> supplied, {
     required int expectedInstance,
     bool requireCatalog = false,
+    ExerciseDataset? library,
   }) => repository.transaction(() async {
     final blueprint = (await revision(blueprintId, number)).blueprint;
     final head = await instance(name);
@@ -300,6 +351,7 @@ final class BlueprintService {
       choices,
       {for (final e in workoutHeads.entries) e.key: e.value + 1},
       {for (final e in presetHeads.entries) e.key: e.value + 1},
+      await _library(blueprint, library, adopt: true),
     );
     // Presets first: workout slots may pin their revisions.
     final presets = <String, int>{};

@@ -1,0 +1,125 @@
+{
+  "format": "bodytmi-catalog-import/1",
+  "source": {
+    "name": "Example lifts",
+    "version": "1",
+    "notes": "A small catalog import with exercises, their implementations and Swedish labels."
+  },
+  "exercises": [
+    {
+      "id": "squat",
+      "name": "Squat",
+      "labels": {
+        "sv": {
+          "name": "Knäböj",
+          "aliases": [
+            "Böj"
+          ]
+        }
+      }
+    },
+    {
+      "id": "bench-press",
+      "name": "Bench press",
+      "labels": {
+        "sv": {
+          "name": "Bänkpress",
+          "aliases": [
+            "Bänk"
+          ]
+        }
+      }
+    },
+    {
+      "id": "row",
+      "name": "Row",
+      "labels": {
+        "sv": {
+          "name": "Rodd"
+        }
+      }
+    }
+  ],
+  "implementations": [
+    {
+      "id": "barbell-back-squat",
+      "exerciseId": "squat",
+      "name": "Barbell back squat",
+      "labels": {
+        "sv": {
+          "name": "Knäböj med skivstång"
+        }
+      }
+    },
+    {
+      "id": "barbell-front-squat",
+      "exerciseId": "squat",
+      "name": "Barbell front squat",
+      "labels": {
+        "sv": {
+          "name": "Frontböj"
+        }
+      }
+    },
+    {
+      "id": "goblet-squat",
+      "exerciseId": "squat",
+      "name": "Goblet squat",
+      "labels": {
+        "sv": {
+          "name": "Gobletknäböj"
+        }
+      }
+    },
+    {
+      "id": "barbell-bench-press",
+      "exerciseId": "bench-press",
+      "name": "Barbell bench press",
+      "labels": {
+        "sv": {
+          "name": "Bänkpress med skivstång"
+        }
+      }
+    },
+    {
+      "id": "dumbbell-bench-press",
+      "exerciseId": "bench-press",
+      "name": "Dumbbell bench press",
+      "labels": {
+        "sv": {
+          "name": "Bänkpress med hantlar"
+        }
+      }
+    },
+    {
+      "id": "barbell-row",
+      "exerciseId": "row",
+      "name": "Barbell bent-over row",
+      "labels": {
+        "sv": {
+          "name": "Skivstångsrodd"
+        }
+      }
+    },
+    {
+      "id": "dumbbell-row",
+      "exerciseId": "row",
+      "name": "One-arm dumbbell row",
+      "labels": {
+        "sv": {
+          "name": "Enarmsrodd med hantel"
+        }
+      }
+    },
+    {
+      "id": "cable-row",
+      "exerciseId": "row",
+      "name": "Seated cable row",
+      "labels": {
+        "sv": {
+          "name": "Sittande kabelrodd"
+        }
+      }
+    }
+  ]
+}

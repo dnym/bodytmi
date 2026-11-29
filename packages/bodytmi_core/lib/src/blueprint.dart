@@ -243,6 +243,8 @@ String? _text(Map<String, Object?> j, String key, int max) {
 /// * `{"$presetRevision": key}` — the revision it is published as;
 /// * `{"$value": choice}` / `{"$unit": choice}` — the entered value string or
 ///   unit name of a quantity choice (e.g. a scale range start and unit).
+/// * `{"$library": id}` — the profile exercise for an exercise-library
+///   (OpenExerciseDB) ID, copied into the catalog when filled in.
 ///
 /// `instances` maps local keys to equipment instance JSON without `id`
 /// (equipment blueprints: an Olympic barbell with its bar mass and plates
@@ -358,6 +360,9 @@ final class Blueprint {
           case r'$presetId' || r'$presetRevision':
             if (!presets.containsKey(argument))
               invalid('Placeholder names undeclared preset $argument.');
+          case r'$library':
+            if (argument is! String || argument.isEmpty)
+              invalid(r'$library names an exercise-library ID.');
           default:
             invalid('Unknown blueprint placeholder $kind.');
         }
@@ -413,9 +418,13 @@ final class Blueprint {
     Map<String, Object> resolved,
     Map<String, int> workoutRevisions, [
     Map<String, int> presetRevisions = const {},
+    Map<String, String> library = const {},
   ]) {
     identifier({'name': name}, 'name');
     Object? replace(String kind, Object? argument) => switch (kind) {
+      r'$library' =>
+        library[argument] ??
+            invalid('No exercise for library exercise $argument.'),
       r'$choice' => resolved[argument]!,
       r'$scale' => _scale(jsonObject(argument, r'$scale'), resolved),
       r'$workoutId' => '$name-$argument',
@@ -449,6 +458,19 @@ final class Blueprint {
       },
       program: program == null ? null : fillDoc(program!, name),
     );
+  }
+
+  /// Exercise-library IDs the workouts use (`{"$library": id}`): copied into
+  /// the profile catalog when the blueprint is filled in.
+  Set<String> get libraryReferences {
+    final ids = <String>{};
+    for (final doc in workouts.values) {
+      _walk(doc, (kind, argument) {
+        if (kind == r'$library') ids.add('$argument');
+        return null;
+      });
+    }
+    return ids;
   }
 
   /// Copies [value], replacing each placeholder object by [replace].

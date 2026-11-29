@@ -204,11 +204,11 @@ void main() {
     late ProfileClient profile;
     await tester.runAsync(() async {
       profile = await ProfileClient.open(path);
-      // The starter catalog carries Swedish labels (the demo's equipment
-      // entries differ, so they are updated).
+      // A catalog with Swedish labels (the demo's own entries differ, so
+      // they are updated).
       await profile.write('catalog apply', {
         'document': jsonDecode(
-          File('../data/starter-catalog.json').readAsStringSync(),
+          File('../examples/catalog-import-lifts.json').readAsStringSync(),
         ),
         'onChanged': 'update',
         'confirm': true,

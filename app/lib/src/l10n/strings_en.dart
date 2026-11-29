@@ -391,8 +391,8 @@ final class StringsEn extends S {
   String get start => 'Start';
   String get blueprints => 'Blueprints';
   String get starterCatalogNote =>
-      'The starter catalog adds well-established exercises and gym '
-      'equipment, and blueprints such as GZCLP, with their sources. '
+      'The starter catalog adds basic gym equipment and blueprints such as '
+      'GZCLP, with their sources; exercises come from the exercise library. '
       'Nothing in your profile is changed or removed.';
   String get addStarterCatalog => 'Add the starter catalog';
   String programStarted(String name) => '$name started';

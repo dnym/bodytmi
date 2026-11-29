@@ -394,9 +394,9 @@ final class StringsSv extends S {
   String get start => 'Starta';
   String get blueprints => 'Programmallar';
   String get starterCatalogNote =>
-      'Startkatalogen lägger till väletablerade övningar och gymutrustning, '
-      'och programmallar som GZCLP, med sina källor. Inget i din profil '
-      'ändras eller tas bort.';
+      'Startkatalogen lägger till grundläggande gymutrustning och '
+      'programmallar som GZCLP, med sina källor; övningarna kommer från '
+      'övningsbiblioteket. Inget i din profil ändras eller tas bort.';
   String get addStarterCatalog => 'Lägg till startkatalogen';
   String programStarted(String name) => '$name har startat';
   String get startOverWhenEnds => 'Börja om när det är slut';

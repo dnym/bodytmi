@@ -7,6 +7,8 @@ import 'session_window_clock_adapter.dart';
 import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
+
+import 'exercise_dataset_commands.dart';
 import 'package:sqlite3/sqlite3.dart' show OpenMode;
 
 const storedCommandNames = [
@@ -819,7 +821,13 @@ Future<Map<String, Object?>> executeStored(
     'blueprint publish' => {'blueprint', 'expectedRevision'},
     'blueprint show' => {'blueprintId', 'revision'},
     'blueprint list' => <String>{},
-    'blueprint preview' => {'blueprintId', 'revision', 'name', 'choices'},
+    'blueprint preview' => {
+      'blueprintId',
+      'revision',
+      'name',
+      'choices',
+      'exerciseDataset',
+    },
     'blueprint instantiate' => {
       'blueprintId',
       'revision',
@@ -827,6 +835,7 @@ Future<Map<String, Object?>> executeStored(
       'choices',
       'expectedInstance',
       'requireCatalog',
+      'exerciseDataset',
     },
     'blueprint instances' => {'name'},
     'implementation publish' => {'implementation', 'expectedRevision'},
@@ -3424,6 +3433,11 @@ Future<Map<String, Object?>> executeStored(
           integer('revision'),
           identifier(request, 'name'),
           jsonObject(request['choices'] ?? <String, Object?>{}, 'choices'),
+          library: request['exerciseDataset'] == null
+              ? null
+              : await readExerciseDataset(
+                  requiredString(request, 'exerciseDataset'),
+                ),
         );
       case 'blueprint instantiate':
         data = (await BlueprintService(store).instantiate(
@@ -3433,6 +3447,11 @@ Future<Map<String, Object?>> executeStored(
           jsonObject(request['choices'] ?? <String, Object?>{}, 'choices'),
           expectedInstance: integer('expectedInstance', min: 0),
           requireCatalog: flag('requireCatalog'),
+          library: request['exerciseDataset'] == null
+              ? null
+              : await readExerciseDataset(
+                  requiredString(request, 'exerciseDataset'),
+                ),
         )).toJson();
       case 'blueprint instances':
         final all =

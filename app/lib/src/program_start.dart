@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
+import 'exercise_dataset.dart';
 import 'format.dart';
 import 'gyms.dart' show freeId;
 import 'help.dart';
@@ -632,6 +633,8 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
             'name': name,
             'choices': choices,
             'expectedInstance': 0,
+            // Blueprints may copy exercises from the exercise library.
+            'exerciseDataset': await exerciseDataset(),
           });
       if (!mounted) return;
       setState(() => busy = false);

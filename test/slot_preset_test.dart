@@ -189,6 +189,7 @@ void slotPresetTests() {
           'row-start': {'value': '16', 'unit': 'kg'},
         },
         'expectedInstance': 0,
+        'exerciseDataset': 'data/exercises/openexercisedb.json.gz',
       });
       Future<Map<String, Object?>> pins(String workout) async {
         final r = await run('store revision', {

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/exercise_dataset.dart';
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:bodytmi_app/src/program_start.dart';
 import 'package:bodytmi_app/src/session.dart';
@@ -14,6 +15,7 @@ import 'gym_start_test.dart' show pumped;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
 
 void main() {
+  exerciseDataset = () async => '../data/exercises/openexercisedb.json.gz';
   final clock = DateTime(2026, 11, 18, 9, 30);
   late Directory dir;
   late ProfileClient profile;
