@@ -1,4 +1,8 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:health/health.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,6 +25,82 @@ abstract interface class StepsSource {
   /// The deduplicated total between [start] and [end], or null when no
   /// app wrote steps for it.
   Future<int?> total(DateTime start, DateTime end);
+
+  /// The individual step records between [start] and [end], with the app
+  /// (package) that wrote each.
+  Future<List<StepRecord>> records(DateTime start, DateTime end);
+
+  /// The app's display name for a writing package, or null when unknown.
+  Future<String?> label(String origin);
+}
+
+/// One step record as Health Connect stores it.
+final class StepRecord {
+  const StepRecord(this.origin, this.from, this.to, this.steps);
+
+  /// The package of the app that wrote it.
+  final String origin;
+  final DateTime from, to;
+  final int steps;
+}
+
+/// Steps per local day from [origin]'s records only: a record crossing
+/// midnight is split by the share of its time in each day. Days are
+/// `(isoDate, start, end)`; days without steps are left out.
+Map<String, int> dailyStepTotals(
+  List<StepRecord> records,
+  String origin,
+  List<(String, DateTime, DateTime)> days,
+) {
+  final out = <String, int>{};
+  for (final (date, start, end) in days) {
+    var sum = 0.0;
+    for (final r in records) {
+      if (r.origin != origin) continue;
+      final span = r.to.difference(r.from).inMilliseconds;
+      if (span <= 0) {
+        if (!r.from.isBefore(start) && r.from.isBefore(end)) sum += r.steps;
+        continue;
+      }
+      final a = r.from.isAfter(start) ? r.from : start;
+      final b = r.to.isBefore(end) ? r.to : end;
+      final overlap = b.difference(a).inMilliseconds;
+      if (overlap > 0) sum += r.steps * overlap / span;
+    }
+    final steps = sum.round();
+    if (steps > 0) out[date] = steps;
+  }
+  return out;
+}
+
+/// Total steps per writing app in [records].
+Map<String, int> stepsByOrigin(List<StepRecord> records) {
+  final out = <String, int>{};
+  for (final r in records) {
+    out[r.origin] = (out[r.origin] ?? 0) + r.steps;
+  }
+  return out;
+}
+
+/// Which Health Connect source the app counts steps from on this phone:
+/// null counts Health Connect's merged total of every app. Kept beside
+/// the profile (`<profile>.steps.json`), like the language, because the
+/// sources belong to the phone.
+final class StepsOrigin {
+  static File _file(String profilePath) => File('$profilePath.steps.json');
+
+  static Future<String?> load(String profilePath) async {
+    try {
+      final json = jsonDecode(await _file(profilePath).readAsString());
+      return (json as Map)['origin'] as String?;
+    } on Object {
+      return null;
+    }
+  }
+
+  static Future<void> save(String profilePath, String? origin) =>
+      _file(profilePath)
+          .writeAsString(jsonEncode({'schemaVersion': 1, 'origin': origin}));
 }
 
 /// Health Connect through the `health` plugin, read-only.
@@ -65,6 +145,38 @@ final class HealthConnectSteps implements StepsSource {
     await _ready();
     return _health.getTotalStepsInInterval(start, end);
   }
+
+  @override
+  Future<List<StepRecord>> records(DateTime start, DateTime end) async {
+    await _ready();
+    final points = await _health.getHealthDataFromTypes(
+      types: const [HealthDataType.STEPS],
+      startTime: start,
+      endTime: end,
+    );
+    return [
+      for (final p in points)
+        if (p.value case final NumericHealthValue v)
+          StepRecord(
+            // Android reports the writing app's package as the source name.
+            p.sourceId.isNotEmpty ? p.sourceId : p.sourceName,
+            p.dateFrom,
+            p.dateTo,
+            v.numericValue.round(),
+          ),
+    ];
+  }
+
+  static const _labels = MethodChannel('org.bodytmi.app/app-labels');
+
+  @override
+  Future<String?> label(String origin) async {
+    try {
+      return await _labels.invokeMethod<String>('label', origin);
+    } on Object {
+      return null;
+    }
+  }
 }
 
 /// The source the app uses; tests replace it.
@@ -85,22 +197,44 @@ Future<({int found, int written})> importSteps(
   StepsSource? source,
 }) async {
   final from = source ?? stepsSource;
+  final origin = await StepsOrigin.load(profile.path);
   final clock = now ?? DateTime.now();
   final today = DateTime(clock.year, clock.month, clock.day);
-  final observations = <Object?>[];
-  for (var i = days - 1; i >= 0; i--) {
-    final day = DateTime(today.year, today.month, today.day - i);
-    final end = i == 0 ? clock : DateTime(day.year, day.month, day.day + 1);
-    final steps = await from.total(day, end);
-    if (steps == null || steps <= 0) continue;
-    observations.add(<String, Object?>{
-      'sourceId': 'day-${isoDate(day)}',
-      'measure': 'steps',
-      'date': isoDate(day),
-      'value': <String, Object?>{'value': '$steps', 'unit': 'step'},
-      'source': 'Health Connect',
-    });
+  final windows = [
+    for (var i = days - 1; i >= 0; i--)
+      (
+        isoDate(DateTime(today.year, today.month, today.day - i)),
+        DateTime(today.year, today.month, today.day - i),
+        i == 0 ? clock : DateTime(today.year, today.month, today.day - i + 1),
+      ),
+  ];
+  final totals = <String, int>{};
+  var label = 'Health Connect';
+  if (origin == null) {
+    for (final (date, start, end) in windows) {
+      final steps = await from.total(start, end);
+      if (steps != null && steps > 0) totals[date] = steps;
+    }
+  } else {
+    totals.addAll(
+      dailyStepTotals(
+        await from.records(windows.first.$2, clock),
+        origin,
+        windows,
+      ),
+    );
+    label = 'Health Connect: ${await from.label(origin) ?? origin}';
   }
+  final observations = <Object?>[
+    for (final MapEntry(key: date, value: steps) in totals.entries)
+      <String, Object?>{
+        'sourceId': 'day-$date',
+        'measure': 'steps',
+        'date': date,
+        'value': <String, Object?>{'value': '$steps', 'unit': 'step'},
+        'source': label,
+      },
+  ];
   if (observations.isEmpty) return (found: 0, written: 0);
   final document = <String, Object?>{
     'format': 'bodytmi-observation-import/1',
@@ -140,6 +274,12 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
   String? message;
   List<Map<String, Object?>> recent = const [];
 
+  /// The counted source ('' = Health Connect's merged total) and the
+  /// sources seen in the last week: origin → (name, steps).
+  String origin = '';
+  int? mergedWeek;
+  Map<String, (String, int)> sources = const {};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -155,6 +295,38 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
       permitted = allowed;
     });
     await _loadRecent();
+    if (allowed) await _loadSources();
+  }
+
+  Future<void> _loadSources() async {
+    final path = ProfileScope.of(context).path;
+    final now = DateTime.now();
+    final weekAgo = DateTime(now.year, now.month, now.day - 6);
+    try {
+      final saved = await StepsOrigin.load(path);
+      final merged = await stepsSource.total(weekAgo, now);
+      final byOrigin = stepsByOrigin(await stepsSource.records(weekAgo, now));
+      final named = <String, (String, int)>{
+        for (final e in byOrigin.entries)
+          e.key: (await stepsSource.label(e.key) ?? e.key, e.value),
+      };
+      if (!mounted) return;
+      setState(() {
+        origin = saved ?? '';
+        mergedWeek = merged;
+        sources = named;
+      });
+    } on Object {
+      // Without records the choice is simply not offered.
+    }
+  }
+
+  Future<void> _choose(String value) async {
+    final path = ProfileScope.of(context).path;
+    await StepsOrigin.save(path, value.isEmpty ? null : value);
+    if (!mounted) return;
+    setState(() => origin = value);
+    await _import();
   }
 
   Future<void> _loadRecent() async {
@@ -179,7 +351,10 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
       busy = false;
       message = granted ? null : denied;
     });
-    if (granted) await _import();
+    if (granted) {
+      await _import();
+      await _loadSources();
+    }
   }
 
   Future<void> _import() async {
@@ -243,6 +418,48 @@ final class _HealthConnectScreenState extends State<HealthConnectScreen> {
               ],
             ),
           ),
+          if (permitted && sources.isNotEmpty)
+            SectionCard(
+              title: s.countStepsFrom,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Muted(s.countStepsFromNote),
+                  RadioGroup<String>(
+                    groupValue: origin,
+                    onChanged: (v) {
+                      if (!busy && v != null) _choose(v);
+                    },
+                    child: Column(
+                      children: [
+                        RadioListTile<String>(
+                          contentPadding: EdgeInsets.zero,
+                          value: '',
+                          title: Text(s.allStepSources),
+                          subtitle: mergedWeek == null
+                              ? null
+                              : Text(
+                                  s.stepsLastWeek(
+                                    f.number(mergedWeek, digits: 0),
+                                  ),
+                                ),
+                        ),
+                        for (final MapEntry(key: id, value: (name, steps))
+                            in sources.entries)
+                          RadioListTile<String>(
+                            contentPadding: EdgeInsets.zero,
+                            value: id,
+                            title: Text(name),
+                            subtitle: Text(
+                              s.stepsLastWeek(f.number(steps, digits: 0)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           SectionCard(
             title: s.stepsTitle,
             child: recent.isEmpty

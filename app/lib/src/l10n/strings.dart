@@ -1171,6 +1171,12 @@ abstract class S {
   String get aboutNote;
   String get aboutLegalese;
   String get licences;
+
+  // Health Connect step sources (health_connect.dart).
+  String get countStepsFrom;
+  String get countStepsFromNote;
+  String get allStepSources;
+  String stepsLastWeek(String steps);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

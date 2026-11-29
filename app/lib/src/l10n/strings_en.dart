@@ -1629,4 +1629,11 @@ final class StringsEn extends S {
   String get aboutLegalese =>
       'Copyright 2026 BodyTMI contributors. BSD-2-Clause-Patent.';
   String get licences => 'Licences';
+
+  // Health Connect step sources (health_connect.dart).
+  String get countStepsFrom => 'Count steps from';
+  String get countStepsFromNote =>
+      'Health Connect adds up every app and device that counts steps, so a phone and a band can together show more steps than you walked. If one of them is your real count, choose it. Days are imported again when you change this.';
+  String get allStepSources => 'All sources (Health Connect\'s total)';
+  String stepsLastWeek(String steps) => '$steps steps in the last 7 days';
 }

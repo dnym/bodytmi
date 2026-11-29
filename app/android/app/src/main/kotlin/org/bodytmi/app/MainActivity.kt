@@ -32,6 +32,31 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        // Names of apps that write to Health Connect (step sources), shown
+        // instead of package names. Only apps visible through the manifest's
+        // Health Connect <queries> resolve; others return null.
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "org.bodytmi.app/app-labels",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "label" -> {
+                    val name = call.arguments as? String
+                    result.success(
+                        try {
+                            if (name == null) null else packageManager
+                                .getApplicationLabel(
+                                    packageManager.getApplicationInfo(name, 0),
+                                )
+                                .toString()
+                        } catch (e: Exception) {
+                            null
+                        },
+                    )
+                }
+                else -> result.notImplemented()
+            }
+        }
         receive(intent)
     }
 
