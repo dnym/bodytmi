@@ -1133,6 +1133,37 @@ abstract class S {
   String get removeLastExercise;
   String get seconds;
   String get zeroMeansNoRest;
+
+  // Program editor (program_editor.dart).
+  String get cannotEditProgram;
+  String get cannotEditProgramBody;
+  String get updateRunsTitle;
+  String updateRunsBody(int runs, int revision);
+  String get notNow;
+  String get updateRuns;
+  String someRunsNotUpdated(String reasons);
+  String programSaved(int revision);
+  String get newProgram;
+  String get editProgram;
+  String get programNameHint;
+  String get programDaysNote;
+  String programEditNote(int revision);
+  String get makeWorkoutFirst;
+  String useLatestWorkouts(int days);
+  String get days;
+  String newerRevision(int revision);
+  String get addDay;
+  String get editDay;
+  String get saveProgram;
+  String get chooseWorkout;
+  String get workout;
+  String get dayLabelOptional;
+  String get dayLabelHint;
+  String useLatestRevision(int revision);
+  String pinnedRevision(int revision);
+  String get programNeedsName;
+  String get programNeedsDay;
+  String get editPrograms;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

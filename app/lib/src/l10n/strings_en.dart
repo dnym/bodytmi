@@ -385,8 +385,8 @@ final class StringsEn extends S {
   // Starting programs (program_start.dart).
   String get yourPrograms => 'Your programs';
   String get noProgramsYet =>
-      'No programs yet. Fill in a blueprint below, or publish one with '
-      'the CLI.';
+      'No programs yet. Make your own with New program, or fill in a '
+      'blueprint below.';
   String revision(Object number) => 'Revision $number';
   String get start => 'Start';
   String get blueprints => 'Blueprints';
@@ -1442,7 +1442,7 @@ final class StringsEn extends S {
       'In Gyms & equipment, add a gym, then the equipment there: a bar with its plates, a pin stack and its settings, dumbbells. Pick the kind of equipment a program names (e.g. Olympic barbell) so workouts can use it. This gives you the plate calculator and records what you lifted on. You can also add equipment that is not at any gym, e.g. at home.';
   String get helpProgramTitle => 'Get a program';
   String get helpProgramBody =>
-      'In Start a program, add the starter catalog and fill in a blueprint such as GZCLP with your starting weights; that publishes the program. Programs published with the command-line tool appear here too.';
+      'In Start a program, either add the starter catalog and fill in a blueprint such as GZCLP with your starting weights, or make your own: create workouts under Your workouts, then a New program that puts them in order as days. Programs published with the command-line tool appear here too.';
   String get helpRunTitle => 'Start the program';
   String get helpRunBody =>
       'Press Start next to a program. Choose whether it starts over when it ends and, if you have gyms, where you usually train. Several programs can run at once, e.g. strength and cardio.';
@@ -1582,4 +1582,42 @@ final class StringsEn extends S {
   String get removeLastExercise => 'Remove the last exercise';
   String get seconds => 'Seconds';
   String get zeroMeansNoRest => '0 or empty means no rest';
+
+  // Program editor (program_editor.dart).
+  String get cannotEditProgram => 'Not editable in the app';
+  String get cannotEditProgramBody =>
+      'This program has nested groups, repeated blocks or group-level overrides, which the app editor does not handle. Saving it from the app could lose them, so edit it with the command-line tool instead.';
+  String get updateRunsTitle => 'Update running programs?';
+  String updateRunsBody(int runs, int revision) =>
+      '${plural(runs, "One run", "$runs runs")} of this program use an older revision. Update to revision $revision from the next workout? Finished workouts keep the revision they were done with.';
+  String get notNow => 'Not now';
+  String get updateRuns => 'Update';
+  String someRunsNotUpdated(String reasons) => 'Not updated: $reasons';
+  String programSaved(int revision) => 'Program saved (revision $revision)';
+  String get newProgram => 'New program';
+  String get editProgram => 'Edit program';
+  String get programNameHint => 'e.g. Upper/Lower';
+  String get programDaysNote =>
+      'The days are done in this order, one workout each. Whether the program starts over at the end is chosen when you start it.';
+  String programEditNote(int revision) =>
+      'Saving publishes revision $revision. Running programs keep their revision until you update them.';
+  String get makeWorkoutFirst => 'Make a workout first under Your workouts.';
+  String useLatestWorkouts(int days) =>
+      'Use the latest workout revisions (${plural(days, "1 day", "$days days")})';
+  String get days => 'Days';
+  String newerRevision(int revision) => 'revision $revision available';
+  String get addDay => 'Add day';
+  String get editDay => 'Edit day';
+  String get saveProgram => 'Save program';
+  String get chooseWorkout => 'Choose the workout.';
+  String get workout => 'Workout';
+  String get dayLabelOptional => 'Day name (optional)';
+  String get dayLabelHint => 'Shown on Train; the workout name otherwise';
+  String useLatestRevision(int revision) =>
+      'Use the latest revision ($revision)';
+  String pinnedRevision(int revision) =>
+      'Otherwise the day keeps revision $revision';
+  String get programNeedsName => 'Give the program a name.';
+  String get programNeedsDay => 'Add at least one day.';
+  String get editPrograms => 'Tap a program to edit it.';
 }

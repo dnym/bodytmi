@@ -388,8 +388,8 @@ final class StringsSv extends S {
   // Starting programs (program_start.dart).
   String get yourPrograms => 'Dina program';
   String get noProgramsYet =>
-      'Inga program än. Fyll i en programmall nedan, eller publicera ett '
-      'med CLI:t.';
+      'Inga program än. Gör ett eget med Nytt program, eller fyll i en '
+      'programmall nedan.';
   String revision(Object number) => 'Version $number';
   String get start => 'Starta';
   String get blueprints => 'Programmallar';
@@ -1526,7 +1526,7 @@ final class StringsSv extends S {
       'Under Gym och utrustning lägger du till ett gym och sedan utrustningen där: en stång med sina viktskivor, ett viktmagasin och dess lägen, hantlar. Välj den sorts utrustning som programmet anger (t.ex. olympisk skivstång) så att passen kan använda den. Då får du viktskivekalkylatorn och det sparas vad du lyfte med. Du kan också lägga till utrustning som inte hör till något gym, t.ex. hemma.';
   String get helpProgramTitle => 'Skaffa ett program';
   String get helpProgramBody =>
-      'Under Starta ett program lägger du till startkatalogen och fyller i en programmall som GZCLP med dina startvikter; då publiceras programmet. Program som publicerats med kommandoradsverktyget visas också här.';
+      'Under Starta ett program lägger du antingen till startkatalogen och fyller i en programmall som GZCLP med dina startvikter, eller gör ett eget: skapa pass under Dina pass och sedan ett Nytt program som lägger dem i ordning som dagar. Program som publicerats med kommandoradsverktyget visas också här.';
   String get helpRunTitle => 'Starta programmet';
   String get helpRunBody =>
       'Tryck Starta vid ett program. Välj om det ska börja om när det tar slut och, om du har gym, var du brukar träna. Flera program kan pågå samtidigt, t.ex. styrka och kondition.';
@@ -1665,4 +1665,42 @@ final class StringsSv extends S {
   String get removeLastExercise => 'Ta bort den sista övningen';
   String get seconds => 'Sekunder';
   String get zeroMeansNoRest => '0 eller tomt betyder ingen vila';
+
+  // Program editor (program_editor.dart).
+  String get cannotEditProgram => 'Kan inte redigeras i appen';
+  String get cannotEditProgramBody =>
+      'Det här programmet har nästlade grupper, upprepade block eller ändringar på gruppnivå, som appens redigerare inte hanterar. Att spara det från appen kunde tappa dem, så redigera det med kommandoradsverktyget i stället.';
+  String get updateRunsTitle => 'Uppdatera pågående program?';
+  String updateRunsBody(int runs, int revision) =>
+      '${runs == 1 ? "En körning" : "$runs körningar"} av programmet använder en äldre version. Uppdatera till version $revision från nästa pass? Gjorda pass behåller den version de gjordes med.';
+  String get notNow => 'Inte nu';
+  String get updateRuns => 'Uppdatera';
+  String someRunsNotUpdated(String reasons) => 'Inte uppdaterat: $reasons';
+  String programSaved(int revision) => 'Programmet sparat (version $revision)';
+  String get newProgram => 'Nytt program';
+  String get editProgram => 'Redigera program';
+  String get programNameHint => 't.ex. Över/under';
+  String get programDaysNote =>
+      'Dagarna görs i den här ordningen, ett pass var. Om programmet börjar om i slutet väljer du när du startar det.';
+  String programEditNote(int revision) =>
+      'När du sparar publiceras version $revision. Pågående program behåller sin version tills du uppdaterar dem.';
+  String get makeWorkoutFirst => 'Skapa först ett pass under Dina pass.';
+  String useLatestWorkouts(int days) =>
+      'Använd de senaste passversionerna (${days == 1 ? "1 dag" : "$days dagar"})';
+  String get days => 'Dagar';
+  String newerRevision(int revision) => 'version $revision finns';
+  String get addDay => 'Lägg till dag';
+  String get editDay => 'Redigera dag';
+  String get saveProgram => 'Spara programmet';
+  String get chooseWorkout => 'Välj passet.';
+  String get workout => 'Pass';
+  String get dayLabelOptional => 'Dagens namn (valfritt)';
+  String get dayLabelHint => 'Visas under Träning; annars passets namn';
+  String useLatestRevision(int revision) =>
+      'Använd senaste versionen ($revision)';
+  String pinnedRevision(int revision) =>
+      'Annars behåller dagen version $revision';
+  String get programNeedsName => 'Ge programmet ett namn.';
+  String get programNeedsDay => 'Lägg till minst en dag.';
+  String get editPrograms => 'Tryck på ett program för att redigera det.';
 }

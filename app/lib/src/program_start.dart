@@ -10,6 +10,7 @@ import 'gyms.dart' show freeId;
 import 'help.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
+import 'program_editor.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'session.dart' show parseDecimal;
 import 'widgets.dart';
@@ -92,37 +93,48 @@ final class ProgramStartScreen extends StatelessWidget {
         children: [
           SectionCard(
             title: S.of(context).yourPrograms,
-            child: d.programs.isEmpty
-                ? EmptyNote(S.of(context).noProgramsYet)
-                : Column(
-                    children: [
-                      for (final p in d.programs)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(
-                            '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}',
-                          ),
-                          subtitle: Text(
-                            S.of(context).revision(p['revision']!),
-                          ),
-                          trailing: FilledButton.tonal(
-                            onPressed: () => showModalBottomSheet<void>(
-                              context: context,
-                              isScrollControlled: true,
-                              builder: (_) => StartRunSheet(
-                                programId: '${at(p, ['definition', 'id'])}',
-                                revision: p['revision']! as int,
-                                name: '${at(p, ['definition', 'name']) ?? ''}',
-                                gyms: d.gyms,
-                                takenRuns: d.runs,
-                                clock: clock,
-                              ),
-                            ),
-                            child: Text(S.of(context).start),
-                          ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (d.programs.isEmpty)
+                  EmptyNote(S.of(context).noProgramsYet)
+                else
+                  Muted(S.of(context).editPrograms),
+                for (final p in d.programs)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    onTap: () =>
+                        openProgramEditor(context, existing: p, clock: clock),
+                    title: Text(
+                      '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}',
+                    ),
+                    subtitle: Text(S.of(context).revision(p['revision']!)),
+                    trailing: FilledButton.tonal(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => StartRunSheet(
+                          programId: '${at(p, ['definition', 'id'])}',
+                          revision: p['revision']! as int,
+                          name: '${at(p, ['definition', 'name']) ?? ''}',
+                          gyms: d.gyms,
+                          takenRuns: d.runs,
+                          clock: clock,
                         ),
-                    ],
+                      ),
+                      child: Text(S.of(context).start),
+                    ),
                   ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => openProgramEditor(context, clock: clock),
+                    icon: const Icon(Icons.add),
+                    label: Text(S.of(context).newProgram),
+                  ),
+                ),
+              ],
+            ),
           ),
           const WorkoutsCard(),
           SectionCard(
