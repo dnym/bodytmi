@@ -9,6 +9,82 @@ WorkoutDefinition _workout() =>
     WorkoutDefinition.fromJson(example('rest-range-practice')['definition']);
 
 void restRangeTests() {
+  test('as many reps as possible with a minimum ("6+")', () {
+    final def = WorkoutDefinition.fromJson({
+      'id': 'press',
+      'name': 'Press',
+      'slots': [
+        {
+          'id': 'press',
+          'exercise': 'press',
+          'implementation': 'barbell',
+          'targets': {
+            'mass': {'value': '50', 'unit': 'kg'},
+            'reps': {'value': '8', 'unit': 'rep'},
+          },
+        },
+      ],
+      'plan': {
+        'id': 'sets',
+        'type': 'repeat',
+        'count': 2,
+        'restBetweenSeconds': 120,
+        'restBetweenFailedSeconds': 240,
+        'child': {
+          'id': 'set',
+          'type': 'effort',
+          'slot': 'press',
+          'objectives': {
+            'reps': {
+              'mode': 'maxEffort',
+              'unit': 'rep',
+              'minimum': {'value': '6', 'unit': 'rep'},
+            },
+          },
+        },
+      },
+    });
+    jsonEqual(WorkoutDefinition.fromJson(def.toJson()).toJson(), def.toJson());
+    var s = const TrainingService().start(
+      sessionId: 's',
+      revision: WorkoutRevision.publish(def),
+      startedAt: instant(1),
+    );
+    final first = s.sets.first;
+    equal(first.maxEffortMinimums['reps']!.enteredValue, '6');
+    check(!first.suggested.containsKey('reps'));
+    jsonEqual(sessionFromJson(s.toJson()).toJson(), s.toJson());
+    final rest = s.definition.plan.occurrences().firstWhere(
+      (o) => o.activity is Rest,
+    );
+    Rest restOf() => rest.activity as Rest;
+    s = const TrainingService().complete(
+      s,
+      first.id,
+      metricsFromJson({
+        'mass': {'value': '50', 'unit': 'kg'},
+        'reps': {'value': '5', 'unit': 'rep'},
+      }),
+    );
+    equal(restAfter(s, rest.id, restOf()).basis, 'failed');
+    s = const TrainingService().complete(
+      s,
+      first.id,
+      metricsFromJson({
+        'mass': {'value': '50', 'unit': 'kg'},
+        'reps': {'value': '9', 'unit': 'rep'},
+      }),
+    );
+    equal(restAfter(s, rest.id, restOf()).basis, 'normal');
+    rejects(
+      () => NumericObjective.fromJson({
+        'mode': 'maxEffort',
+        'unit': 'rep',
+        'minimum': {'value': '0', 'unit': 'rep'},
+      }),
+    );
+  });
+
   test('rests suggest a length by how the set went', () async {
     final def = WorkoutDefinition.fromJson({
       'id': 'press',

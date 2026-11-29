@@ -33,8 +33,10 @@ final class NumericObjective {
         keys.addAll({'maximum', 'upperMeaning'});
       case 'range':
         keys.addAll({'minimum', 'maximum', 'upperMeaning'});
-      case 'observe' || 'maxEffort':
+      case 'observe':
         keys.add('unit');
+      case 'maxEffort':
+        keys.addAll({'unit', 'minimum'});
     }
     checkKeys(json, keys);
     Quantity? lower, upper;
@@ -60,6 +62,13 @@ final class NumericObjective {
       unit = Unit.parse(requiredString(json, 'unit'));
       if (mode == 'maxEffort' && unit != Unit.rep)
         invalid('Max-effort objectives currently require repetitions.');
+      // "6+": as many as possible, at least the minimum.
+      if (mode == 'maxEffort' && json.containsKey('minimum')) {
+        lower = Quantity.fromJson(json['minimum']);
+        if (lower.dimension != Dimension.count ||
+            lower.value.compareTo(Decimal.zero) <= 0)
+          invalid('A max-effort minimum is a positive number of repetitions.');
+      }
     }
     if (mode == 'maximum' || mode == 'range') {
       upperMeaning = requiredString(json, 'upperMeaning');
@@ -87,6 +96,7 @@ final class NumericObjective {
     if (mode == 'maximum' || mode == 'range') 'maximum': upper!.toJson(),
     if (upperMeaning != null) 'upperMeaning': upperMeaning,
     if (mode == 'observe' || mode == 'maxEffort') 'unit': unit.name,
+    if (mode == 'maxEffort' && lower != null) 'minimum': lower!.toJson(),
   };
 
   /// Comparison policy without entered-unit display provenance.
@@ -114,6 +124,8 @@ final class NumericObjective {
         : actual.compareTo(upper!) >= 0;
     final relation = actual == null
         ? 'unknown'
+        : mode == 'maxEffort' && lowerMet == false
+        ? 'below'
         : mode == 'observe' || mode == 'maxEffort'
         ? 'observed'
         : lowerMet == false

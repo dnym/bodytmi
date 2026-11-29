@@ -206,6 +206,18 @@ void main() {
       await tester.tap(find.text('Done'));
       await settle();
       expect(find.text('90 % ¹'), findsOneWidget);
+      // As many reps as possible, at least six.
+      await tester.tap(find.text('8–12').last);
+      await settle();
+      await tester.tap(find.text('As many as possible'));
+      await settle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'At least (reps)'),
+        '6',
+      );
+      await tester.tap(find.text('Done'));
+      await settle();
+      expect(find.text('6+'), findsOneWidget);
       await tester.tap(find.text('Save workout'));
       await waitFor(tester, find.text('Workout saved (revision 1)'));
 
@@ -234,6 +246,11 @@ void main() {
         ((((groups.last as Map)['child'] as Map)['children'] as List).first
             as Map)['relative'],
         containsPair('mass', containsPair('of', 'firstWork')),
+      );
+      expect(
+        ((((groups.last as Map)['child'] as Map)['children'] as List).first
+            as Map)['objectives'],
+        containsPair('reps', containsPair('mode', 'maxEffort')),
       );
       final work = groups[2] as Map;
       expect(work['restBetweenMaxSeconds'], 120);

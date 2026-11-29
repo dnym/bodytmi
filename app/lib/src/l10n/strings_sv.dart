@@ -2101,7 +2101,6 @@ final class StringsSv extends S {
   String get addSet => 'Lägg till set';
   String get addWarmups => 'Lägg till uppvärmning';
   String get gridColumns => 'Kolumner';
-  String get amrapColumn => 'AMRAP (så många reps som möjligt)';
   String get restAfterThisSet => 'Vila efter detta set (sekunder)';
   String cellMode(String mode) => switch (mode) {
     'above' => 'Samma som ovan',
@@ -2120,4 +2119,8 @@ final class StringsSv extends S {
   String get enterPercentOf =>
       'Ange en procentsats över 0 (högst 200) och en positiv vikt att avrunda till.';
   String get changeForAllSets => 'Ändra för alla set';
+  String get atLeastReps => 'Minst (reps)';
+  String get atLeastRepsHelp =>
+      'Valfritt: visas som 6+; färre räknas som ett misslyckat set';
+  String get enterAtLeastReps => 'Minst är ett helt antal reps, 1 eller fler.';
 }

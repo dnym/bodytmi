@@ -264,6 +264,7 @@ PrescriptionOverrideResult applyPrescriptionOverrides(
               timing: set.timing,
               observations: set.observations,
               maxEffortMetrics: set.maxEffortMetrics,
+              maxEffortMinimums: set.maxEffortMinimums,
               criteria: set.criteria,
             ),
   ];

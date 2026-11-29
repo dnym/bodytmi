@@ -372,6 +372,11 @@ TrainingSession _sessionFromJson(Object? input) {
         manualTargets: manualTargets,
         carriedTargets: carriedTargets,
         maxEffortMetrics: maxEffortMetrics,
+        maxEffortMinimums: {
+          for (final e in objectives.entries)
+            if (e.value.mode == 'maxEffort' && e.value.lower != null)
+              e.key: e.value.lower!,
+        },
         criteria: criteria,
         actuals: actuals,
         timing: row['timing'] == null

@@ -26,9 +26,16 @@ Set<String> maxEffortObjectivesFromJson(Object? input) {
   return Set.unmodifiable(metrics);
 }
 
-Map<String, Object?> maxEffortObjectivesToJson(Set<String> metrics) => {
+Map<String, Object?> maxEffortObjectivesToJson(
+  Set<String> metrics, [
+  Map<String, Quantity> minimums = const {},
+]) => {
   for (final key in (metrics.toList()..sort()))
-    key: {'mode': 'maxEffort', 'unit': 'rep'},
+    key: {
+      'mode': 'maxEffort',
+      'unit': 'rep',
+      if (minimums[key] case final m?) 'minimum': m.toJson(),
+    },
 };
 
 /// A finite activity plan. Window boundaries are retained, not treated as success.
@@ -528,7 +535,8 @@ final class Effort extends Activity {
       criteria = const {},
       settings = const {},
       targetRpe = null,
-      relative = const {};
+      relative = const {},
+      maxEffortMinimums = const {};
   const Effort._all(
     super.id,
     this.slotId,
@@ -540,6 +548,7 @@ final class Effort extends Activity {
     this.settings,
     this.targetRpe,
     this.relative,
+    this.maxEffortMinimums,
   );
 
   /// The same effort with authored categorical settings overriding its
@@ -555,6 +564,7 @@ final class Effort extends Activity {
     sortedSettings(settings),
     targetRpe,
     relative,
+    maxEffortMinimums,
   );
 
   /// The same effort with a target effort (RPE on the 0–10 scale, where
@@ -570,6 +580,7 @@ final class Effort extends Activity {
     settings,
     rpe,
     relative,
+    maxEffortMinimums,
   );
 
   /// The same effort with targets taken, at session start, from another set
@@ -594,6 +605,7 @@ final class Effort extends Activity {
       settings,
       targetRpe,
       Map.unmodifiable(relative),
+      maxEffortMinimums,
     );
   }
 
@@ -632,7 +644,8 @@ final class Effort extends Activity {
        criteria = const {},
        settings = const {},
        targetRpe = null,
-       relative = const {} {
+       relative = const {},
+       maxEffortMinimums = const {} {
     if (targets.isEmpty) invalid('Effort target overrides cannot be empty.');
   }
   Effort.withObjectives(
@@ -647,7 +660,8 @@ final class Effort extends Activity {
        criteria = const {},
        settings = const {},
        targetRpe = null,
-       relative = const {} {
+       relative = const {},
+       maxEffortMinimums = const {} {
     if (metrics.isEmpty || metrics.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in metrics) identifier({'metric': key}, 'metric');
@@ -676,7 +690,12 @@ final class Effort extends Activity {
        ),
        settings = const {},
        targetRpe = null,
-       relative = const {} {
+       relative = const {},
+       maxEffortMinimums = Map.unmodifiable({
+         for (final e in objectives.entries)
+           if (e.value.mode == 'maxEffort' && e.value.lower != null)
+             e.key: e.value.lower!,
+       }) {
     if (objectives.isEmpty || objectives.length > 100)
       invalid('Objectives need 1 to 100 metrics.');
     for (final key in objectives.keys) identifier({'metric': key}, 'metric');
@@ -692,8 +711,12 @@ final class Effort extends Activity {
   final Metrics targets;
   final Set<String> maxEffortMetrics;
   final Map<String, NumericObjective> criteria;
+
+  /// "6+": the least an as-many-as-possible set should reach (metric →
+  /// repetitions); a set below it fell short.
+  final Map<String, Quantity> maxEffortMinimums;
   Map<String, Object?> get objectivesJson => {
-    ...maxEffortObjectivesToJson(maxEffortMetrics),
+    ...maxEffortObjectivesToJson(maxEffortMetrics, maxEffortMinimums),
     ...numericObjectivesToJson(criteria),
   };
 

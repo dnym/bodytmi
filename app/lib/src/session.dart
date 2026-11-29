@@ -1146,7 +1146,7 @@ final class _SetRow extends StatelessWidget {
                 SizedBox(width: 36, child: Text(label, style: style)),
                 Expanded(
                   child: Text(
-                    metricsText(fmt, set['suggested']),
+                    plannedText(fmt, set),
                     style: style.copyWith(color: c.muted),
                   ),
                 ),
@@ -1197,6 +1197,17 @@ final class _SetRow extends StatelessWidget {
 }
 
 /// `72.5 kg × 3`, or each metric in entered units.
+/// A planned set's targets, with as-many-as-possible reps as "AMRAP" or,
+/// with a minimum, "6+".
+String plannedText(Fmt f, Map<String, Object?> set) {
+  final text = metricsText(f, set['suggested']);
+  final reps = (set['objectives'] as Map?)?['reps'] as Map?;
+  if (reps?['mode'] != 'maxEffort') return text;
+  final min = at(reps, ['minimum', 'value']);
+  final amrap = min == null ? 'AMRAP' : '${f.number(min)}+';
+  return text == '—' ? amrap : '$text × $amrap';
+}
+
 String metricsText(Fmt f, Object? metrics) {
   if (metrics is! Map || metrics.isEmpty) return '—';
   Object? entered(Object? q) => q is Map ? q['entered'] ?? q : q;

@@ -2017,7 +2017,6 @@ final class StringsEn extends S {
   String get addSet => 'Add set';
   String get addWarmups => 'Add warm-ups';
   String get gridColumns => 'Columns';
-  String get amrapColumn => 'AMRAP (as many reps as possible)';
   String get restAfterThisSet => 'Rest after this set (seconds)';
   String cellMode(String mode) => switch (mode) {
     'above' => 'Same as above',
@@ -2036,4 +2035,9 @@ final class StringsEn extends S {
   String get enterPercentOf =>
       'Enter a percentage above 0 (at most 200) and a positive weight to round to.';
   String get changeForAllSets => 'Change for all sets';
+  String get atLeastReps => 'At least (reps)';
+  String get atLeastRepsHelp =>
+      'Optional: shown as 6+; fewer counts as a failed set';
+  String get enterAtLeastReps =>
+      'At least is a whole number of reps, 1 or more.';
 }

@@ -352,6 +352,7 @@ final class WindowRepeatExecution {
           ordinal: 0,
           suggested: effort.resolveTargets(slot.targets),
           maxEffortMetrics: effort.maxEffortMetrics,
+          maxEffortMinimums: effort.maxEffortMinimums,
           criteria: effort.criteria,
           settings: const {},
           actualSettings: const {},

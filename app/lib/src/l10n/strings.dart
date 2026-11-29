@@ -1462,7 +1462,6 @@ abstract class S {
   String get addSet;
   String get addWarmups;
   String get gridColumns;
-  String get amrapColumn;
   String get restAfterThisSet;
   String cellMode(String mode);
   String get workFollowsProgression;
@@ -1471,6 +1470,9 @@ abstract class S {
   String get relativeNote;
   String get enterPercentOf;
   String get changeForAllSets;
+  String get atLeastReps;
+  String get atLeastRepsHelp;
+  String get enterAtLeastReps;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

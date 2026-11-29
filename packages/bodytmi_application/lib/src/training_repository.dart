@@ -820,6 +820,7 @@ final class StoredTrainingService {
           actualSettings: set.actualSettings,
           suggested: suggested,
           maxEffortMetrics: set.maxEffortMetrics,
+          maxEffortMinimums: set.maxEffortMinimums,
           criteria: set.criteria,
           sources: {
             for (final e in set.sources.entries)
@@ -991,6 +992,7 @@ final class StoredTrainingService {
                   set.contentVersion + (incrementSetVersions ? 1 : 0),
               suggested: suggested,
               maxEffortMetrics: set.maxEffortMetrics,
+              maxEffortMinimums: set.maxEffortMinimums,
               criteria: set.criteria,
               manualTargets: set.manualTargets,
               carriedTargets: set.carriedTargets,

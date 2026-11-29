@@ -693,6 +693,7 @@ final class TrainingSet {
     this.performedOn,
     List<PlateUsage> unavailablePlates = const [],
     Set<String> maxEffortMetrics = const {},
+    Map<String, Quantity> maxEffortMinimums = const {},
     Map<String, NumericObjective> criteria = const {},
     this.substitution,
     required Map<String, String> settings,
@@ -703,6 +704,7 @@ final class TrainingSet {
        carriedTargets = Map.unmodifiable(carriedTargets),
        manualTargets = Set.unmodifiable(manualTargets),
        maxEffortMetrics = Set.unmodifiable(maxEffortMetrics),
+       maxEffortMinimums = Map.unmodifiable(maxEffortMinimums),
        unavailablePlates = List.unmodifiable(unavailablePlates),
        observations = observations == null || observations.isEmpty
            ? null
@@ -866,6 +868,7 @@ final class TrainingSet {
       performedOn: performedOn,
       unavailablePlates: unavailablePlates,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,
@@ -874,8 +877,11 @@ final class TrainingSet {
     );
   }
 
+  /// "6+": the least an as-many-as-possible set should reach.
+  final Map<String, Quantity> maxEffortMinimums;
+
   Map<String, Object?> get objectivesJson => {
-    ...maxEffortObjectivesToJson(maxEffortMetrics),
+    ...maxEffortObjectivesToJson(maxEffortMetrics, maxEffortMinimums),
     ...numericObjectivesToJson(criteria),
   };
   bool get eligibleForPerformance =>
@@ -940,6 +946,7 @@ final class TrainingSet {
       performedOn: performedOn,
       unavailablePlates: unavailablePlates,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,
@@ -964,6 +971,7 @@ final class TrainingSet {
       status: SetStatus.skipped,
       observations: observations?.notesOnly,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,
@@ -993,6 +1001,7 @@ final class TrainingSet {
       performedOn: performedOn,
       unavailablePlates: unavailablePlates,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,
@@ -1030,6 +1039,7 @@ final class TrainingSet {
       performedOn: instance,
       unavailablePlates: instance == null ? const [] : unavailablePlates,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,
@@ -1060,6 +1070,7 @@ final class TrainingSet {
       performedOn: performedOn,
       unavailablePlates: unavailablePlates,
       maxEffortMetrics: maxEffortMetrics,
+      maxEffortMinimums: maxEffortMinimums,
       criteria: criteria,
       substitution: substitution,
       settings: settings,

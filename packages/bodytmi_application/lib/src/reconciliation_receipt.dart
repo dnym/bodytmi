@@ -490,6 +490,11 @@ List<TrainingSet> _setsFromJson(Object? input) {
         ordinal: ordinal,
         suggested: metricsFromJson(row['suggested']),
         maxEffortMetrics: maxEffortMetrics,
+        maxEffortMinimums: {
+          for (final e in objectives.entries)
+            if (e.value.mode == 'maxEffort' && e.value.lower != null)
+              e.key: e.value.lower!,
+        },
         criteria: Map.fromEntries(
           objectives.entries.where((entry) => entry.value.mode != 'maxEffort'),
         ),

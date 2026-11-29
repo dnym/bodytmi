@@ -522,6 +522,11 @@ int? restMaximumSeconds(Rest rest) {
       final actual = before.actuals[e.key];
       if (actual != null && actual.compareTo(e.value) < 0) failed = true;
     }
+    // "6+": as many as possible, but fewer than the minimum fell short.
+    for (final e in before.maxEffortMinimums.entries) {
+      final actual = before.actuals[e.key];
+      if (actual != null && actual.compareTo(e.value) < 0) failed = true;
+    }
     hard = effort!.harderThanPlanned(before.observations) == true;
   }
   if (failed && rest.failedSeconds != null) {

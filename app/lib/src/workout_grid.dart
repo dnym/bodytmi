@@ -32,10 +32,9 @@ const _rowHeight = 44.0;
 final class _SetGridState extends State<_SetGrid> {
   late List<SetRow> rows = rowsOf(widget.block);
 
-  /// Optional columns shown: amrap, rpe, rest.
+  /// Optional columns shown: rpe, rest.
   late final Set<String> shown = {
     'rest',
-    if (rows.any((r) => _amrap(r))) 'amrap',
     if (rows.any((r) => r.rpe != null)) 'rpe',
   };
 
@@ -46,10 +45,6 @@ final class _SetGridState extends State<_SetGrid> {
   }
 
   List<String> get metrics => widget.exercise.targets.keys.toList();
-  bool get hasReps => widget.exercise.targets['reps']?['unit'] == 'rep';
-
-  static bool _amrap(SetRow r) =>
-      (r.objectives['reps'] as Map?)?['mode'] == 'maxEffort';
 
   void _write() {
     setRows(widget.block, rows);
@@ -58,7 +53,6 @@ final class _SetGridState extends State<_SetGrid> {
   }
 
   double _width(String column) => switch (column) {
-    'amrap' => 72,
     'rpe' => 64,
     'rest' => 84,
     _ => 88,
@@ -66,7 +60,6 @@ final class _SetGridState extends State<_SetGrid> {
 
   List<String> get columns => [
     ...metrics,
-    if (hasReps && shown.contains('amrap')) 'amrap',
     if (shown.contains('rpe')) 'rpe',
     if (shown.contains('rest')) 'rest',
   ];
@@ -88,7 +81,6 @@ final class _SetGridState extends State<_SetGrid> {
   }
 
   String _header(S s, String column) {
-    if (column == 'amrap') return 'AMRAP';
     if (column == 'rpe') return 'RPE';
     if (column == 'rest') return s.restColumn;
     final unit = '${widget.exercise.targets[column]?['unit'] ?? ''}';
@@ -100,8 +92,6 @@ final class _SetGridState extends State<_SetGrid> {
     final s = f.s;
     final r = rows[index];
     switch (column) {
-      case 'amrap':
-        return _amrap(r) ? '✓' : '';
       case 'rpe':
         return r.rpe ?? '–';
       case 'rest':
@@ -111,7 +101,10 @@ final class _SetGridState extends State<_SetGrid> {
         return r.rest.seconds == 0 ? '–' : '${_clock(r.rest.seconds)}$mark';
     }
     final objective = r.objectives[column] as Map?;
-    if (objective?['mode'] == 'maxEffort') return 'AMRAP';
+    if (objective?['mode'] == 'maxEffort') {
+      final min = at(objective, ['minimum', 'value']);
+      return min == null ? 'AMRAP' : '${f.number(min)}+';
+    }
     if (objective?['mode'] == 'range') {
       return '${f.number(at(objective, ['minimum', 'value']), digits: 0)}–'
           '${f.number(at(objective, ['maximum', 'value']), digits: 0)}';
@@ -303,7 +296,6 @@ final class _SetGridState extends State<_SetGrid> {
             children: [
               ListTile(title: Text(s.gridColumns)),
               for (final (key, label) in [
-                if (hasReps) ('amrap', s.amrapColumn),
                 ('rpe', s.targetEffort),
                 ('rest', s.restColumn),
               ])
@@ -411,19 +403,6 @@ final class _SetGridState extends State<_SetGrid> {
       s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
   Future<void> _editCell(int index, String column) async {
-    final row = rows[index];
-    if (column == 'amrap') {
-      setState(() {
-        if (_amrap(row)) {
-          row.objectives.remove('reps');
-        } else {
-          row.objectives['reps'] = {'mode': 'maxEffort', 'unit': 'rep'};
-          row.targets.remove('reps');
-        }
-        _write();
-      });
-      return;
-    }
     if (column == 'rest' && index == rows.length - 1) return;
     final result = await showModalBottomSheet<_CellResult>(
       context: context,
@@ -499,6 +478,7 @@ final class _CellSheetState extends State<_CellSheet> {
   final value = TextEditingController();
   final low = TextEditingController();
   final high = TextEditingController();
+  final atLeast = TextEditingController();
   final percent = TextEditingController();
   final roundTo = TextEditingController();
   late final rest = _RestInput((
@@ -525,6 +505,10 @@ final class _CellSheetState extends State<_CellSheet> {
       low.text = f.number(at(range, ['minimum', 'value']), digits: 0);
       high.text = f.number(at(range, ['maximum', 'value']), digits: 0);
     }
+    if (range?['mode'] == 'maxEffort' &&
+        at(range, ['minimum', 'value']) != null) {
+      atLeast.text = f.number(at(range, ['minimum', 'value']), digits: 0);
+    }
     final rel = row.relative[column] as Map?;
     percent.text = f.number(
       '${(double.tryParse('${rel?['factor'] ?? (mode == _CellMode.previous ? '0.8' : '0.9')}') ?? 0.9) * 100}',
@@ -538,7 +522,7 @@ final class _CellSheetState extends State<_CellSheet> {
 
   @override
   void dispose() {
-    for (final c in [value, low, high, percent, roundTo]) {
+    for (final c in [value, low, high, atLeast, percent, roundTo]) {
       c.dispose();
     }
     rest.dispose();
@@ -645,9 +629,19 @@ final class _CellSheetState extends State<_CellSheet> {
             };
           };
         case _CellMode.max:
+          final text = atLeast.text.trim();
+          final min = text.isEmpty ? null : int.tryParse(text);
+          if (text.isNotEmpty && (min == null || min < 1)) {
+            setState(() => problem = s.enterAtLeastReps);
+            return;
+          }
           apply = (r, _, _) {
             r.targets.remove(column);
-            r.objectives[column] = {'mode': 'maxEffort', 'unit': 'rep'};
+            r.objectives[column] = {
+              'mode': 'maxEffort',
+              'unit': 'rep',
+              if (min != null) 'minimum': {'value': '$min', 'unit': 'rep'},
+            };
           };
       }
     }
@@ -747,6 +741,12 @@ final class _CellSheetState extends State<_CellSheet> {
             ),
             Muted(s.relativeNote),
           ],
+          if (mode == _CellMode.max)
+            CountField(
+              controller: atLeast,
+              label: s.atLeastReps,
+              helper: s.atLeastRepsHelp,
+            ),
           if (mode == _CellMode.range)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,

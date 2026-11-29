@@ -1111,6 +1111,7 @@ final class StoredProgressionService {
             actualSettings: set.actualSettings,
             suggested: set.suggested,
             maxEffortMetrics: set.maxEffortMetrics,
+            maxEffortMinimums: set.maxEffortMinimums,
             criteria: set.criteria,
           ),
       ],
@@ -1190,6 +1191,7 @@ final class StoredProgressionService {
                     metric: targets[i][metric]!,
             },
             maxEffortMetrics: planned[i].maxEffortMetrics,
+            maxEffortMinimums: planned[i].maxEffortMinimums,
             criteria: planned[i].criteria,
           ),
       ];
@@ -1325,6 +1327,7 @@ final class StoredProgressionService {
             actualSettings: const {},
             suggested: {...p.suggested, config.metric: reseeded},
             maxEffortMetrics: p.maxEffortMetrics,
+            maxEffortMinimums: p.maxEffortMinimums,
             criteria: p.criteria,
           ),
       ],
