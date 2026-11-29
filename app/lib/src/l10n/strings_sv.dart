@@ -2123,4 +2123,9 @@ final class StringsSv extends S {
   String get atLeastRepsHelp =>
       'Valfritt: visas som 6+; färre räknas som ett misslyckat set';
   String get enterAtLeastReps => 'Minst är ett helt antal reps, 1 eller fler.';
+  String get discardChangesTitle => 'Släng ändringarna?';
+  String get discardChangesBody =>
+      'Du har ändringar som inte är sparade. Om du går härifrån försvinner de.';
+  String get keepEditing => 'Fortsätt redigera';
+  String get discard => 'Släng';
 }

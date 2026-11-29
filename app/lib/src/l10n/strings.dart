@@ -1473,6 +1473,10 @@ abstract class S {
   String get atLeastReps;
   String get atLeastRepsHelp;
   String get enterAtLeastReps;
+  String get discardChangesTitle;
+  String get discardChangesBody;
+  String get keepEditing;
+  String get discard;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

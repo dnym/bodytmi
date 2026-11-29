@@ -2040,4 +2040,9 @@ final class StringsEn extends S {
       'Optional: shown as 6+; fewer counts as a failed set';
   String get enterAtLeastReps =>
       'At least is a whole number of reps, 1 or more.';
+  String get discardChangesTitle => 'Discard changes?';
+  String get discardChangesBody =>
+      'You have changes that are not saved. Leaving now loses them.';
+  String get keepEditing => 'Keep editing';
+  String get discard => 'Discard';
 }

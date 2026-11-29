@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,7 +8,7 @@ import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'widgets.dart';
-import 'workout_editor.dart' show latestRows;
+import 'workout_editor.dart' show confirmDiscard, latestRows;
 import 'workout_model.dart' show NotEditable, freshId;
 import 'program_model.dart';
 
@@ -90,6 +92,33 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
       widget.draft ?? ProgramDraft(id: '', name: '', days: []);
   late final name = TextEditingController(text: draft.name);
   bool busy = false;
+
+  /// The program as opened, to tell whether leaving would lose changes.
+  late final String _opened = _snapshot();
+
+  String _snapshot() {
+    try {
+      return jsonEncode({
+        'name': name.text.trim(),
+        'definition': encodeProgram(draft),
+      });
+    } on Object {
+      return '';
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _opened;
+  }
+
+  Future<void> _leave() async {
+    final navigator = Navigator.of(context);
+    if (_snapshot() == _opened || await confirmDiscard(context)) {
+      navigator.pop();
+    }
+  }
 
   @override
   void dispose() {
@@ -220,6 +249,16 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: _scaffold(context, s),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, S s) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.draft == null ? s.newProgram : s.editProgram),

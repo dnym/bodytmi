@@ -431,10 +431,38 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   final custom = <String, String>{};
   bool busy = false;
 
+  /// The workout as opened, to tell whether leaving would lose changes.
+  late final String _opened = _snapshot();
+
+  String _snapshot() {
+    try {
+      return jsonEncode({
+        'name': name.text.trim(),
+        'definition': outline?.definition() ?? encodeWorkout(draft),
+      });
+    } on Object {
+      return '';
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _opened;
+  }
+
   @override
   void dispose() {
     name.dispose();
     super.dispose();
+  }
+
+  /// Back with unsaved changes asks first.
+  Future<void> _leave() async {
+    final navigator = Navigator.of(context);
+    if (_snapshot() == _opened || await confirmDiscard(context)) {
+      navigator.pop();
+    }
   }
 
   static Future<_EditorData> _load(ProfileClient p) async {
@@ -619,6 +647,16 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: _scaffold(context, s),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, S s) {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.existing ? s.editWorkout : s.newWorkout),
@@ -2518,4 +2556,27 @@ final class _RestSheetState extends State<_RestSheet> {
       ],
     );
   }
+}
+
+/// Asks whether to leave an editor without saving its changes.
+Future<bool> confirmDiscard(BuildContext context) async {
+  final s = S.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(s.discardChangesTitle),
+          content: Text(s.discardChangesBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.keepEditing),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(s.discard),
+            ),
+          ],
+        ),
+      ) ==
+      true;
 }
