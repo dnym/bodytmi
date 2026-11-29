@@ -538,6 +538,10 @@ final class _PresetSheetState extends State<_PresetSheet> {
   );
   final after = TextEditingController(text: '3');
   final percent = TextEditingController(text: '10');
+
+  /// Deload after failed sessions in a row; off keeps counting failures
+  /// but never reduces the weight.
+  bool deload = true;
   final maximum = TextEditingController();
   final name = TextEditingController();
   String? problem;
@@ -560,11 +564,14 @@ final class _PresetSheetState extends State<_PresetSheet> {
     super.dispose();
   }
 
-  String _defaultName(S s) => s.doubleName(
-    low.text.trim(),
-    high.text.trim(),
-    '${step.text.trim()} ${widget.unit}',
-  );
+  String _defaultName(S s) {
+    final name = s.doubleName(
+      low.text.trim(),
+      high.text.trim(),
+      '${step.text.trim()} ${widget.unit}',
+    );
+    return deload ? name : s.withoutDeload(name);
+  }
 
   Future<void> _save() async {
     final s = S.of(context);
@@ -585,7 +592,7 @@ final class _PresetSheetState extends State<_PresetSheet> {
       setState(() => problem = s.enterWeightStep);
       return;
     }
-    if (n == null || n < 1 || pct == null) {
+    if (deload && (n == null || n < 1 || pct == null)) {
       setState(() => problem = s.enterDeload);
       return;
     }
@@ -613,8 +620,11 @@ final class _PresetSheetState extends State<_PresetSheet> {
             'maximumLever': ?(max == null
                 ? null
                 : {'value': max, 'unit': widget.unit}),
-            'deloadAfter': n,
-            'deloadPercent': pct,
+            if (deload) ...{
+              'deloadAfter': n,
+              'deloadPercent': pct,
+            } else
+              'deload': false,
           },
         },
         'expectedRevision': 0,
@@ -657,26 +667,34 @@ final class _PresetSheetState extends State<_PresetSheet> {
           label: s.weightStep,
           suffix: widget.unit,
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: CountField(
-                controller: after,
-                label: s.deloadAfterLabel,
-                helper: s.deloadAfterHelp,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: DecimalField(
-                controller: percent,
-                label: s.deloadPercentLabel,
-                suffix: '%',
-              ),
-            ),
-          ],
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.deloadSwitch),
+          subtitle: Text(deload ? s.deloadOnNote : s.deloadOffNote),
+          value: deload,
+          onChanged: (v) => setState(() => deload = v),
         ),
+        if (deload)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(
+                  controller: after,
+                  label: s.deloadAfterLabel,
+                  helper: s.deloadAfterHelp,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DecimalField(
+                  controller: percent,
+                  label: s.deloadPercentLabel,
+                  suffix: '%',
+                ),
+              ),
+            ],
+          ),
         DecimalField(
           controller: maximum,
           label: s.maximumWeight,

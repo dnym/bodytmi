@@ -322,6 +322,38 @@ void main() {
       expect(rule['upper'], {'value': '6', 'unit': 'rep'});
       expect(rule['leverStep'], containsPair('value', '2.5'));
       expect(rule['lever'], 'mass');
+      expect(rule['deloadAfter'], 3);
+
+      // A second progression without deload.
+      await tester.ensureVisible(find.text('Day 1').last);
+      await tester.tap(find.text('Day 1').last);
+      await waitFor(tester, find.text('BENCH'));
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await settle(tester);
+      await tester.ensureVisible(find.text('New progression…'));
+      await tester.tap(find.text('New progression…'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'From'), '4');
+      await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
+      await tester.tap(find.text('Deload after failed sessions'));
+      await settle(tester);
+      expect(find.text('Deload after'), findsNothing);
+      expect(find.text('Double 4–6 reps, +2.5 kg, no deload'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await settle(tester);
+      final all = await pumped(
+        tester,
+        profile.call<List<Object?>>('preset list'),
+      );
+      final plain = all.cast<Map>().firstWhere(
+        (r) =>
+            (r['preset'] as Map)['name'] ==
+            'Double 4–6 reps, +2.5 kg, no deload',
+      );
+      final noDeload = (plain['preset'] as Map)['rule'] as Map;
+      expect(noDeload['deload'], isFalse);
+      expect(noDeload.containsKey('deloadAfter'), isFalse);
     } finally {
       await close(tester);
     }

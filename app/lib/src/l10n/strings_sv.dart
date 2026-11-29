@@ -1997,4 +1997,10 @@ final class StringsSv extends S {
   String get maximumWeightHelp =>
       'Vikten går aldrig över detta, t.ex. den tyngsta hanteln';
   String get progressionName => 'Namn (valfritt)';
+  String get deloadSwitch => 'Avlasta efter misslyckade pass';
+  String get deloadOnNote =>
+      'Efter så många misslyckade pass i rad minskar vikten och repsen börjar om.';
+  String get deloadOffNote =>
+      'Misslyckade pass räknas och visas ändå, men vikten minskas aldrig.';
+  String withoutDeload(String name) => '$name, ingen avlastning';
 }

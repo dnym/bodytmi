@@ -1913,4 +1913,10 @@ final class StringsEn extends S {
   String get maximumWeightHelp =>
       'The weight never goes above this, e.g. the heaviest dumbbell';
   String get progressionName => 'Name (optional)';
+  String get deloadSwitch => 'Deload after failed sessions';
+  String get deloadOnNote =>
+      'After this many failed sessions in a row, the weight goes down and reps start over.';
+  String get deloadOffNote =>
+      'Failed sessions are still counted and shown, but the weight is never reduced.';
+  String withoutDeload(String name) => '$name, no deload';
 }

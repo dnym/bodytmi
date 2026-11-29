@@ -36,6 +36,7 @@ final class DoubleProgressionRule {
     this.maximumLever,
     this.deloadAfter,
     this.deloadFactor,
+    this.deloads,
   );
 
   factory DoubleProgressionRule.fromJson(Object? input) {
@@ -50,7 +51,14 @@ final class DoubleProgressionRule {
       'maximumLever',
       'deloadAfter',
       'deloadPercent',
+      'deload',
     });
+    // deload:false never proposes a deload; failures are still counted.
+    final deload = json['deload'] ?? true;
+    if (deload is! bool) invalid('deload must be a boolean.');
+    if (!deload &&
+        (json.containsKey('deloadAfter') || json.containsKey('deloadPercent')))
+      invalid('A rule without deload takes no deloadAfter or deloadPercent.');
     final objective = identifier(json, 'objective');
     final lever = identifier(json, 'lever');
     if (objective == lever)
@@ -91,6 +99,7 @@ final class DoubleProgressionRule {
       maximum,
       after,
       Decimal.parse('1') - percent * Decimal.parse('0.01'),
+      deload,
     );
   }
 
@@ -103,6 +112,9 @@ final class DoubleProgressionRule {
   final Quantity? maximumLever;
   final int deloadAfter;
   final Decimal deloadFactor;
+
+  /// False: failed sessions are counted but a deload is never proposed.
+  final bool deloads;
 
   DoubleProgressionProposal evaluate({
     required List<Metrics> currentSets,
@@ -174,7 +186,7 @@ final class DoubleProgressionRule {
     ].any((v) => v);
     if (failed) {
       final failures = failedSessions + 1;
-      if (failures >= deloadAfter) {
+      if (deloads && failures >= deloadAfter) {
         final next = [
           for (final set in currentSets)
             <String, Quantity>{

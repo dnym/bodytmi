@@ -20,6 +20,48 @@ List<Metrics> workingSets(List<String> reps, {String mass = '80'}) => [
 ];
 
 void doubleProgressionTests() {
+  test('double progression without deload keeps counting failures', () {
+    final rule = DoubleProgressionRule.fromJson({
+      ...doubleRuleJson(),
+      'deload': false,
+    });
+    final targets = workingSets(['10', '10', '10']);
+    var failures = 0;
+    for (var i = 0; i < 5; i++) {
+      final p = rule.evaluate(
+        currentSets: targets,
+        results: workingSets(['10', '9', '8']),
+        failedSessions: failures,
+      );
+      equal(p.outcome, 'failed');
+      equal(p.nextSets.first['mass']!.value.toString(), '80');
+      failures = p.failedSessions;
+    }
+    equal(failures, 5);
+    rejects(
+      () => DoubleProgressionRule.fromJson({
+        ...doubleRuleJson(),
+        'deload': false,
+        'deloadAfter': 3,
+      }),
+    );
+    rejects(
+      () =>
+          DoubleProgressionRule.fromJson({...doubleRuleJson(), 'deload': 'no'}),
+    );
+    // The default still deloads after three failures.
+    final standard = DoubleProgressionRule.fromJson(doubleRuleJson());
+    equal(
+      standard
+          .evaluate(
+            currentSets: targets,
+            results: workingSets(['10', '9', '8']),
+            failedSessions: 2,
+          )
+          .outcome,
+      'deload',
+    );
+  });
   test(
     'double progression increments every set 8 through 12 then load and reset',
     () {

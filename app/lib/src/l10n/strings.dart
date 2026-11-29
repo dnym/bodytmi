@@ -1384,6 +1384,10 @@ abstract class S {
   String get maximumWeight;
   String get maximumWeightHelp;
   String get progressionName;
+  String get deloadSwitch;
+  String get deloadOnNote;
+  String get deloadOffNote;
+  String withoutDeload(String name);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
