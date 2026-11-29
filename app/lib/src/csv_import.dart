@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'catalog_names.dart';
 import 'format.dart';
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
 import 'widgets.dart';
@@ -476,7 +477,10 @@ final class _CsvImportScreenState extends State<CsvImportScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(S.of(context).importCsv)),
+    appBar: AppBar(
+      title: Text(S.of(context).importCsv),
+      actions: const [HelpButton(HelpTopic.csvImport)],
+    ),
     body: ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [

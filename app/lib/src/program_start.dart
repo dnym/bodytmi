@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'catalog_names.dart';
 import 'format.dart';
 import 'gyms.dart' show freeId;
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show ProblemText;
@@ -79,7 +80,10 @@ final class ProgramStartScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(S.of(context).startProgram)),
+    appBar: AppBar(
+      title: Text(S.of(context).startProgram),
+      actions: const [HelpButton(HelpTopic.training, here: 'program')],
+    ),
     body: ProfileLoader<_StartData>(
       load: _load,
       builder: (context, d) => ListView(

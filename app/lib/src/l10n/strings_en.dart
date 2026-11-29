@@ -1427,4 +1427,76 @@ final class StringsEn extends S {
   String loggedPractice(Object minutes, String name) =>
       'Logged $minutes min of $name';
   String get bpm => 'bpm';
+
+  // Setup help (help.dart).
+  String get help => 'Help';
+  String get howToSetUp => 'How to set this up';
+  String get optional => 'optional';
+  String get youAreHere => 'you are here';
+  String get goThere => 'Go there';
+  String get helpTrainingTitle => 'Setting up training';
+  String get helpTrainingIntro =>
+      'The steps in order. Only a program is required; bodyweight training needs no gym or equipment.';
+  String get helpGymsTitle => 'Add a gym and its equipment';
+  String get helpGymsBody =>
+      'In Gyms & equipment, add a gym, then the equipment there: a bar with its plates, a pin stack and its settings, dumbbells. Pick the kind of equipment a program names (e.g. Olympic barbell) so workouts can use it. This gives you the plate calculator and records what you lifted on. You can also add equipment that is not at any gym, e.g. at home.';
+  String get helpProgramTitle => 'Get a program';
+  String get helpProgramBody =>
+      'In Start a program, add the starter catalog and fill in a blueprint such as GZCLP with your starting weights; that publishes the program. Programs published with the command-line tool appear here too.';
+  String get helpRunTitle => 'Start the program';
+  String get helpRunBody =>
+      'Press Start next to a program. Choose whether it starts over when it ends and, if you have gyms, where you usually train. Several programs can run at once, e.g. strength and cardio.';
+  String get helpWorkoutTitle => 'Do the next workout';
+  String get helpWorkoutBody =>
+      'On Train, press Start workout. If the workout uses equipment and you have gyms, choose the gym and which bar or machine each exercise uses, or No gym. Then log each set.';
+  String get helpProgressionTitle => 'Review progression';
+  String get helpProgressionBody =>
+      'After finishing, the program proposes the next targets. Accept or decline each proposal; nothing changes until you do.';
+  String get helpDietTitle => 'Setting up a diet plan';
+  String get helpDietIntro =>
+      'The energy formulas need some facts about you; the plan is built from them.';
+  String get helpAboutTitle => 'Fill in About you';
+  String get helpAboutBody =>
+      'Sex, birth date and height. Which ones a formula needs depends on the formula.';
+  String get helpWeighInTitle => 'Log a weigh-in';
+  String get helpWeighInBody =>
+      'Every formula uses your body mass. Weigh in regularly so the trend follows you.';
+  String get helpMaintenanceTitle => 'Choose a maintenance formula';
+  String get helpMaintenanceBody =>
+      'On the Diet plan screen, under Maintenance energy, choose one formula, or enter your own value.';
+  String get helpStartPlanTitle => 'Start a plan';
+  String get helpStartPlanBody =>
+      'Press Start a plan, compare the programmes side by side and activate one. Its daily targets then show in Food.';
+  String get helpDietReviewTitle => 'Follow the reviews';
+  String get helpDietReviewBody =>
+      'Reviews of your weigh-ins and diary may propose changes, such as 100 kcal less a day. Accept or decline them on the Diet plan screen.';
+  String get helpCsvTitle => 'Importing a CSV file';
+  String get helpCsvIntro =>
+      'Measurements from another app or a spreadsheet, one row per day or time.';
+  String get helpCsvFileTitle => 'Choose the file';
+  String get helpCsvFileBody =>
+      'Pick the CSV file, or a saved mapping first if you have imported this kind of file before.';
+  String get helpCsvFormatTitle => 'Check the format';
+  String get helpCsvFormatBody =>
+      'Check the delimiter, decimal mark, header row and which column holds the date (and time, needed for body mass).';
+  String get helpCsvColumnsTitle => 'Map the columns';
+  String get helpCsvColumnsBody =>
+      'Choose the measure and unit for each column to import; leave the others out.';
+  String get helpCsvImportTitle => 'Preview and import';
+  String get helpCsvImportBody =>
+      'The preview shows new, unchanged and changed rows and any errors. Importing the same file again changes nothing.';
+  String get helpCsvSaveTitle => 'Save the mapping';
+  String get helpCsvSaveBody =>
+      'Save it to reuse next time the same app exports a file.';
+  String get helpGoalsTitle => 'Goals, routines, trials and reviews';
+  String get helpGoalsIntro =>
+      'Four separate tools; none needs the others. All of them read what you already log.';
+  String get helpGoalsBody =>
+      'Follow one daily measure over a period, e.g. at least 8000 steps a day for a month. Days without data are unknown, not failures.';
+  String get helpRoutinesBody =>
+      'Things to do on certain days, done when their evidence is logged (a walk, a practice, a weigh-in) or when you tick them. They can remind you.';
+  String get helpTrialsBody =>
+      'Compare a baseline period with a period of doing something differently, e.g. sleep before and after an earlier bedtime.';
+  String get helpReviewsBody =>
+      'A named set of daily measures you look at together, e.g. every Sunday.';
 }

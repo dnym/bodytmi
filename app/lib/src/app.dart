@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'body.dart';
 import 'food.dart';
 import 'format.dart';
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'language.dart';
 import 'health_connect.dart' show refreshStepsQuietly;
@@ -117,6 +118,11 @@ final class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         toolbarHeight: 72,
         actions: [
+          if (index == 1)
+            const Padding(
+              padding: EdgeInsets.only(right: 8),
+              child: HelpButton(HelpTopic.training),
+            ),
           if (index == 0)
             Padding(
               padding: const EdgeInsets.only(right: 12),

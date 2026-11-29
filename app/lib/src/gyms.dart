@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'journal.dart' show journalSlug;
 import 'profile.dart';
@@ -157,7 +158,10 @@ final class GymsScreen extends StatelessWidget {
   Widget build(BuildContext context) => ProfileLoader<_GymData>(
     load: _load,
     builder: (context, d) => Scaffold(
-      appBar: AppBar(title: Text(S.of(context).gymsAndEquipment)),
+      appBar: AppBar(
+        title: Text(S.of(context).gymsAndEquipment),
+        actions: const [HelpButton(HelpTopic.training, here: 'gyms')],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(context, d),
         icon: const Icon(Icons.add),
@@ -167,7 +171,15 @@ final class GymsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
         children: [
           if (d.gyms.isEmpty && d.instances.isEmpty)
-            SectionCard(child: EmptyNote(S.of(context).noGymsYet)),
+            SectionCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EmptyNote(S.of(context).noGymsYet),
+                  const HelpLink(HelpTopic.training, here: 'gyms'),
+                ],
+              ),
+            ),
           for (final g in d.gyms) _gymCard(context, d, g),
           if (d.instances.any((i) => at(i, ['instance', 'gym']) == null))
             _instances(

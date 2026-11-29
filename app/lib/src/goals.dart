@@ -6,6 +6,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'reminders.dart';
 import 'profile.dart';
@@ -161,7 +162,10 @@ final class _GoalsScreenState extends State<GoalsScreen> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(s.areaGoals)),
+      appBar: AppBar(
+        title: Text(s.areaGoals),
+        actions: const [HelpButton(HelpTopic.goals)],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _add(context),
         icon: const Icon(Icons.add),

@@ -1012,6 +1012,55 @@ abstract class S {
   // Last leftovers.
   String loggedPractice(Object minutes, String name);
   String get bpm;
+
+  // Setup help (help.dart).
+  String get help;
+  String get howToSetUp;
+  String get optional;
+  String get youAreHere;
+  String get goThere;
+  String get helpTrainingTitle;
+  String get helpTrainingIntro;
+  String get helpGymsTitle;
+  String get helpGymsBody;
+  String get helpProgramTitle;
+  String get helpProgramBody;
+  String get helpRunTitle;
+  String get helpRunBody;
+  String get helpWorkoutTitle;
+  String get helpWorkoutBody;
+  String get helpProgressionTitle;
+  String get helpProgressionBody;
+  String get helpDietTitle;
+  String get helpDietIntro;
+  String get helpAboutTitle;
+  String get helpAboutBody;
+  String get helpWeighInTitle;
+  String get helpWeighInBody;
+  String get helpMaintenanceTitle;
+  String get helpMaintenanceBody;
+  String get helpStartPlanTitle;
+  String get helpStartPlanBody;
+  String get helpDietReviewTitle;
+  String get helpDietReviewBody;
+  String get helpCsvTitle;
+  String get helpCsvIntro;
+  String get helpCsvFileTitle;
+  String get helpCsvFileBody;
+  String get helpCsvFormatTitle;
+  String get helpCsvFormatBody;
+  String get helpCsvColumnsTitle;
+  String get helpCsvColumnsBody;
+  String get helpCsvImportTitle;
+  String get helpCsvImportBody;
+  String get helpCsvSaveTitle;
+  String get helpCsvSaveBody;
+  String get helpGoalsTitle;
+  String get helpGoalsIntro;
+  String get helpGoalsBody;
+  String get helpRoutinesBody;
+  String get helpTrialsBody;
+  String get helpReviewsBody;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

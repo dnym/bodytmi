@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'catalog_names.dart';
 import 'format.dart';
 import 'gym_start.dart';
+import 'help.dart';
 import 'history.dart';
 import 'imported_session.dart';
 import 'l10n/strings.dart';
@@ -144,7 +145,13 @@ final class TrainScreen extends StatelessWidget {
           if (data.next.isEmpty)
             SectionCard(
               title: s.nextWorkout,
-              child: EmptyNote(s.noActiveProgram),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  EmptyNote(s.noActiveProgram),
+                  const HelpLink(HelpTopic.training),
+                ],
+              ),
             ),
           Align(
             alignment: Alignment.centerLeft,

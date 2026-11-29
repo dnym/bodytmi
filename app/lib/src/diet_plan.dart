@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
+import 'help.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
@@ -237,7 +238,10 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(S.of(context).areaDietPlan)),
+    appBar: AppBar(
+      title: Text(S.of(context).areaDietPlan),
+      actions: const [HelpButton(HelpTopic.dietPlan, here: 'maintenance')],
+    ),
     body: ProfileLoader<_PlanData>(
       load: _load,
       builder: (context, d) => ListView(

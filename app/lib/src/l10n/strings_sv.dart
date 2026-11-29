@@ -1511,4 +1511,76 @@ final class StringsSv extends S {
   String loggedPractice(Object minutes, String name) =>
       'Loggade $minutes min $name';
   String get bpm => 'slag/min';
+
+  // Setup help (help.dart).
+  String get help => 'Hjälp';
+  String get howToSetUp => 'Så kommer du igång';
+  String get optional => 'valfritt';
+  String get youAreHere => 'du är här';
+  String get goThere => 'Gå dit';
+  String get helpTrainingTitle => 'Komma igång med träning';
+  String get helpTrainingIntro =>
+      'Stegen i ordning. Bara ett program krävs; träning med kroppsvikt behöver varken gym eller utrustning.';
+  String get helpGymsTitle => 'Lägg till ett gym och dess utrustning';
+  String get helpGymsBody =>
+      'Under Gym och utrustning lägger du till ett gym och sedan utrustningen där: en stång med sina viktskivor, ett viktmagasin och dess lägen, hantlar. Välj den sorts utrustning som programmet anger (t.ex. olympisk skivstång) så att passen kan använda den. Då får du viktskivekalkylatorn och det sparas vad du lyfte med. Du kan också lägga till utrustning som inte hör till något gym, t.ex. hemma.';
+  String get helpProgramTitle => 'Skaffa ett program';
+  String get helpProgramBody =>
+      'Under Starta ett program lägger du till startkatalogen och fyller i en programmall som GZCLP med dina startvikter; då publiceras programmet. Program som publicerats med kommandoradsverktyget visas också här.';
+  String get helpRunTitle => 'Starta programmet';
+  String get helpRunBody =>
+      'Tryck Starta vid ett program. Välj om det ska börja om när det tar slut och, om du har gym, var du brukar träna. Flera program kan pågå samtidigt, t.ex. styrka och kondition.';
+  String get helpWorkoutTitle => 'Gör nästa pass';
+  String get helpWorkoutBody =>
+      'Under Träning trycker du Starta passet. Om passet använder utrustning och du har gym väljer du gymmet och vilken stång eller maskin varje övning använder, eller Inget gym. Logga sedan varje set.';
+  String get helpProgressionTitle => 'Granska progressionen';
+  String get helpProgressionBody =>
+      'När passet är klart föreslår programmet nästa mål. Godkänn eller avböj varje förslag; inget ändras förrän du gör det.';
+  String get helpDietTitle => 'Komma igång med en kostplan';
+  String get helpDietIntro =>
+      'Energiformlerna behöver några uppgifter om dig; planen byggs utifrån dem.';
+  String get helpAboutTitle => 'Fyll i Om dig';
+  String get helpAboutBody =>
+      'Kön, födelsedatum och längd. Vilka som behövs beror på formeln.';
+  String get helpWeighInTitle => 'Logga en vägning';
+  String get helpWeighInBody =>
+      'Alla formler använder din kroppsvikt. Väg dig regelbundet så att trenden följer dig.';
+  String get helpMaintenanceTitle => 'Välj en formel för underhållsbehov';
+  String get helpMaintenanceBody =>
+      'På skärmen Kostplan, under Underhållsenergi, väljer du en formel eller anger ett eget värde.';
+  String get helpStartPlanTitle => 'Starta en plan';
+  String get helpStartPlanBody =>
+      'Tryck Starta en plan, jämför programmen sida vid sida och aktivera ett. Dess dagliga mål visas sedan under Mat.';
+  String get helpDietReviewTitle => 'Följ uppföljningarna';
+  String get helpDietReviewBody =>
+      'Uppföljningar av vägningar och dagbok kan föreslå ändringar, t.ex. 100 kcal mindre per dag. Godkänn eller avböj dem på skärmen Kostplan.';
+  String get helpCsvTitle => 'Importera en CSV-fil';
+  String get helpCsvIntro =>
+      'Mätningar från en annan app eller ett kalkylark, en rad per dag eller tidpunkt.';
+  String get helpCsvFileTitle => 'Välj filen';
+  String get helpCsvFileBody =>
+      'Välj CSV-filen, eller först en sparad koppling om du har importerat en sådan fil förut.';
+  String get helpCsvFormatTitle => 'Kontrollera formatet';
+  String get helpCsvFormatBody =>
+      'Kontrollera avgränsare, decimaltecken, rubrikrad och vilken kolumn som har datumet (och tiden, som krävs för kroppsvikt).';
+  String get helpCsvColumnsTitle => 'Koppla kolumnerna';
+  String get helpCsvColumnsBody =>
+      'Välj mått och enhet för varje kolumn som ska importeras; hoppa över de andra.';
+  String get helpCsvImportTitle => 'Förhandsgranska och importera';
+  String get helpCsvImportBody =>
+      'Förhandsgranskningen visar nya, oförändrade och ändrade rader samt eventuella fel. Att importera samma fil igen ändrar ingenting.';
+  String get helpCsvSaveTitle => 'Spara kopplingen';
+  String get helpCsvSaveBody =>
+      'Spara den för att använda nästa gång samma app exporterar en fil.';
+  String get helpGoalsTitle => 'Mål, rutiner, försök och uppföljningar';
+  String get helpGoalsIntro =>
+      'Fyra fristående verktyg; inget behöver de andra. Alla läser det du redan loggar.';
+  String get helpGoalsBody =>
+      'Följ ett dagligt mått under en period, t.ex. minst 8000 steg om dagen i en månad. Dagar utan data är okända, inte misslyckanden.';
+  String get helpRoutinesBody =>
+      'Saker att göra vissa dagar, klara när de loggas (en promenad, en övning, en vägning) eller när du bockar av dem. De kan påminna dig.';
+  String get helpTrialsBody =>
+      'Jämför en utgångsperiod med en period där du gör något annorlunda, t.ex. sömn före och efter en tidigare läggtid.';
+  String get helpReviewsBody =>
+      'En namngiven samling dagliga mått som du tittar på tillsammans, t.ex. varje söndag.';
 }
