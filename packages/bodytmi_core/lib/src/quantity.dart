@@ -110,6 +110,7 @@ enum Dimension {
   temperature,
   pressure,
   frequency,
+  power,
   steps,
   tally;
 
@@ -147,6 +148,7 @@ enum Unit {
   degC(Dimension.temperature, '1'),
   mmHg(Dimension.pressure, '1'),
   bpm(Dimension.frequency, '1'),
+  W(Dimension.power, '1'),
   step(Dimension.steps, '1'),
   count(Dimension.tally, '1');
 
@@ -173,6 +175,7 @@ enum Unit {
     Dimension.temperature => degC,
     Dimension.pressure => mmHg,
     Dimension.frequency => bpm,
+    Dimension.power => W,
     Dimension.steps => step,
     Dimension.tally => count,
   };

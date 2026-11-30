@@ -1,6 +1,7 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'catalog_service.dart';
 import 'canonical_json.dart';
+import 'derived_target_graph_service.dart';
 import 'equipment_service.dart';
 import 'family_service.dart';
 import 'gym_binding.dart';
@@ -15,7 +16,9 @@ void validateBlueprintLineage(
   required List<ProgramRevision> programs,
   required List<ProgressionPresetRevision> presets,
   required List<EquipmentInstanceRevision> equipmentInstances,
+  List<DerivedTargetGraphRevision> graphs = const [],
 }) {
+  final g = {for (final r in graphs) '${r.graph.id}/${r.number}'};
   final w = {for (final r in workouts) '${r.definition.id}/${r.number}'};
   final p = {for (final r in programs) '${r.definition.id}/${r.number}'};
   final s = {for (final r in presets) '${r.preset.id}/${r.number}'};
@@ -33,6 +36,9 @@ void validateBlueprintLineage(
         ) ||
         i.instances.entries.any(
           (x) => !e.contains('${i.instanceId(x.key)}/${x.value}'),
+        ) ||
+        i.graphs.entries.any(
+          (x) => !g.contains('${i.graphId(x.key)}/${x.value}'),
         ))
       invalid('Blueprint instance ${i.id} names an unpublished revision.');
   }
@@ -45,6 +51,7 @@ typedef FilledBlueprint = ({
   Map<String, WorkoutDefinition> workouts,
   Map<String, ProgressionPreset> presets,
   Map<String, EquipmentInstance> instances,
+  Map<String, DerivedTargetGraph> graphs,
   ProgramDefinition? program,
 });
 
@@ -112,6 +119,7 @@ final class BlueprintService {
     Map<String, int> workoutRevisions, [
     Map<String, int> presetRevisions = const {},
     Map<String, String> library = const {},
+    Map<String, int> graphRevisions = const {},
   ]) async {
     final choices = blueprint.resolveChoices(supplied);
     for (final choice in blueprint.choices) {
@@ -129,6 +137,7 @@ final class BlueprintService {
       workoutRevisions,
       presetRevisions,
       library,
+      graphRevisions,
     );
     return (
       choices: choices,
@@ -143,6 +152,10 @@ final class BlueprintService {
       instances: {
         for (final e in docs.instances.entries)
           e.key: EquipmentInstance.fromJson(e.value),
+      },
+      graphs: {
+        for (final e in docs.graphs.entries)
+          e.key: DerivedTargetGraph.fromJson(e.value),
       },
       program: docs.program == null
           ? null
@@ -218,6 +231,10 @@ final class BlueprintService {
           key: head == null ? 1 : (await _presetHead(head.presetId(key))) + 1,
       },
       await _library(blueprint, library, adopt: false),
+      {
+        for (final key in blueprint.graphs.keys)
+          key: head == null ? 1 : (await _graphHead(head.graphId(key))) + 1,
+      },
     );
     return {
       'policy': 'bodytmi-blueprint-fill/1',
@@ -237,11 +254,20 @@ final class BlueprintService {
         'instances': {
           for (final e in filled.instances.entries) e.key: e.value.toJson(),
         },
+      if (filled.graphs.isNotEmpty)
+        'graphs': {
+          for (final e in filled.graphs.entries) e.key: e.value.toJson(),
+        },
     };
   });
 
   Future<int> _head(String templateId) async =>
       (await repository.revision(templateId))?.number ?? 0;
+
+  Future<int> _graphHead(String id) async =>
+      (await repository.derivedTargetGraphRevisions())
+          .where((r) => r.graph.id == id)
+          .fold<int>(0, (n, r) => r.number > n ? r.number : n);
 
   Future<int> _presetHead(String id) async {
     try {
@@ -340,6 +366,12 @@ final class BlueprintService {
         head?.instances[key],
       );
     }
+    final graphHeads = <String, int>{};
+    for (final key in blueprint.graphs.keys) {
+      final id = '$name-$key';
+      graphHeads[key] = await _graphHead(id);
+      owned('Graph $id', graphHeads[key]!, head?.graphs[key]);
+    }
     final programCurrent = blueprint.program == null
         ? 0
         : await programHead(name);
@@ -352,6 +384,7 @@ final class BlueprintService {
       {for (final e in workoutHeads.entries) e.key: e.value + 1},
       {for (final e in presetHeads.entries) e.key: e.value + 1},
       await _library(blueprint, library, adopt: true),
+      {for (final e in graphHeads.entries) e.key: e.value + 1},
     );
     // Presets first: workout slots may pin their revisions.
     final presets = <String, int>{};
@@ -377,6 +410,16 @@ final class BlueprintService {
         instanceHeads[e.key]!,
       )).number;
     }
+    // Graphs after the workouts their plans pin, before the programme
+    // days that pin them.
+    final graphs = <String, int>{};
+    final graphService = DerivedTargetGraphService(repository);
+    for (final e in filled.graphs.entries) {
+      graphs[e.key] = (await graphService.publish(
+        e.value,
+        graphHeads[e.key]!,
+      )).number;
+    }
     final program = filled.program == null
         ? null
         : (await programs.publish(filled.program!, programCurrent)).number;
@@ -390,6 +433,7 @@ final class BlueprintService {
       programRevision: program,
       presets: presets,
       instances: instances,
+      graphs: graphs,
     );
     await repository.insertBlueprintInstance(receipt);
     return receipt;

@@ -241,10 +241,15 @@ String? _text(Map<String, Object?> j, String key, int max) {
 ///   revision a workout of this blueprint is published as;
 /// * `{"$presetId": key}` — a preset's published identity;
 /// * `{"$presetRevision": key}` — the revision it is published as;
+/// * `{"$graphId": key}` / `{"$graphRevision": key}` — the same for a derived
+///   target graph (programme days pin graph plans with them);
 /// * `{"$value": choice}` / `{"$unit": choice}` — the entered value string or
 ///   unit name of a quantity choice (e.g. a scale range start and unit).
 /// * `{"$library": id}` — the profile exercise for an exercise-library
 ///   (OpenExerciseDB) ID, copied into the catalog when filled in.
+///
+/// `graphs` maps local keys to derived target graph JSON without `id`
+/// (published after the workouts its plans pin, before the programme).
 ///
 /// `instances` maps local keys to equipment instance JSON without `id`
 /// (equipment blueprints: an Olympic barbell with its bar mass and plates
@@ -263,6 +268,7 @@ final class Blueprint {
     this.program,
     this.presets,
     this.instances,
+    this.graphs,
   );
 
   factory Blueprint.fromJson(Object? input) {
@@ -277,6 +283,7 @@ final class Blueprint {
       'program',
       'presets',
       'instances',
+      'graphs',
     });
     final choiceList = j['choices'] == null
         ? const <Object?>[]
@@ -307,6 +314,7 @@ final class Blueprint {
     final workouts = documents('workouts', 32);
     final presets = documents('presets', 64);
     final instances = documents('instances', 64);
+    final graphs = documents('graphs', 32);
     if (workouts.isEmpty && instances.isEmpty)
       invalid('A blueprint defines a workout or an equipment instance.');
     final program = j['program'] == null
@@ -324,12 +332,14 @@ final class Blueprint {
       program,
       presets,
       instances,
+      graphs,
     );
     final used = <String>{};
     for (final doc in [
       ...workouts.values,
       ...presets.values,
       ...instances.values,
+      ...graphs.values,
       ?program,
     ]) {
       blueprint._walk(doc, (kind, argument) {
@@ -360,6 +370,9 @@ final class Blueprint {
           case r'$presetId' || r'$presetRevision':
             if (!presets.containsKey(argument))
               invalid('Placeholder names undeclared preset $argument.');
+          case r'$graphId' || r'$graphRevision':
+            if (!graphs.containsKey(argument))
+              invalid('Placeholder names undeclared graph $argument.');
           case r'$library':
             if (argument is! String || argument.isEmpty)
               invalid(r'$library names an exercise-library ID.');
@@ -378,7 +391,7 @@ final class Blueprint {
   final String id, name;
   final String? notes, source;
   final List<BlueprintChoice> choices;
-  final Map<String, Map<String, Object?>> workouts, presets, instances;
+  final Map<String, Map<String, Object?>> workouts, presets, instances, graphs;
   final Map<String, Object?>? program;
 
   /// Every choice value: supplied, else its default. Missing required
@@ -411,6 +424,7 @@ final class Blueprint {
     Map<String, Map<String, Object?>> workouts,
     Map<String, Map<String, Object?>> presets,
     Map<String, Map<String, Object?>> instances,
+    Map<String, Map<String, Object?>> graphs,
     Map<String, Object?>? program,
   })
   fill(
@@ -419,6 +433,7 @@ final class Blueprint {
     Map<String, int> workoutRevisions, [
     Map<String, int> presetRevisions = const {},
     Map<String, String> library = const {},
+    Map<String, int> graphRevisions = const {},
   ]) {
     identifier({'name': name}, 'name');
     Object? replace(String kind, Object? argument) => switch (kind) {
@@ -435,6 +450,9 @@ final class Blueprint {
       r'$presetRevision' =>
         presetRevisions[argument] ??
             invalid('No revision for preset $argument.'),
+      r'$graphId' => '$name-$argument',
+      r'$graphRevision' =>
+        graphRevisions[argument] ?? invalid('No revision for graph $argument.'),
       r'$value' => (resolved[argument]! as Map<String, Object?>)['value'],
       r'$unit' => (resolved[argument]! as Map<String, Object?>)['unit'],
       _ => invalid('Unknown blueprint placeholder $kind.'),
@@ -454,6 +472,10 @@ final class Blueprint {
       },
       instances: {
         for (final e in instances.entries)
+          e.key: fillDoc(e.value, '$name-${e.key}'),
+      },
+      graphs: {
+        for (final e in graphs.entries)
           e.key: fillDoc(e.value, '$name-${e.key}'),
       },
       program: program == null ? null : fillDoc(program!, name),
@@ -498,6 +520,7 @@ final class Blueprint {
     if (program != null) 'program': program,
     if (presets.isNotEmpty) 'presets': presets,
     if (instances.isNotEmpty) 'instances': instances,
+    if (graphs.isNotEmpty) 'graphs': graphs,
   };
 }
 
@@ -588,10 +611,12 @@ final class BlueprintInstance {
     required this.programRevision,
     required Map<String, int> presets,
     Map<String, int> instances = const {},
+    Map<String, int> graphs = const {},
   }) : choices = Map.unmodifiable(choices),
        workouts = Map.unmodifiable(workouts),
        presets = Map.unmodifiable(presets),
-       instances = Map.unmodifiable(instances) {
+       instances = Map.unmodifiable(instances),
+       graphs = Map.unmodifiable(graphs) {
     identifier({'id': id}, 'id');
     identifier({'id': blueprintId}, 'id');
     if (number < 1 || blueprintRevision < 1 || (programRevision ?? 1) < 1)
@@ -600,6 +625,7 @@ final class BlueprintInstance {
       ...workouts.values,
       ...presets.values,
       ...instances.values,
+      ...graphs.values,
     ].any((n) => n < 1))
       invalid('Invalid blueprint instance revision.');
     if (workouts.isEmpty && instances.isEmpty)
@@ -619,6 +645,7 @@ final class BlueprintInstance {
       'programRevision',
       'presets',
       'instances',
+      'graphs',
     });
     if (j['schemaVersion'] != 1) invalid('Invalid blueprint instance.');
     int count(Object? v) =>
@@ -645,6 +672,7 @@ final class BlueprintInstance {
           : count(j['programRevision']),
       presets: revisions('presets'),
       instances: revisions('instances'),
+      graphs: revisions('graphs'),
     );
   }
 
@@ -654,9 +682,10 @@ final class BlueprintInstance {
   final Map<String, Object> choices;
 
   /// Local key → published revision (identity `<id>-<key>`).
-  final Map<String, int> workouts, presets, instances;
+  final Map<String, int> workouts, presets, instances, graphs;
 
   String workoutId(String key) => '$id-$key';
+  String graphId(String key) => '$id-$key';
   String instanceId(String key) => '$id-$key';
   String presetId(String key) => '$id-$key';
 
@@ -671,6 +700,7 @@ final class BlueprintInstance {
     if (programRevision != null) 'programRevision': programRevision,
     if (presets.isNotEmpty) 'presets': presets,
     if (instances.isNotEmpty) 'instances': instances,
+    if (graphs.isNotEmpty) 'graphs': graphs,
   };
 }
 
@@ -710,7 +740,9 @@ void validateBlueprintInstances(
         blueprint.presets.length != i.presets.length ||
         !blueprint.presets.keys.every(i.presets.containsKey) ||
         blueprint.instances.length != i.instances.length ||
-        !blueprint.instances.keys.every(i.instances.containsKey))
+        !blueprint.instances.keys.every(i.instances.containsKey) ||
+        blueprint.graphs.length != i.graphs.length ||
+        !blueprint.graphs.keys.every(i.graphs.containsKey))
       invalid('Blueprint instance ${i.id} does not match its blueprint.');
     blueprint.resolveChoices(i.choices);
   }

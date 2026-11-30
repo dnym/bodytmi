@@ -593,6 +593,7 @@ final class TrainingArchive {
       programs: programRevisions,
       presets: presets,
       equipmentInstances: instances,
+      graphs: graphs,
     );
     final catalogOwners = implementationOwners(implementations);
     for (final revision in revisions)

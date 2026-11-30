@@ -40,8 +40,16 @@ void catalogImportTests() {
   test('the starter catalog validates and names its source', () {
     final document = CatalogImportDocument.fromJson(_starter());
     equal(document.sourceName, 'BodyTMI starter catalog');
-    // Exercises come from the exercise library; GZCLP names them there.
-    check(document.exercises.isEmpty, 'no exercises of its own');
+    // Exercises come from the exercise library; GZCLP names them there. The
+    // few of its own (movements the library lacks) are all used by a
+    // blueprint and carry Swedish names.
+    final used = jsonEncode([
+      for (final b in document.blueprints) b.toJson()['workouts'],
+    ]);
+    for (final e in document.exercises) {
+      check(used.contains('"${e.id}"'), '${e.id} is used');
+      equal(e.labels.display('sv', e.name).locale, 'sv');
+    }
     check(
       document.blueprints
           .singleWhere((b) => b.id == 'gzclp')
