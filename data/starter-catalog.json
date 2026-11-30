@@ -12104,6 +12104,2160 @@
           }
         }
       }
+    },
+    {
+      "id": "bwf-recommended-routine",
+      "name": "Recommended Routine (bodyweight)",
+      "source": "r/bodyweightfitness, \"The Recommended Routine\" and its exercise progression pages (r/bodyweightfitness wiki).",
+      "notes": "A full-body bodyweight routine for strength and muscle, three times a week with a rest day between. Warm up (5–10 minutes), then three pairs and a core triplet: a set of the first exercise, 90 seconds of rest, a set of the second, 90 seconds, three rounds (up to 3 minutes if your reps drop). Each exercise climbs a progression: pick a variation you can do for 3x5, add a rep per set each session until 3x8 (3x8–12 for the core), then move to the next variation at 3x5. Stop one rep short of failure (7-7-7, not 8-6-5). Tempo 10X0: one second down, no pause, up as fast as you can. Some steps of the source are holds and are not in the ladders here: work up to three 60-second parallel-bar support holds before negative dips, and a 30-second plank before ring rollouts. After a ladder's last variation, add weight (weighted pull-ups, dips, rows or shrimp squats) or take an alternative path from the source. Add these to the warm-up as you progress: 10 arch hangs after reaching pull-up negatives, a 30-second support hold after negative dips, 10 reps of an easier squat variation after Bulgarian split squats and 10 of an easier hinge after banded Nordic curls. Single-leg variations are 5–8 reps each leg. With a barbell and rack, the source recommends barbell squats and deadlifts instead of the leg progressions once you have the basic movements. Rows cannot be replaced by pull-ups. Too much? Do 1–2 sets instead of 3.",
+      "choices": [
+        {
+          "id": "pull-up-start",
+          "kind": "setting",
+          "label": "Pull-up progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "scapular-pulls",
+            "arch-hangs",
+            "pull-up-negatives",
+            "pull-ups"
+          ],
+          "default": "scapular-pulls"
+        },
+        {
+          "id": "squat-start",
+          "kind": "setting",
+          "label": "Squat progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "assisted-squat",
+            "squat",
+            "split-squat",
+            "bulgarian-split-squat",
+            "beginner-shrimp-squat",
+            "intermediate-shrimp-squat",
+            "advanced-shrimp-squat"
+          ],
+          "default": "assisted-squat"
+        },
+        {
+          "id": "dip-start",
+          "kind": "setting",
+          "label": "Dip progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "negative-dips",
+            "parallel-bar-dips"
+          ],
+          "default": "negative-dips"
+        },
+        {
+          "id": "hinge-start",
+          "kind": "setting",
+          "label": "Hinge progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "romanian-deadlift",
+            "single-legged-deadlift",
+            "banded-nordic-curl-negatives",
+            "banded-nordic-curl",
+            "nordic-curl"
+          ],
+          "default": "romanian-deadlift"
+        },
+        {
+          "id": "row-start",
+          "kind": "setting",
+          "label": "Row progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "vertical-rows",
+            "incline-rows",
+            "horizontal-rows",
+            "wide-rows"
+          ],
+          "default": "vertical-rows"
+        },
+        {
+          "id": "push-up-start",
+          "kind": "setting",
+          "label": "Push-up progression: starting variation",
+          "notes": "The hardest you can do for 3 sets of 5 with good form.",
+          "options": [
+            "vertical-push-up",
+            "incline-push-up",
+            "full-push-up",
+            "diamond-push-up",
+            "pseudo-planche-push-up"
+          ],
+          "default": "vertical-push-up"
+        }
+      ],
+      "workouts": {
+        "routine": {
+          "name": "Recommended Routine",
+          "slots": [
+            {
+              "id": "band-warm-up",
+              "exercise": "yuris-shoulder-band-warmup",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              }
+            },
+            {
+              "id": "sky-reaches",
+              "exercise": {
+                "$library": "2528"
+              },
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              }
+            },
+            {
+              "id": "wrist-prep",
+              "exercise": "gmb-wrist-prep",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "10",
+                  "unit": "rep"
+                }
+              }
+            },
+            {
+              "id": "deadbugs",
+              "exercise": {
+                "$library": "178"
+              },
+              "implementation": "bodyweight",
+              "targets": {
+                "duration": {
+                  "value": "30",
+                  "unit": "s"
+                }
+              },
+              "timing": {
+                "metric": "duration",
+                "confirmOnTarget": true
+              }
+            },
+            {
+              "id": "pull-up",
+              "exercise": "pull-up-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "scapular-pulls",
+                    "arch-hangs",
+                    "pull-up-negatives",
+                    "pull-ups"
+                  ],
+                  "default": {
+                    "$choice": "pull-up-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "pull-up"
+                  },
+                  "revision": {
+                    "$presetRevision": "pull-up"
+                  }
+                }
+              }
+            },
+            {
+              "id": "squat",
+              "exercise": "squat-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "assisted-squat",
+                    "squat",
+                    "split-squat",
+                    "bulgarian-split-squat",
+                    "beginner-shrimp-squat",
+                    "intermediate-shrimp-squat",
+                    "advanced-shrimp-squat"
+                  ],
+                  "default": {
+                    "$choice": "squat-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "squat"
+                  },
+                  "revision": {
+                    "$presetRevision": "squat"
+                  }
+                }
+              }
+            },
+            {
+              "id": "dip",
+              "exercise": "dip-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "negative-dips",
+                    "parallel-bar-dips"
+                  ],
+                  "default": {
+                    "$choice": "dip-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "dip"
+                  },
+                  "revision": {
+                    "$presetRevision": "dip"
+                  }
+                }
+              }
+            },
+            {
+              "id": "hinge",
+              "exercise": "hinge-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "romanian-deadlift",
+                    "single-legged-deadlift",
+                    "banded-nordic-curl-negatives",
+                    "banded-nordic-curl",
+                    "nordic-curl"
+                  ],
+                  "default": {
+                    "$choice": "hinge-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "hinge"
+                  },
+                  "revision": {
+                    "$presetRevision": "hinge"
+                  }
+                }
+              }
+            },
+            {
+              "id": "row",
+              "exercise": "row-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "vertical-rows",
+                    "incline-rows",
+                    "horizontal-rows",
+                    "wide-rows"
+                  ],
+                  "default": {
+                    "$choice": "row-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "row"
+                  },
+                  "revision": {
+                    "$presetRevision": "row"
+                  }
+                }
+              }
+            },
+            {
+              "id": "push-up",
+              "exercise": "push-up-progression",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "5",
+                  "unit": "rep"
+                }
+              },
+              "categories": {
+                "variation": {
+                  "values": [
+                    "vertical-push-up",
+                    "incline-push-up",
+                    "full-push-up",
+                    "diamond-push-up",
+                    "pseudo-planche-push-up"
+                  ],
+                  "default": {
+                    "$choice": "push-up-start"
+                  }
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "push-up"
+                  },
+                  "revision": {
+                    "$presetRevision": "push-up"
+                  }
+                }
+              }
+            },
+            {
+              "id": "anti-extension",
+              "exercise": "ring-ab-rollout",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "8",
+                  "unit": "rep"
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "anti-extension"
+                  },
+                  "revision": {
+                    "$presetRevision": "anti-extension"
+                  }
+                }
+              }
+            },
+            {
+              "id": "anti-rotation",
+              "exercise": "banded-pallof-press",
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "8",
+                  "unit": "rep"
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "anti-rotation"
+                  },
+                  "revision": {
+                    "$presetRevision": "anti-rotation"
+                  }
+                }
+              }
+            },
+            {
+              "id": "extension",
+              "exercise": {
+                "$library": "1809"
+              },
+              "implementation": "bodyweight",
+              "targets": {
+                "reps": {
+                  "value": "8",
+                  "unit": "rep"
+                }
+              },
+              "progression": {
+                "preset": {
+                  "id": {
+                    "$presetId": "extension"
+                  },
+                  "revision": {
+                    "$presetRevision": "extension"
+                  }
+                }
+              }
+            }
+          ],
+          "plan": {
+            "id": "workout",
+            "type": "sequence",
+            "children": [
+              {
+                "id": "band-warm-up-warm-up",
+                "type": "effort",
+                "slot": "band-warm-up",
+                "role": "warmup"
+              },
+              {
+                "id": "sky-reaches-warm-up",
+                "type": "effort",
+                "slot": "sky-reaches",
+                "role": "warmup"
+              },
+              {
+                "id": "wrist-prep-warm-up",
+                "type": "effort",
+                "slot": "wrist-prep",
+                "role": "warmup"
+              },
+              {
+                "id": "deadbugs-warm-up",
+                "type": "effort",
+                "slot": "deadbugs",
+                "role": "warmup"
+              },
+              {
+                "id": "pull-up-squat",
+                "type": "repeat",
+                "count": 3,
+                "restBetweenSeconds": 90,
+                "restBetweenMaxSeconds": 180,
+                "child": {
+                  "id": "pull-up-squat-round",
+                  "type": "sequence",
+                  "children": [
+                    {
+                      "id": "pull-up-set",
+                      "type": "effort",
+                      "slot": "pull-up",
+                      "rpe": "9"
+                    },
+                    {
+                      "id": "pull-up-rest",
+                      "type": "rest",
+                      "durationSeconds": 90,
+                      "maxDurationSeconds": 180
+                    },
+                    {
+                      "id": "squat-set",
+                      "type": "effort",
+                      "slot": "squat",
+                      "rpe": "9"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "dip-hinge",
+                "type": "repeat",
+                "count": 3,
+                "restBetweenSeconds": 90,
+                "restBetweenMaxSeconds": 180,
+                "child": {
+                  "id": "dip-hinge-round",
+                  "type": "sequence",
+                  "children": [
+                    {
+                      "id": "dip-set",
+                      "type": "effort",
+                      "slot": "dip",
+                      "rpe": "9"
+                    },
+                    {
+                      "id": "dip-rest",
+                      "type": "rest",
+                      "durationSeconds": 90,
+                      "maxDurationSeconds": 180
+                    },
+                    {
+                      "id": "hinge-set",
+                      "type": "effort",
+                      "slot": "hinge",
+                      "rpe": "9"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "row-push-up",
+                "type": "repeat",
+                "count": 3,
+                "restBetweenSeconds": 90,
+                "restBetweenMaxSeconds": 180,
+                "child": {
+                  "id": "row-push-up-round",
+                  "type": "sequence",
+                  "children": [
+                    {
+                      "id": "row-set",
+                      "type": "effort",
+                      "slot": "row",
+                      "rpe": "9"
+                    },
+                    {
+                      "id": "row-rest",
+                      "type": "rest",
+                      "durationSeconds": 90,
+                      "maxDurationSeconds": 180
+                    },
+                    {
+                      "id": "push-up-set",
+                      "type": "effort",
+                      "slot": "push-up",
+                      "rpe": "9"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "core",
+                "type": "repeat",
+                "count": 3,
+                "restBetweenSeconds": 60,
+                "child": {
+                  "id": "core-round",
+                  "type": "sequence",
+                  "children": [
+                    {
+                      "id": "anti-extension-set",
+                      "type": "effort",
+                      "slot": "anti-extension",
+                      "rpe": "9"
+                    },
+                    {
+                      "id": "anti-extension-rest",
+                      "type": "rest",
+                      "durationSeconds": 60
+                    },
+                    {
+                      "id": "anti-rotation-set",
+                      "type": "effort",
+                      "slot": "anti-rotation",
+                      "rpe": "9"
+                    },
+                    {
+                      "id": "anti-rotation-rest",
+                      "type": "rest",
+                      "durationSeconds": 60
+                    },
+                    {
+                      "id": "extension-set",
+                      "type": "effort",
+                      "slot": "extension",
+                      "rpe": "9"
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      },
+      "program": {
+        "name": "Recommended Routine",
+        "plan": {
+          "id": "week",
+          "type": "group",
+          "label": "Full body",
+          "children": [
+            {
+              "id": "routine",
+              "type": "day",
+              "label": "Full body",
+              "templateId": {
+                "$workoutId": "routine"
+              },
+              "revision": {
+                "$workoutRevision": "routine"
+              }
+            }
+          ]
+        }
+      },
+      "presets": {
+        "pull-up": {
+          "name": "Pull-up progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "scapular-pulls-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "scapular-pulls"
+                }
+              },
+              {
+                "id": "scapular-pulls-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "scapular-pulls"
+                }
+              },
+              {
+                "id": "scapular-pulls-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "scapular-pulls"
+                }
+              },
+              {
+                "id": "scapular-pulls-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "scapular-pulls"
+                }
+              },
+              {
+                "id": "arch-hangs-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "arch-hangs"
+                }
+              },
+              {
+                "id": "arch-hangs-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "arch-hangs"
+                }
+              },
+              {
+                "id": "arch-hangs-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "arch-hangs"
+                }
+              },
+              {
+                "id": "arch-hangs-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "arch-hangs"
+                }
+              },
+              {
+                "id": "pull-up-negatives-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-up-negatives"
+                }
+              },
+              {
+                "id": "pull-up-negatives-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-up-negatives"
+                }
+              },
+              {
+                "id": "pull-up-negatives-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-up-negatives"
+                }
+              },
+              {
+                "id": "pull-up-negatives-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-up-negatives"
+                }
+              },
+              {
+                "id": "pull-ups-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-ups"
+                }
+              },
+              {
+                "id": "pull-ups-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-ups"
+                }
+              },
+              {
+                "id": "pull-ups-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-ups"
+                }
+              },
+              {
+                "id": "pull-ups-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pull-ups"
+                }
+              }
+            ]
+          }
+        },
+        "squat": {
+          "name": "Squat progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "assisted-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "assisted-squat"
+                }
+              },
+              {
+                "id": "assisted-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "assisted-squat"
+                }
+              },
+              {
+                "id": "assisted-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "assisted-squat"
+                }
+              },
+              {
+                "id": "assisted-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "assisted-squat"
+                }
+              },
+              {
+                "id": "squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "squat"
+                }
+              },
+              {
+                "id": "squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "squat"
+                }
+              },
+              {
+                "id": "squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "squat"
+                }
+              },
+              {
+                "id": "squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "squat"
+                }
+              },
+              {
+                "id": "split-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "split-squat"
+                }
+              },
+              {
+                "id": "split-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "split-squat"
+                }
+              },
+              {
+                "id": "split-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "split-squat"
+                }
+              },
+              {
+                "id": "split-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "split-squat"
+                }
+              },
+              {
+                "id": "bulgarian-split-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "bulgarian-split-squat"
+                }
+              },
+              {
+                "id": "bulgarian-split-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "bulgarian-split-squat"
+                }
+              },
+              {
+                "id": "bulgarian-split-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "bulgarian-split-squat"
+                }
+              },
+              {
+                "id": "bulgarian-split-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "bulgarian-split-squat"
+                }
+              },
+              {
+                "id": "beginner-shrimp-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "beginner-shrimp-squat"
+                }
+              },
+              {
+                "id": "beginner-shrimp-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "beginner-shrimp-squat"
+                }
+              },
+              {
+                "id": "beginner-shrimp-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "beginner-shrimp-squat"
+                }
+              },
+              {
+                "id": "beginner-shrimp-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "beginner-shrimp-squat"
+                }
+              },
+              {
+                "id": "intermediate-shrimp-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "intermediate-shrimp-squat"
+                }
+              },
+              {
+                "id": "intermediate-shrimp-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "intermediate-shrimp-squat"
+                }
+              },
+              {
+                "id": "intermediate-shrimp-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "intermediate-shrimp-squat"
+                }
+              },
+              {
+                "id": "intermediate-shrimp-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "intermediate-shrimp-squat"
+                }
+              },
+              {
+                "id": "advanced-shrimp-squat-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "advanced-shrimp-squat"
+                }
+              },
+              {
+                "id": "advanced-shrimp-squat-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "advanced-shrimp-squat"
+                }
+              },
+              {
+                "id": "advanced-shrimp-squat-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "advanced-shrimp-squat"
+                }
+              },
+              {
+                "id": "advanced-shrimp-squat-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "advanced-shrimp-squat"
+                }
+              }
+            ]
+          }
+        },
+        "dip": {
+          "name": "Dip progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "negative-dips-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "negative-dips"
+                }
+              },
+              {
+                "id": "negative-dips-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "negative-dips"
+                }
+              },
+              {
+                "id": "negative-dips-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "negative-dips"
+                }
+              },
+              {
+                "id": "negative-dips-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "negative-dips"
+                }
+              },
+              {
+                "id": "parallel-bar-dips-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "parallel-bar-dips"
+                }
+              },
+              {
+                "id": "parallel-bar-dips-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "parallel-bar-dips"
+                }
+              },
+              {
+                "id": "parallel-bar-dips-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "parallel-bar-dips"
+                }
+              },
+              {
+                "id": "parallel-bar-dips-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "parallel-bar-dips"
+                }
+              }
+            ]
+          }
+        },
+        "hinge": {
+          "name": "Hinge progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "romanian-deadlift-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "romanian-deadlift"
+                }
+              },
+              {
+                "id": "romanian-deadlift-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "romanian-deadlift"
+                }
+              },
+              {
+                "id": "romanian-deadlift-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "romanian-deadlift"
+                }
+              },
+              {
+                "id": "romanian-deadlift-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "romanian-deadlift"
+                }
+              },
+              {
+                "id": "single-legged-deadlift-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "single-legged-deadlift"
+                }
+              },
+              {
+                "id": "single-legged-deadlift-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "single-legged-deadlift"
+                }
+              },
+              {
+                "id": "single-legged-deadlift-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "single-legged-deadlift"
+                }
+              },
+              {
+                "id": "single-legged-deadlift-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "single-legged-deadlift"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-negatives-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl-negatives"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-negatives-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl-negatives"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-negatives-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl-negatives"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-negatives-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl-negatives"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl"
+                }
+              },
+              {
+                "id": "banded-nordic-curl-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "banded-nordic-curl"
+                }
+              },
+              {
+                "id": "nordic-curl-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "nordic-curl"
+                }
+              },
+              {
+                "id": "nordic-curl-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "nordic-curl"
+                }
+              },
+              {
+                "id": "nordic-curl-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "nordic-curl"
+                }
+              },
+              {
+                "id": "nordic-curl-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "nordic-curl"
+                }
+              }
+            ]
+          }
+        },
+        "row": {
+          "name": "Row progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "vertical-rows-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-rows"
+                }
+              },
+              {
+                "id": "vertical-rows-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-rows"
+                }
+              },
+              {
+                "id": "vertical-rows-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-rows"
+                }
+              },
+              {
+                "id": "vertical-rows-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-rows"
+                }
+              },
+              {
+                "id": "incline-rows-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-rows"
+                }
+              },
+              {
+                "id": "incline-rows-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-rows"
+                }
+              },
+              {
+                "id": "incline-rows-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-rows"
+                }
+              },
+              {
+                "id": "incline-rows-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-rows"
+                }
+              },
+              {
+                "id": "horizontal-rows-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "horizontal-rows"
+                }
+              },
+              {
+                "id": "horizontal-rows-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "horizontal-rows"
+                }
+              },
+              {
+                "id": "horizontal-rows-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "horizontal-rows"
+                }
+              },
+              {
+                "id": "horizontal-rows-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "horizontal-rows"
+                }
+              },
+              {
+                "id": "wide-rows-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "wide-rows"
+                }
+              },
+              {
+                "id": "wide-rows-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "wide-rows"
+                }
+              },
+              {
+                "id": "wide-rows-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "wide-rows"
+                }
+              },
+              {
+                "id": "wide-rows-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "wide-rows"
+                }
+              }
+            ]
+          }
+        },
+        "push-up": {
+          "name": "Push-up progression",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "vertical-push-up-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-push-up"
+                }
+              },
+              {
+                "id": "vertical-push-up-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-push-up"
+                }
+              },
+              {
+                "id": "vertical-push-up-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-push-up"
+                }
+              },
+              {
+                "id": "vertical-push-up-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "vertical-push-up"
+                }
+              },
+              {
+                "id": "incline-push-up-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-push-up"
+                }
+              },
+              {
+                "id": "incline-push-up-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-push-up"
+                }
+              },
+              {
+                "id": "incline-push-up-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-push-up"
+                }
+              },
+              {
+                "id": "incline-push-up-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "incline-push-up"
+                }
+              },
+              {
+                "id": "full-push-up-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "full-push-up"
+                }
+              },
+              {
+                "id": "full-push-up-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "full-push-up"
+                }
+              },
+              {
+                "id": "full-push-up-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "full-push-up"
+                }
+              },
+              {
+                "id": "full-push-up-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "full-push-up"
+                }
+              },
+              {
+                "id": "diamond-push-up-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "diamond-push-up"
+                }
+              },
+              {
+                "id": "diamond-push-up-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "diamond-push-up"
+                }
+              },
+              {
+                "id": "diamond-push-up-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "diamond-push-up"
+                }
+              },
+              {
+                "id": "diamond-push-up-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "diamond-push-up"
+                }
+              },
+              {
+                "id": "pseudo-planche-push-up-5",
+                "targets": {
+                  "reps": {
+                    "value": "5",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pseudo-planche-push-up"
+                }
+              },
+              {
+                "id": "pseudo-planche-push-up-6",
+                "targets": {
+                  "reps": {
+                    "value": "6",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pseudo-planche-push-up"
+                }
+              },
+              {
+                "id": "pseudo-planche-push-up-7",
+                "targets": {
+                  "reps": {
+                    "value": "7",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pseudo-planche-push-up"
+                }
+              },
+              {
+                "id": "pseudo-planche-push-up-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                },
+                "settings": {
+                  "variation": "pseudo-planche-push-up"
+                }
+              }
+            ]
+          }
+        },
+        "anti-extension": {
+          "name": "Ring ab rollouts",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "reps-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-9",
+                "targets": {
+                  "reps": {
+                    "value": "9",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-10",
+                "targets": {
+                  "reps": {
+                    "value": "10",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-11",
+                "targets": {
+                  "reps": {
+                    "value": "11",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-12",
+                "targets": {
+                  "reps": {
+                    "value": "12",
+                    "unit": "rep"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "anti-rotation": {
+          "name": "Banded Pallof press",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "reps-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-9",
+                "targets": {
+                  "reps": {
+                    "value": "9",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-10",
+                "targets": {
+                  "reps": {
+                    "value": "10",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-11",
+                "targets": {
+                  "reps": {
+                    "value": "11",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-12",
+                "targets": {
+                  "reps": {
+                    "value": "12",
+                    "unit": "rep"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "extension": {
+          "name": "Reverse hyperextension",
+          "ruleType": "ordinal",
+          "rule": {
+            "metric": "reps",
+            "performance": {
+              "direction": "higher",
+              "mode": "target"
+            },
+            "levels": [
+              {
+                "id": "reps-8",
+                "targets": {
+                  "reps": {
+                    "value": "8",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-9",
+                "targets": {
+                  "reps": {
+                    "value": "9",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-10",
+                "targets": {
+                  "reps": {
+                    "value": "10",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-11",
+                "targets": {
+                  "reps": {
+                    "value": "11",
+                    "unit": "rep"
+                  }
+                }
+              },
+              {
+                "id": "reps-12",
+                "targets": {
+                  "reps": {
+                    "value": "12",
+                    "unit": "rep"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
     }
   ]
 }

@@ -10,6 +10,7 @@ import 'dart:io';
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'basic_beginner.dart';
+import 'bwf_recommended.dart';
 import 'couch_to_5k.dart';
 import 'dsl.dart';
 import 'minimalist.dart';
@@ -29,6 +30,7 @@ final List<Json> _blueprints = [
   phul(),
   minimalist(),
   phat(),
+  bwfRecommended(),
 ];
 
 final List<Json> _exercises = [

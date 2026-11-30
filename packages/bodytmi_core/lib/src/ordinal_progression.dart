@@ -106,6 +106,7 @@ final class OrdinalRule {
     this.deloadAfter,
     this.deloadLevelId,
     this.successors,
+    this.targetRelative,
   ) : levels = List.unmodifiable(levels),
       controlledMetrics = Set.unmodifiable(levels.first.targets.keys),
       controlledSettings = Set.unmodifiable(levels.first.settings.keys);
@@ -127,19 +128,54 @@ final class OrdinalRule {
       json['performance'],
       'performance predicate',
     );
-    checkKeys(performance, {'direction', 'failureLimit', 'advancementLimit'});
+    checkKeys(performance, {
+      'direction',
+      'failureLimit',
+      'advancementLimit',
+      'mode',
+    });
     final direction = requiredString(performance, 'direction');
     if (!{'higher', 'lower'}.contains(direction))
       invalid('Performance direction must be higher or lower.');
-    final failureLimit = Quantity.fromJson(performance['failureLimit']);
-    final advancementLimit = Quantity.fromJson(performance['advancementLimit']);
-    final boundComparison = failureLimit.compareTo(advancementLimit);
     final levelInput = jsonList(json, 'levels');
     if (levelInput.isEmpty || levelInput.length > 1000)
       invalid('Ordinal progression needs 1 to 1000 levels.');
     final levels = [
       for (final level in levelInput) OrdinalLevel.fromJson(level),
     ];
+    // Mode `target`: every working set must reach the current level's own
+    // target for the performance metric (a variation ladder: 3x5 up to 3x8,
+    // then the next variation). Missing the target holds; it is never a
+    // failure, so there are no limits and no deload.
+    final mode = performance['mode'] ?? 'limits';
+    if (mode != 'limits' && mode != 'target')
+      invalid('Performance mode is limits or target.');
+    final targetRelative = mode == 'target';
+    final Quantity failureLimit, advancementLimit;
+    if (targetRelative) {
+      if (performance.containsKey('failureLimit') ||
+          performance.containsKey('advancementLimit'))
+        invalid('Target-relative performance takes no limits.');
+      if (direction != 'higher')
+        invalid('Target-relative performance is higher-is-better.');
+      for (final key in [
+        'aggregation',
+        'failureAggregation',
+        'deloadAfter',
+        'deloadLevel',
+      ])
+        if (json.containsKey(key))
+          invalid('Target-relative performance takes no $key.');
+      final target =
+          levels.first.targets[identifier(json, 'metric')] ??
+          invalid('Target-relative performance needs a level target metric.');
+      failureLimit = Quantity('0', target.unit.name);
+      advancementLimit = target;
+    } else {
+      failureLimit = Quantity.fromJson(performance['failureLimit']);
+      advancementLimit = Quantity.fromJson(performance['advancementLimit']);
+    }
+    final boundComparison = failureLimit.compareTo(advancementLimit);
     if (levels.map((level) => level.id).toSet().length != levels.length)
       invalid('Ordinal level ids must be unique.');
     final controlled = levels.first.targets;
@@ -251,8 +287,13 @@ final class OrdinalRule {
       after,
       deloadLevelId,
       successors == null ? null : Map.unmodifiable(successors),
+      targetRelative,
     );
   }
+
+  /// Performance mode `target`: success is every working set reaching the
+  /// current level's own target for [metric]; missing it holds.
+  final bool targetRelative;
 
   final String metric;
   final String performanceDirection;
@@ -338,12 +379,15 @@ final class OrdinalRule {
     final effortAssessment = advancementEffort?.assess(reported, [
       for (final r in eligibleResults) r?[metric] != null,
     ]);
+    final current = _resolveLevel(currentSets, currentSettings);
     final assessment = ThresholdAssessment.evaluate(
       advancement: aggregation,
       failure: failureAggregation,
       metric: metric,
       minimum: failureLimit,
-      threshold: advancementLimit,
+      threshold: targetRelative && current != null
+          ? levels[current].targets[metric]!
+          : advancementLimit,
       results: eligibleResults,
       direction: performanceDirection,
       explicitPerformance: true,
@@ -366,7 +410,6 @@ final class OrdinalRule {
       nextLevel: nextLevel,
       withLevel: controlledSettings.isNotEmpty,
     );
-    final current = _resolveLevel(currentSets, currentSettings);
     if (current == null) {
       return proposal(
         'review',

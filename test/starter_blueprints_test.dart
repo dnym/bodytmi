@@ -324,4 +324,99 @@ void starterBlueprintTests() {
       rejects(() => TrainingArchive.fromJson(forged.cast<String, Object?>()));
     });
   });
+
+  test('the Recommended Routine climbs variation ladders', () async {
+    await withCatalog((store, library) async {
+      await fill(store, library, 'bwf-recommended-routine', 'rr', {
+        'pull-up-start': 'pull-up-negatives',
+      });
+      final p = await PresetService(store).revision('rr-pull-up');
+      final rule = OrdinalRule.fromJson(p.preset.rule);
+      Metrics r(int n) => {'reps': _reps(n)};
+      // At 3x8 the next variation starts again at 3x5.
+      final top = rule.evaluate(
+        currentSets: [r(8), r(8), r(8)],
+        results: [r(8), r(9), r(8)],
+        currentSettings: List.filled(3, {'variation': 'arch-hangs'}),
+      );
+      equal(top.outcome, 'advance');
+      equal(top.nextLevel, 'pull-up-negatives-5');
+      // Missing the target holds; it is never a failure.
+      final short = rule.evaluate(
+        currentSets: [r(6), r(6), r(6)],
+        results: [r(6), r(6), r(4)],
+        currentSettings: List.filled(3, {'variation': 'pull-ups'}),
+      );
+      equal(short.outcome, 'hold');
+      equal(short.failedSessions, 0);
+      Map<String, Object?> with_(Map<String, Object?> extra) => {
+        ...p.preset.rule,
+        ...extra,
+      };
+      final performance = {'direction': 'higher', 'mode': 'target'};
+      for (final bad in [
+        {
+          'performance': {
+            ...performance,
+            'advancementLimit': _reps(8).toJson(),
+          },
+        },
+        {
+          'performance': {'direction': 'lower', 'mode': 'target'},
+        },
+        {'deloadAfter': 2},
+        {
+          'performance': {...performance, 'mode': 'other'},
+        },
+        {'metric': 'duration'},
+      ])
+        rejects(() => OrdinalRule.fromJson(with_(bad)));
+
+      final programs = ProgramService(store);
+      final training = StoredTrainingService(store);
+      final progression = StoredProgressionService(store);
+      var run = await programs.create('r', 'rr', 1, instant(1), loop: true);
+      Future<TrainingSession> session(String id, int day, int pullUps) async {
+        run = await programs.run('r');
+        var s = await programs.start('r', run.contentVersion, id, instant(day));
+        s = await training.edit(id, s.contentVersion, (s) {
+          for (final set in s.sets) {
+            s = const TrainingService().complete(
+              s,
+              set.id,
+              set.slotId == 'pull-up'
+                  ? {'reps': _reps(pullUps)}
+                  : set.suggested,
+            );
+          }
+          return s.finish(instant(day).add(const Duration(hours: 1)));
+        });
+        return s;
+      }
+
+      final first = await session('s1', 2, 5);
+      final pulls = first.sets.where((x) => x.slotId == 'pull-up').toList();
+      equal(pulls.length, 3);
+      equal(pulls.first.settings['variation'], 'pull-up-negatives');
+      final advance = await progression.propose(
+        's1',
+        'pull-up',
+        p.preset.rule,
+        ruleType: 'ordinal',
+        preset: (id: p.preset.id, revision: p.number),
+      );
+      equal(advance.proposal.outcome, 'advance');
+      await progression.accept('s1', 'pull-up', advance.version, instant(3));
+      run = await programs.run('r');
+      final second = await programs.start(
+        'r',
+        run.contentVersion,
+        's2',
+        instant(4),
+      );
+      final next = second.sets.firstWhere((x) => x.slotId == 'pull-up');
+      equal(next.suggested['reps']!.enteredValue, '6');
+      equal(next.settings['variation'], 'pull-up-negatives');
+    });
+  });
 }
