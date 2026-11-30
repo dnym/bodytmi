@@ -7,6 +7,7 @@ import 'practice_service.dart';
 import 'sleep_service.dart';
 import 'plan_service.dart';
 import 'review_service.dart';
+import 'training_max_service.dart';
 import 'workout_archive_service.dart';
 
 /// Record kinds of the energy and diet domain and how each is decoded.
@@ -58,6 +59,7 @@ final Map<String, _Decoder> _decoders = {
   csvMappingKind: decodeCsvMapping,
   workoutArchiveKind: decodeWorkoutArchive,
   programArchiveKind: decodeProgramArchive,
+  trainingMaxKind: decodeTrainingMaxEntry,
   'maintenance-method': (s) {
     final r = MaintenanceMethodRevision.fromJson(s);
     return ('maintenance', r.number);

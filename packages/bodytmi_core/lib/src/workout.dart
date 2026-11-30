@@ -4,6 +4,7 @@ import 'body_mass_input.dart';
 import 'categorical.dart';
 import 'tempo.dart';
 import 'errors.dart';
+import 'training_max.dart';
 import 'instant.dart';
 import 'effective_mass.dart';
 import 'equipment.dart';
@@ -578,6 +579,14 @@ final class WorkoutDefinition {
   /// The authored unilateral side of an effort occurrence, or null.
   String? effortSide(String occurrenceId) => _sides[occurrenceId];
 
+  /// Training maxes the plan's efforts take a share of (in every variant
+  /// branch); a session needs a programme run that keeps each of them.
+  late final Set<String> trainingMaxReferences = Set.unmodifiable({
+    for (final o in plan.structuralOccurrences())
+      if (o.activity case final Effort e)
+        for (final r in e.relative.values) ?r.trainingMax,
+  });
+
   bool get hasExtendedEffortRoles => plan.nodes.whereType<Effort>().any(
     (e) => e.role == 'backoff' || e.role == 'drop',
   );
@@ -1131,7 +1140,12 @@ final class TrainingSession {
     required Map<String, List<WarmupStep>> warmupRamps,
     required this.gymId,
     required Map<String, String> gymSetupNotes,
+    required Map<String, TrainingMaxInput> trainingMaxInputs,
   }) : sets = List.unmodifiable(sets),
+       trainingMaxInputs = Map.unmodifiable({
+         for (final k in (trainingMaxInputs.keys.toList()..sort()))
+           k: trainingMaxInputs[k]!,
+       }),
        gymSetupNotes = Map.unmodifiable({
          for (final k in (gymSetupNotes.keys.toList()..sort()))
            k: gymSetupNotes[k]!,
@@ -1152,6 +1166,10 @@ final class TrainingSession {
            ? null
            : Map.unmodifiable(initialBodyMassOverrides) {
     if (gymId != null) identifier({'gym': gymId}, 'gym');
+    final referenced = revision.definition.trainingMaxReferences;
+    for (final track in this.trainingMaxInputs.keys)
+      if (!referenced.contains(track))
+        invalid('Training max input $track is not used by the workout.');
     if (this.gymSetupNotes.isNotEmpty && gymId == null)
       invalid('Gym setup notes need the session gym.');
     for (final entry in this.gymSetupNotes.entries) {
@@ -1256,6 +1274,11 @@ final class TrainingSession {
   /// for each slot's exercise). Shown alongside the slot's own note; they
   /// never change history contexts.
   final Map<String, String> gymSetupNotes;
+
+  /// Training max values the session's relative targets were worked out
+  /// from at start, per training max (frozen; later changes to the run's
+  /// training max never rewrite the session).
+  final Map<String, TrainingMaxInput> trainingMaxInputs;
 
   /// Frozen variant selections (variant ID → branch value) chosen at start.
   final Map<String, String> variantSelections;
@@ -1384,6 +1407,7 @@ final class TrainingSession {
       warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
+      trainingMaxInputs: trainingMaxInputs,
     );
   }
 
@@ -1418,6 +1442,7 @@ final class TrainingSession {
       warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
+      trainingMaxInputs: trainingMaxInputs,
     );
   }
 
@@ -1440,6 +1465,10 @@ final class TrainingSession {
     'contentVersion': contentVersion,
     if (gymId != null) 'gym': gymId,
     if (gymSetupNotes.isNotEmpty) 'gymSetupNotes': gymSetupNotes,
+    if (trainingMaxInputs.isNotEmpty)
+      'trainingMaxInputs': {
+        for (final e in trainingMaxInputs.entries) e.key: e.value.toJson(),
+      },
     if (variantSelections.isNotEmpty) 'variantSelections': variantSelections,
     if (warmupRamps.isNotEmpty)
       'warmupRamps': {

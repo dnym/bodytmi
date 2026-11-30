@@ -13,6 +13,8 @@ import 'basic_beginner.dart';
 import 'bwf_recommended.dart';
 import 'couch_to_5k.dart';
 import 'dsl.dart';
+import 'five_three_one.dart';
+import 'nsuns.dart';
 import 'minimalist.dart';
 import 'phat.dart';
 import 'phul.dart';
@@ -31,6 +33,8 @@ final List<Json> _blueprints = [
   minimalist(),
   phat(),
   bwfRecommended(),
+  fiveThreeOne(),
+  nsuns(),
 ];
 
 final List<Json> _exercises = [

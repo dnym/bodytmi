@@ -57,6 +57,28 @@ final class ProgramService {
         }
       }
     }
+    // Workouts that take a share of a training max need a programme that
+    // keeps it; a training max rule names a slot of its day's workout.
+    for (final node in definition.plan.nodes.whereType<ProgramDay>()) {
+      final workout = (await StoredTrainingService(
+        repository,
+      ).revision(node.templateId, node.revision)).definition;
+      for (final track in workout.trainingMaxReferences)
+        if (!definition.trainingMaxes.containsKey(track))
+          invalid(
+            'Workout ${workout.id} takes a share of training max $track, '
+            'which the programme does not declare.',
+          );
+      for (final e in definition.trainingMaxes.entries) {
+        final rule = e.value.rule;
+        if (rule == null || rule.day != node.id) continue;
+        if (!workout.slots.any((s) => s.id == rule.slot))
+          invalid(
+            'Training max ${e.key} reads slot ${rule.slot}, which day '
+            '${node.id} does not have.',
+          );
+      }
+    }
     if (definition.hasPrescriptionOverrides &&
         definition.plan.nodes.any(
           (node) => node is ProgramDay && node.derivedPlan != null,

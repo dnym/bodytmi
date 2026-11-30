@@ -386,6 +386,14 @@ final class NativeBackup {
                   i.instanceId(e.key),
                   e.value,
                 ),
+              ) ||
+              i.graphs.entries.any(
+                (e) => !exists(
+                  'derived_target_graphs',
+                  'graph_id',
+                  i.graphId(e.key),
+                  e.value,
+                ),
               ))
             invalid(
               'Blueprint instance ${i.id} names an unpublished revision.',
@@ -672,6 +680,23 @@ final class NativeBackup {
             revisions: allRevisions,
             sessions: allSessions,
             finalizations: finalizations,
+          );
+          validateTrainingMaxes(
+            records: [
+              for (final row in db.select(
+                "SELECT * FROM diet_records WHERE kind = 'training-max'",
+              ))
+                DietRecord(
+                  row['kind'] as String,
+                  row['id'] as String,
+                  row['number'] as int,
+                  jsonObject(jsonDecode(row['snapshot'] as String), 'snapshot'),
+                ),
+            ],
+            runs: runs,
+            programs: programs,
+            sessions: allSessions,
+            bindings: bindings,
           );
           {
             final links = <LeverLinkRevision>[];

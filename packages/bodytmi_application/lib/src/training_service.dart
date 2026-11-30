@@ -195,6 +195,7 @@ final class TrainingService {
       warmupRamps: warmupRamps,
       gymId: gymId,
       gymSetupNotes: gymSetupNotes,
+      trainingMaxInputs: const {},
     );
   }
 
@@ -223,7 +224,13 @@ final class TrainingService {
   /// set before) from the suggestions as they now stand, in plan order so
   /// chains follow. Program overrides and derived plans that set the same
   /// metric win. Run once, at start, after progression and warm-ups.
-  TrainingSession applyRelativeTargets(TrainingSession session) {
+  ///
+  /// Shares of a training max read [trainingMaxes] (the session's programme
+  /// run values at start); the values used are frozen on the session.
+  TrainingSession applyRelativeTargets(
+    TrainingSession session, {
+    Map<String, TrainingMaxInput> trainingMaxes = const {},
+  }) {
     final efforts = {
       for (final o in session.definition.plan.occurrences())
         if (o.activity case final Effort e when e.relative.isNotEmpty) o.id: e,
@@ -241,6 +248,7 @@ final class TrainingService {
     final sets = [...session.sets];
     final firstWork = <String, TrainingSet>{};
     final previous = <String, TrainingSet>{};
+    final used = <String, TrainingMaxInput>{...session.trainingMaxInputs};
     for (var i = 0; i < sets.length; i++) {
       var set = sets[i];
       final effort = efforts[set.id];
@@ -248,6 +256,20 @@ final class TrainingService {
         final suggested = {...set.suggested};
         for (final entry in effort.relative.entries) {
           if (fixed.contains('${set.id}\u0000${entry.key}')) continue;
+          if (entry.value.trainingMax case final track?) {
+            final input =
+                trainingMaxes[track] ??
+                invalid(
+                  'This workout takes a share of training max $track; start '
+                  'it in a programme run that keeps it.',
+                );
+            used[track] = input;
+            suggested[entry.key] = entry.value.resolve(
+              input.value,
+              lower: _lowerSetting(session, set.slotId),
+            );
+            continue;
+          }
           final reference = entry.value.of == 'firstWork'
               ? firstWork[set.slotId]
               : previous[set.slotId];
@@ -300,6 +322,7 @@ final class TrainingService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: used,
     );
   }
 
@@ -357,6 +380,7 @@ final class TrainingService {
       warmupRamps: ramps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
     );
   }
 
@@ -400,6 +424,7 @@ final class TrainingService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
       startedAt: session.startedAt,
       startOffsetMinutes: session.startOffsetMinutes,
       sets: session.sets,
@@ -473,6 +498,7 @@ final class TrainingService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
       startedAt: session.startedAt,
       startOffsetMinutes: session.startOffsetMinutes,
       sets: session.sets,
@@ -656,6 +682,7 @@ final class TrainingService {
     warmupRamps: session.warmupRamps,
     gymId: session.gymId,
     gymSetupNotes: session.gymSetupNotes,
+    trainingMaxInputs: session.trainingMaxInputs,
     startedAt: session.startedAt,
     startOffsetMinutes: session.startOffsetMinutes,
     sets: session.sets,
@@ -892,6 +919,7 @@ final class TrainingService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
       startedAt: session.startedAt,
       startOffsetMinutes: session.startOffsetMinutes,
       sets: sets,
@@ -971,6 +999,7 @@ final class TrainingService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
       startedAt: session.startedAt,
       startOffsetMinutes: session.startOffsetMinutes,
       sets: [
@@ -1236,6 +1265,7 @@ final class TrainingService {
     warmupRamps: session.warmupRamps,
     gymId: session.gymId,
     gymSetupNotes: session.gymSetupNotes,
+    trainingMaxInputs: session.trainingMaxInputs,
     startedAt: session.startedAt,
     startOffsetMinutes: session.startOffsetMinutes,
     sets: [for (final set in session.sets) replaced[set.id] ?? set],

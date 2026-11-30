@@ -528,6 +528,7 @@ final class ExecutionService {
           warmupRamps: current.warmupRamps,
           gymId: current.gymId,
           gymSetupNotes: current.gymSetupNotes,
+          trainingMaxInputs: current.trainingMaxInputs,
           startedAt: current.startedAt,
           startOffsetMinutes: current.startOffsetMinutes,
           sets: [

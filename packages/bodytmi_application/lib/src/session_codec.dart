@@ -136,6 +136,7 @@ TrainingSession _sessionFromJson(Object? input) {
     'gym',
     'gymSetupNotes',
     'extraSets',
+    'trainingMaxInputs',
   });
   if (json['schemaVersion'] != 1)
     invalid('Unsupported session schema version.');
@@ -175,6 +176,17 @@ TrainingSession _sessionFromJson(Object? input) {
   };
   if (json.containsKey('gymSetupNotes') && gymSetupNotes.isEmpty)
     invalid('Empty gym setup notes must be omitted.');
+  final trainingMaxInputs = <String, TrainingMaxInput>{
+    if (json.containsKey('trainingMaxInputs'))
+      for (final e in jsonObject(
+        json['trainingMaxInputs'],
+        'trainingMaxInputs',
+      ).entries)
+        identifier({'trainingMax': e.key}, 'trainingMax'):
+            TrainingMaxInput.fromJson(e.value),
+  };
+  if (json.containsKey('trainingMaxInputs') && trainingMaxInputs.isEmpty)
+    invalid('Empty training max inputs must be omitted.');
   final variantSelections = json.containsKey('variantSelections')
       ? variantSelectionsFromJson(json['variantSelections'])
       : const <String, String>{};
@@ -493,6 +505,7 @@ TrainingSession _sessionFromJson(Object? input) {
     warmupRamps: warmupRamps,
     gymId: gymId,
     gymSetupNotes: gymSetupNotes,
+    trainingMaxInputs: trainingMaxInputs,
     startedAt: startedAt,
     startOffsetMinutes: startOffset,
     sets: sets,

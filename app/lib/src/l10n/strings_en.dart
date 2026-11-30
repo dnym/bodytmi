@@ -2061,4 +2061,10 @@ final class StringsEn extends S {
       'OpenExerciseDB, in English. Pick one to add it to your exercises.';
   String get yourExercises => 'Your exercises';
   String get allMuscles => 'All';
+
+  String get trainingMaxes => 'Training max';
+  String trainingMaxStep(String observed, String from, String to) =>
+      '$observed on the counted set: $from → $to';
+  String trainingMaxApplied(String value) => 'Now $value';
+  String get apply => 'Apply';
 }

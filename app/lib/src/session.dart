@@ -11,6 +11,7 @@ import 'format.dart';
 import 'gym_start.dart';
 import 'l10n/strings.dart';
 import 'progression_review.dart';
+import 'training_max_review.dart';
 import 'set_clock.dart';
 import 'set_equipment.dart';
 import 'profile.dart';
@@ -514,6 +515,8 @@ final class _SessionScreenState extends State<SessionScreen>
               onChanged: _reload,
               controller: windows,
             ),
+          if (_finished && session!['trainingMaxInputs'] != null)
+            TrainingMaxReview(sessionId: widget.sessionId),
           if (_finished && _pinnedSlots.isNotEmpty)
             ProgressionReview(
               sessionId: widget.sessionId,
@@ -1058,8 +1061,21 @@ final class _SessionScreenState extends State<SessionScreen>
       if (_planned.isNotEmpty) return;
     }
     await _change('store finish', {'finishedAt': isoInstant(DateTime.now())});
-    // Stay to review progression proposals when the workout has any.
-    if (mounted && _finished && _pinnedSlots.isEmpty) Navigator.pop(context);
+    // Stay to review progression and training-max proposals when the
+    // workout has any.
+    if (!mounted || !_finished || _pinnedSlots.isNotEmpty) return;
+    if (session!['trainingMaxInputs'] != null) {
+      try {
+        final rows = await ProfileScope.of(context).call<List<Object?>>(
+          'training-max session',
+          {'sessionId': widget.sessionId},
+        );
+        if (rows.isNotEmpty) return;
+      } on BodyTmiException {
+        return;
+      }
+    }
+    if (mounted) Navigator.pop(context);
   }
 
   static String _clock(Duration d) {

@@ -40,6 +40,12 @@ const storedCommandNames = [
   'store revision',
   'store list',
   'store archive',
+  'training-max values',
+  'training-max history',
+  'training-max propose',
+  'training-max session',
+  'training-max apply',
+  'training-max set',
   'store unarchive',
   'store archived',
   'store usage',
@@ -393,6 +399,27 @@ Future<Map<String, Object?>> executeStored(
     'store revision' => {'templateId', 'revision'},
     'store list' => <String>{},
     'store archive' => {'templateId', 'at'},
+    'training-max values' => {'runId', 'asOf'},
+    'training-max history' => {'runId', 'trainingMax'},
+    'training-max propose' => {'runId', 'trainingMax', 'sessionId'},
+    'training-max session' => {'sessionId'},
+    'training-max apply' => {
+      'runId',
+      'trainingMax',
+      'sessionId',
+      'expectedSequence',
+      'at',
+      'confirm',
+    },
+    'training-max set' => {
+      'runId',
+      'trainingMax',
+      'value',
+      'expectedSequence',
+      'at',
+      'confirm',
+      'reason',
+    },
     'store unarchive' => {'templateId'},
     'store archived' => <String>{},
     'store usage' => {'templateId'},
@@ -2399,6 +2426,52 @@ Future<Map<String, Object?>> executeStored(
         data = (await service.revision(
           identifier(request, 'templateId'),
           request['revision'] == null ? null : integer('revision'),
+        )).toJson();
+      case 'training-max values':
+        data = await TrainingMaxService(store).values(
+          identifier(request, 'runId'),
+          asOf: request['asOf'] == null
+              ? null
+              : parseInstant(request['asOf'], 'asOf'),
+        );
+      case 'training-max history':
+        data = [
+          for (final e in await TrainingMaxService(store).history(
+            identifier(request, 'runId'),
+            identifier(request, 'trainingMax'),
+          ))
+            e.toJson(),
+        ];
+      case 'training-max propose':
+        data = await TrainingMaxService(store).propose(
+          identifier(request, 'runId'),
+          identifier(request, 'trainingMax'),
+          identifier(request, 'sessionId'),
+        );
+      case 'training-max session':
+        data = await TrainingMaxService(
+          store,
+        ).forSession(identifier(request, 'sessionId'));
+      case 'training-max apply':
+        data = (await TrainingMaxService(store).apply(
+          identifier(request, 'runId'),
+          identifier(request, 'trainingMax'),
+          identifier(request, 'sessionId'),
+          expectedSequence: integer('expectedSequence', min: 0),
+          at: parseInstant(request['at'], 'at'),
+          confirm: flag('confirm'),
+        )).toJson();
+      case 'training-max set':
+        data = (await TrainingMaxService(store).set(
+          identifier(request, 'runId'),
+          identifier(request, 'trainingMax'),
+          Quantity.fromJson(request['value']),
+          expectedSequence: integer('expectedSequence', min: 0),
+          at: parseInstant(request['at'], 'at'),
+          confirm: flag('confirm'),
+          reason: request['reason'] == null
+              ? null
+              : requiredString(request, 'reason'),
         )).toJson();
       case 'store archive':
         final archive = WorkoutArchiveService(store);

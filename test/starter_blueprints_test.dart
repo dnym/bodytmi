@@ -419,4 +419,141 @@ void starterBlueprintTests() {
       equal(next.settings['variation'], 'pull-up-negatives');
     });
   });
+
+  Future<TrainingSession> finishAll(
+    TrainingStore store,
+    TrainingSession s,
+    int day, {
+    Map<String, int> reps = const {},
+  }) => StoredTrainingService(store).edit(s.id, s.contentVersion, (s) {
+    for (final set in s.sets) {
+      final n = reps[set.id.split('/').last] ?? 5;
+      s = const TrainingService().complete(s, set.id, {
+        ...set.suggested,
+        'reps': _reps(n),
+      });
+    }
+    return s.finish(instant(day).add(const Duration(hours: 1)));
+  });
+
+  test('5/3/1 for Beginners works from training maxes per cycle', () async {
+    await withCatalog((store, library) async {
+      Map<String, Object?> kg(String v) => {'value': v, 'unit': 'kg'};
+      await fill(store, library, 'five-three-one-beginners', 'fto', {
+        'squat-max': kg('100'),
+        'bench-max': kg('80'),
+        'deadlift-max': kg('140'),
+        'press-max': kg('50'),
+      });
+      final programs = ProgramService(store);
+      final maxes = TrainingMaxService(store);
+      var run = await programs.create('r', 'fto', 1, instant(1), loop: true);
+      final values = {
+        for (final v in await maxes.values('r'))
+          v['trainingMax']: (v['value'] as Map)['value'],
+      };
+      // 90% of the estimated maxes, rounded up to 2.5 kg.
+      jsonEqual(values, {
+        'bench': '72.5',
+        'deadlift': '127.5',
+        'press': '45',
+        'squat': '90',
+      });
+      var s = await programs.start('r', run.contentVersion, 'd1', instant(2));
+      List<String> loads(TrainingSession s, String slot, [String? role]) => [
+        for (final set in s.sets)
+          if (set.slotId == slot && (role == null || set.role == role))
+            set.suggested['load']!.enteredValue,
+      ];
+      // Warm-ups 40/50/60%, then 65/75/85% and five sets at 65%.
+      jsonEqual(loads(s, 'squat', 'warmup'), ['35', '45', '55']);
+      jsonEqual(loads(s, 'squat', 'work'), [
+        '57.5',
+        '67.5',
+        '77.5',
+        '57.5',
+        '57.5',
+        '57.5',
+        '57.5',
+        '57.5',
+      ]);
+      final last = s.sets.firstWhere((x) => x.id.endsWith('/squat-3'));
+      equal(last.maxEffortMinimums['reps']!.enteredValue, '5');
+      s = await finishAll(store, s, 2);
+      try {
+        await maxes.propose('r', 'squat', 'd1');
+        throw StateError('expected validation');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+      for (var i = 0; i < 7; i++) {
+        run = await programs.run('r');
+        await programs.skip('r', run.contentVersion, 'k$i', instant(3));
+      }
+      run = await programs.run('r');
+      s = await programs.start('r', run.contentVersion, 'w3d3', instant(4));
+      equal(s.definition.id, 'fto-w3d3');
+      jsonEqual(loads(s, 'squat', 'work').take(3).toList(), [
+        '67.5',
+        '77.5',
+        '85',
+      ]);
+      await finishAll(store, s, 4);
+      final entry = await maxes.apply(
+        'r',
+        'squat',
+        'w3d3',
+        expectedSequence: 0,
+        at: instant(5),
+        confirm: true,
+      );
+      jsonEqual(enteredJson(entry.value), kg('95'));
+    });
+  });
+
+  test('nSuns moves training maxes by the 1+ set', () async {
+    await withCatalog((store, library) async {
+      Map<String, Object?> kg(String v) => {'value': v, 'unit': 'kg'};
+      await fill(store, library, 'nsuns-lp-5-day', 'ns', {
+        'squat-max': kg('100'),
+        'bench-max': kg('100'),
+        'deadlift-max': kg('100'),
+        'press-max': kg('100'),
+      });
+      final programs = ProgramService(store);
+      final maxes = TrainingMaxService(store);
+      var run = await programs.create('r', 'ns', 1, instant(1), loop: true);
+      run = await programs.run('r');
+      await programs.skip('r', run.contentVersion, 'mon', instant(2));
+      run = await programs.run('r');
+      var s = await programs.start('r', run.contentVersion, 'tue', instant(3));
+      equal(s.definition.id, 'ns-tuesday');
+      equal(s.sets.where((x) => x.slotId == 'squat').length, 9);
+      equal(s.sets.where((x) => x.slotId == 'sumo-deadlift').length, 8);
+      // Training max 90 kg: 95% is 85.5, to the nearest 2.5 kg.
+      equal(s.sets[2].suggested['load']!.enteredValue, '85');
+      equal(s.sets[2].maxEffortMinimums['reps']!.enteredValue, '1');
+      s = await finishAll(store, s, 3, reps: {'t1-3': 5});
+      final proposal = await maxes.propose('r', 'squat', 'tue');
+      jsonEqual(proposal['observed'], {'value': '5', 'unit': 'rep'});
+      jsonEqual(proposal['next'], kg('92.5'));
+      await maxes.apply(
+        'r',
+        'squat',
+        'tue',
+        expectedSequence: 0,
+        at: instant(4),
+        confirm: true,
+      );
+      // Thursday's front squat follows the new squat training max.
+      run = await programs.run('r');
+      await programs.skip('r', run.contentVersion, 'wed', instant(5));
+      run = await programs.run('r');
+      s = await programs.start('r', run.contentVersion, 'thu', instant(6));
+      final front = s.sets.where((x) => x.slotId == 'front-squat').first;
+      // 35% of 92.5 = 32.375 → 32.5.
+      equal(front.suggested['load']!.enteredValue, '32.5');
+      equal(s.trainingMaxInputs['squat']!.sequence, 1);
+    });
+  });
 }

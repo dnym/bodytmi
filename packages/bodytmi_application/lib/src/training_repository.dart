@@ -1,5 +1,6 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'gym_binding.dart';
+import 'training_max_service.dart';
 import 'training_service.dart';
 import 'session_codec.dart';
 import 'training_archive.dart';
@@ -851,6 +852,7 @@ final class StoredTrainingService {
       warmupRamps: next.warmupRamps,
       gymId: next.gymId,
       gymSetupNotes: next.gymSetupNotes,
+      trainingMaxInputs: next.trainingMaxInputs,
       startedAt: next.startedAt,
       startOffsetMinutes: next.startOffsetMinutes,
       finishOffsetMinutes: next.finishOffsetMinutes,
@@ -864,6 +866,13 @@ final class StoredTrainingService {
     );
     next = const TrainingService().applyRelativeTargets(
       const TrainingService().expandWarmups(next),
+      trainingMaxes: programRun == null
+          ? const {}
+          : trainingMaxValuesAt(
+              programRun,
+              await repository.dietRecords(kind: trainingMaxKind),
+              startedAt,
+            ),
     );
     if (derivedInput != null) {
       validateDerivedPlanReferences(
@@ -1099,6 +1108,7 @@ final class StoredTrainingService {
       warmupRamps: current.warmupRamps,
       gymId: current.gymId,
       gymSetupNotes: current.gymSetupNotes,
+      trainingMaxInputs: current.trainingMaxInputs,
       startedAt: current.startedAt,
       startOffsetMinutes: current.startOffsetMinutes,
       sets: result.$1,

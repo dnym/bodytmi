@@ -1192,6 +1192,7 @@ void sessionBodyMassTests() {
             warmupRamps: s.warmupRamps,
             gymId: s.gymId,
             gymSetupNotes: s.gymSetupNotes,
+            trainingMaxInputs: s.trainingMaxInputs,
             startedAt: s.startedAt,
             startOffsetMinutes: s.startOffsetMinutes,
             finishOffsetMinutes: s.finishOffsetMinutes,

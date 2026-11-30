@@ -92,6 +92,7 @@ import 'blueprint_test.dart';
 import 'catalog_import_test.dart';
 import 'gzclp_test.dart';
 import 'starter_blueprints_test.dart';
+import 'training_max_test.dart';
 import 'slot_preset_test.dart';
 import 'units_test.dart';
 import 'measure_test.dart';
@@ -213,6 +214,7 @@ Future<void> main() async {
   catalogImportTests();
   gzclpTests();
   starterBlueprintTests();
+  trainingMaxTests();
   slotPresetTests();
   unitTests();
   measureTests();

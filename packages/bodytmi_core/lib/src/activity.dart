@@ -451,13 +451,27 @@ Activity resolveVariantActivity(
   }
 }
 
-/// A target taken from another set of the same slot at session start: a
-/// share ([factor]) of the first work set or of the set just before, rounded
-/// down to the bound instance's settings, else to [roundTo].
+/// A target worked out at session start: a share ([factor]) of the first
+/// work set or of the set just before (same slot), or of a training max the
+/// session's programme run keeps ([trainingMax]). Rounded down to the bound
+/// instance's settings, else to [roundTo]; with [rounding] `nearest` to the
+/// nearest multiple of [roundTo] (half up).
 final class RelativeTarget {
-  RelativeTarget(this.of, this.factor, this.roundTo) {
-    if (of != 'firstWork' && of != 'previous')
-      invalid('A relative target is of firstWork or previous.');
+  RelativeTarget(
+    this.of,
+    this.factor,
+    this.roundTo, {
+    this.trainingMax,
+    this.rounding = 'down',
+  }) {
+    if (of != 'firstWork' && of != 'previous' && of != 'trainingMax')
+      invalid('A relative target is of firstWork, previous or trainingMax.');
+    if ((of == 'trainingMax') != (trainingMax != null))
+      invalid('A relative target of trainingMax names one (and only then).');
+    if (trainingMax != null)
+      identifier({'trainingMax': trainingMax}, 'trainingMax');
+    if (rounding != 'down' && rounding != 'nearest')
+      invalid('Relative rounding is down or nearest.');
     if (factor.compareTo(Decimal.zero) <= 0 ||
         factor.compareTo(Decimal.parse('2')) > 0)
       invalid('A relative factor is above 0 and at most 2.');
@@ -466,16 +480,24 @@ final class RelativeTarget {
   }
   factory RelativeTarget.fromJson(Object? input) {
     final j = jsonObject(input, 'relative target');
-    checkKeys(j, {'of', 'factor', 'roundTo'});
+    checkKeys(j, {'of', 'factor', 'roundTo', 'trainingMax', 'rounding'});
     return RelativeTarget(
       requiredString(j, 'of'),
       Decimal.parse(requiredString(j, 'factor')),
       Quantity.fromJson(j['roundTo']),
+      trainingMax: j['trainingMax'] == null
+          ? null
+          : identifier(j, 'trainingMax'),
+      rounding: j['rounding'] == null ? 'down' : requiredString(j, 'rounding'),
     );
   }
 
-  /// `firstWork` or `previous`.
+  /// `firstWork`, `previous` or `trainingMax`.
   final String of;
+  final String? trainingMax;
+
+  /// `down` (default) or `nearest`.
+  final String rounding;
   final Decimal factor;
   final Quantity roundTo;
 
@@ -488,11 +510,15 @@ final class RelativeTarget {
     if (reference.dimension != roundTo.dimension)
       invalid('A relative target rounds in the dimension of its reference.');
     final exact = reference.value * factor;
-    final setting = lower?.call(
-      Quantity(exact.toString(), reference.unit.name),
-    );
+    final setting = rounding == 'nearest'
+        ? null
+        : lower?.call(Quantity(exact.toString(), reference.unit.name));
     if (setting != null) return setting;
-    final n = exact.floorDivide(roundTo.value);
+    var n = exact.floorDivide(roundTo.value);
+    if (rounding == 'nearest') {
+      final rest = exact - roundTo.value * Decimal.parse('$n');
+      if ((rest + rest).compareTo(roundTo.value) >= 0) n += 1;
+    }
     return Quantity(
       (Decimal.parse(roundTo.enteredValue) * Decimal.parse('$n')).toString(),
       roundTo.enteredUnit.name,
@@ -501,7 +527,9 @@ final class RelativeTarget {
 
   Map<String, Object?> toJson() => {
     'of': of,
+    'trainingMax': ?trainingMax,
     'factor': factor.toString(),
+    if (rounding != 'down') 'rounding': rounding,
     'roundTo': {
       'value': roundTo.enteredValue,
       'unit': roundTo.enteredUnit.name,
@@ -587,10 +615,11 @@ final class Effort extends Activity {
   /// of its slot (metric → relation).
   Effort withRelative(Map<String, RelativeTarget> relative) {
     if (relative.isEmpty) invalid('Relative targets cannot be empty.');
-    if (role == 'work')
+    if (role == 'work' && relative.values.any((r) => r.of != 'trainingMax'))
       invalid(
         'Work sets are moved by progression; only warm-up, back-off and drop '
-        'sets take relative targets.',
+        'sets take relative targets (work sets may take a share of a '
+        'training max).',
       );
     if (relative.keys.any(targets.containsKey))
       invalid('A metric cannot have both a target and a relative target.');

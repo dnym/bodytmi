@@ -85,3 +85,4 @@ export 'src/history_import_service.dart';
 export 'src/block_progression.dart';
 export 'src/block_progression_service.dart';
 export 'src/workout_archive_service.dart';
+export 'src/training_max_service.dart';

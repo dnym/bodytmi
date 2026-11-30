@@ -1,4 +1,5 @@
 import 'diet_records.dart';
+import 'training_max_service.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'blueprint_service.dart';
 import 'derived_plan_session.dart';
@@ -624,6 +625,13 @@ final class TrainingArchive {
       for (final s in bodyFatSources) s.number,
     ], 'Body-fat source');
     validateDietRecords(dietRecords);
+    validateTrainingMaxes(
+      records: dietRecords,
+      runs: programRuns,
+      programs: programRevisions,
+      sessions: sessions,
+      bindings: sessionPrograms,
+    );
     validateFoodRevisions(foods);
     validateDiaryEntries(diaryEntries, foods);
     validateSleepRecords(sleep);

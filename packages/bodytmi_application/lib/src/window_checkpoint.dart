@@ -924,6 +924,7 @@ final class WindowCheckpointService {
       warmupRamps: session.warmupRamps,
       gymId: session.gymId,
       gymSetupNotes: session.gymSetupNotes,
+      trainingMaxInputs: session.trainingMaxInputs,
       startedAt: session.startedAt,
       startOffsetMinutes: session.startOffsetMinutes,
       sets: sets,

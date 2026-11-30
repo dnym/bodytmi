@@ -1491,6 +1491,12 @@ abstract class S {
   String get exerciseLibraryNote;
   String get yourExercises;
   String get allMuscles;
+
+  // Training maxes (training_max_review.dart).
+  String get trainingMaxes;
+  String trainingMaxStep(String observed, String from, String to);
+  String trainingMaxApplied(String value);
+  String get apply;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

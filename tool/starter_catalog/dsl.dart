@@ -116,3 +116,58 @@ Json exercise(String id, String name, String sv, {String? notes}) => {
     'sv': {'name': sv},
   },
 };
+
+/// A set at [factor] of training max [tm], rounded to the nearest
+/// `rounding` choice; [amrap] makes it "[reps]+".
+Json tmSet(
+  String id,
+  String slot,
+  String tm,
+  String factor,
+  int repCount, {
+  bool amrap = false,
+  String? role,
+}) => {
+  ...effort(
+    id,
+    slot,
+    role: role,
+    targets: amrap ? null : {'reps': reps(repCount)},
+    objectives: amrap ? amrapObjective(repCount) : null,
+  ),
+  'relative': {
+    'load': {
+      'of': 'trainingMax',
+      'trainingMax': tm,
+      'factor': factor,
+      'roundTo': choice('rounding'),
+      'rounding': 'nearest',
+    },
+  },
+};
+
+Json amrapObjective(int minimum) => amrap(minimum);
+
+/// A barbell lift whose loads all come from a training max.
+Json tmLift(String id, String libraryId) => {
+  'id': id,
+  'exercise': library(libraryId),
+  'implementation': 'barbell',
+  'equipment': 'barbell',
+  'targets': {'load': q(20, 'kg'), 'reps': reps(5)},
+};
+
+/// A training-max declaration whose initial value is 90% of an estimated
+/// one-rep max choice, rounded up to the rounding step.
+Json tmDeclaration(String name, String oneRepMax, Json rule) => {
+  'name': name,
+  'initial': {
+    r'$scale': {
+      'choice': oneRepMax,
+      'factor': '0.9',
+      'step': '2.5',
+      'rounding': 'up',
+    },
+  },
+  'rule': rule,
+};

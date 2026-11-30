@@ -2144,4 +2144,10 @@ final class StringsSv extends S {
       'OpenExerciseDB, på engelska. Välj en för att lägga till den bland dina övningar.';
   String get yourExercises => 'Dina övningar';
   String get allMuscles => 'Alla';
+
+  String get trainingMaxes => 'Träningsmax';
+  String trainingMaxStep(String observed, String from, String to) =>
+      '$observed i det räknade setet: $from → $to';
+  String trainingMaxApplied(String value) => 'Nu $value';
+  String get apply => 'Verkställ';
 }

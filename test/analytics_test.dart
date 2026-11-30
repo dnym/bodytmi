@@ -371,6 +371,7 @@ void analyticsTests() {
             warmupRamps: session.warmupRamps,
             gymId: session.gymId,
             gymSetupNotes: session.gymSetupNotes,
+            trainingMaxInputs: session.trainingMaxInputs,
             startedAt: session.startedAt,
             startOffsetMinutes: session.startOffsetMinutes,
             sets: session.sets,

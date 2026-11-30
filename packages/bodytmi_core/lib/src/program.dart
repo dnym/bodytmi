@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'training_max.dart';
 import 'instant.dart';
 import 'derived_plan_input.dart';
 import 'prescription_overrides.dart';
@@ -237,10 +238,10 @@ final class ProgramScope {
 }
 
 final class ProgramDefinition {
-  ProgramDefinition._(this.id, this.name, this.plan);
+  ProgramDefinition._(this.id, this.name, this.plan, this.trainingMaxes);
   factory ProgramDefinition.fromJson(Object? input) {
     final j = jsonObject(input, 'program definition');
-    checkKeys(j, {'id', 'name', 'plan'});
+    checkKeys(j, {'id', 'name', 'plan', 'trainingMaxes'});
     final plan = ProgramNode.fromJson(j['plan']);
     final ids = <String>{};
     for (final node in plan.nodes)
@@ -248,14 +249,27 @@ final class ProgramDefinition {
     var count = 0;
     for (final _ in plan.occurrences())
       if (++count > 10000) invalid('Program cycle exceeds 10000 days.');
+    final trainingMaxes = j.containsKey('trainingMaxes')
+        ? trainingMaxesFromJson(j['trainingMaxes'])
+        : const <String, TrainingMaxDeclaration>{};
+    final dayIds = {for (final n in plan.nodes.whereType<ProgramDay>()) n.id};
+    for (final e in trainingMaxes.entries) {
+      if (e.value.rule case final rule? when !dayIds.contains(rule.day))
+        invalid('Training max ${e.key} names an unknown programme day.');
+    }
     return ProgramDefinition._(
       identifier(j, 'id'),
       requiredString(j, 'name'),
       plan,
+      Map.unmodifiable(trainingMaxes),
     );
   }
   final String id, name;
   final ProgramNode plan;
+
+  /// Training maxes each run of this programme keeps (see
+  /// [TrainingMaxDeclaration]).
+  final Map<String, TrainingMaxDeclaration> trainingMaxes;
   late final int dayCount = plan.occurrences().length;
 
   bool get hasPrescriptionOverrides =>
@@ -331,6 +345,10 @@ final class ProgramDefinition {
     'id': id,
     'name': name,
     'plan': plan.toJson(),
+    if (trainingMaxes.isNotEmpty)
+      'trainingMaxes': {
+        for (final e in trainingMaxes.entries) e.key: e.value.toJson(),
+      },
   };
 }
 
