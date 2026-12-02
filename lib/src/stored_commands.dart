@@ -185,6 +185,7 @@ const storedCommandNames = [
   'blueprint preview',
   'blueprint instantiate',
   'blueprint instances',
+  'blueprint delete-instance',
   'implementation publish',
   'implementation show',
   'implementation list',
@@ -206,6 +207,7 @@ const storedCommandNames = [
   'link status',
   'link state',
   'link advance',
+  'link remove-application',
   'link retire',
   'graph publish',
   'graph show',
@@ -872,6 +874,7 @@ Future<Map<String, Object?>> executeStored(
       'exerciseDataset',
     },
     'blueprint instances' => {'name'},
+    'blueprint delete-instance' => {'name', 'confirm', 'withContent'},
     'implementation publish' => {'implementation', 'expectedRevision'},
     'implementation show' => {'implementationId', 'revision'},
     'implementation list' => <String>{},
@@ -901,6 +904,7 @@ Future<Map<String, Object?>> executeStored(
     'link list' => <String>{},
     'link status' => {'link'},
     'link state' => {'linkId', 'asOf'},
+    'link remove-application' => {'linkId', 'expectedSequence', 'confirm'},
     'link advance' => {
       'linkId',
       'nextSets',
@@ -3559,6 +3563,12 @@ Future<Map<String, Object?>> executeStored(
                   requiredString(request, 'exerciseDataset'),
                 ),
         )).toJson();
+      case 'blueprint delete-instance':
+        data = await BlueprintService(store).deleteInstance(
+          identifier(request, 'name'),
+          confirm: flag('confirm'),
+          withContent: flag('withContent'),
+        );
       case 'blueprint instances':
         final all =
             (await store.blueprintInstances())
@@ -3753,6 +3763,12 @@ Future<Map<String, Object?>> executeStored(
           at: parseInstant(request['at'], 'at'),
           confirm: request['confirm'] == true,
         )).toJson();
+      case 'link remove-application':
+        data = await LeverLinkService(store).removeApplication(
+          linkId: identifier(request, 'linkId'),
+          expectedSequence: integer('expectedSequence', min: 1),
+          confirm: request['confirm'] == true,
+        );
       case 'link retire':
         data = (await LeverLinkService(store).retire(
           linkId: identifier(request, 'linkId'),

@@ -1542,6 +1542,8 @@ abstract class S {
   String get deleteRunBody;
   String endedPlans(int n);
   String get deletePlanBody;
+  String finishedPrograms(int n);
+  String get deleteEndedRunBody;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -69,6 +69,35 @@ void main() {
       expect(find.text('PAUSED PROGRAMS'), findsNothing);
       // Finished workouts stay in history.
       expect(find.text('HISTORY'), findsOneWidget);
+
+      // The ended run is listed and can be deleted for good, workouts too.
+      await waitFor(tester, find.text('Finished programs (1)'));
+      await tester.tap(find.text('Finished programs (1)'));
+      await settle();
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Upper/Lower'),
+          matching: find.byTooltip('More options'),
+        ),
+      );
+      await settle();
+      expect(find.text('End program'), findsNothing);
+      await tester.tap(find.text('Delete').last);
+      await waitFor(tester, find.textContaining('removed for good'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+      for (
+        var i = 0;
+        i < 100 && find.text('Finished programs (1)').evaluate().isNotEmpty;
+        i++
+      ) {
+        await settle();
+      }
+      expect(find.text('Finished programs (1)'), findsNothing);
+      final runs = await pumped(
+        tester,
+        profile.call<List<Object?>>('run list'),
+      );
+      expect(runs.cast<Map>().any((r) => r['id'] == 'strength'), isFalse);
     } finally {
       await tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());

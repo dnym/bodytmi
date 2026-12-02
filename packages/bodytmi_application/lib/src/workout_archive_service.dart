@@ -220,6 +220,17 @@ Future<Map<String, Object?>> deleteSession(
       );
     }
   }
+  // Shared lever steps its decisions appended go too when nothing came
+  // after them on their link (otherwise validation refuses below).
+  final applications = await repository.sharedLeverApplications();
+  final heads = <String, int>{};
+  for (final a in applications) {
+    if ((heads[a.linkId] ?? 0) < a.sequence) heads[a.linkId] = a.sequence;
+  }
+  for (final a in applications) {
+    if (a.originSessionId == sessionId && heads[a.linkId] == a.sequence)
+      await repository.deleteSharedLeverApplication(a.linkId, a.sequence);
+  }
   await repository.deleteSession(sessionId);
   // Targets other sessions prefilled from it keep their values but lose
   // the history-source provenance, as when a target is edited.

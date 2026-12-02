@@ -225,6 +225,8 @@ void main() {
       await waitFor(tester, find.text('Starta passet'));
       expect(find.text('Bänkpress'), findsWidgets);
       expect(find.text('HISTORIK'), findsOneWidget);
+      // The progress card loads on its own after the tab.
+      await waitFor(tester, find.text('FRAMSTEG'));
       expect(find.text('FRAMSTEG'), findsOneWidget);
 
       await tester.tap(find.text('Starta passet'));

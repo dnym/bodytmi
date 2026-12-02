@@ -785,6 +785,15 @@ final class TrainingStore implements TrainingRepository {
       });
 
   @override
+  Future<void> deleteSharedLeverApplication(String linkId, int sequence) async {
+    await _db.customStatement(
+      'DELETE FROM shared_lever_applications WHERE link_id = ? AND sequence = ?',
+      [linkId, sequence],
+    );
+    _cache.clear();
+  }
+
+  @override
   Future<void> insertSharedLeverApplication(
     SharedLeverApplication application,
   ) async {
@@ -1118,6 +1127,7 @@ final class TrainingStore implements TrainingRepository {
     'graph': ('derived_target_graphs', 'graph_id'),
     'link': ('lever_link_revisions', 'link_id'),
     'blueprint': ('blueprint_revisions', 'blueprint_id'),
+    'blueprint-instance': ('blueprint_instances', 'instance_id'),
   };
 
   (String, String) _catalogTable(String kind) =>

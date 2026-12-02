@@ -574,4 +574,47 @@ final class LeverLinkService {
     await repository.insertLinkRetirementAnchor(retirement);
     return retirement;
   });
+
+  /// Removes the head of a link's chain when it is a manual step, after a
+  /// compare-and-set on its sequence; the link then resolves to the row
+  /// before it (or its baseline). Accepted or declined exposures go with
+  /// their session (`store delete-session`). Refused while a later session
+  /// consumed the step.
+  Future<Map<String, Object?>> removeApplication({
+    required String linkId,
+    required int expectedSequence,
+    required bool confirm,
+  }) => repository.transaction(() async {
+    if (!confirm)
+      invalid('Removing a shared lever step requires confirm:true.');
+    final chain = [
+      for (final a in await repository.sharedLeverApplications())
+        if (a.linkId == linkId) a,
+    ]..sort((a, b) => a.sequence.compareTo(b.sequence));
+    if (chain.isEmpty)
+      throw BodyTmiException('not_found', 'Link $linkId has no steps.');
+    final head = chain.last;
+    if (head.sequence != expectedSequence)
+      throw BodyTmiException(
+        'conflict',
+        'Link $linkId is at step ${head.sequence}, not $expectedSequence.',
+      );
+    if (head.originKind != 'manual')
+      throw BodyTmiException(
+        'conflict',
+        'Step $expectedSequence of link $linkId came from session '
+            '${head.originSessionId}; delete that session instead.',
+      );
+    await repository.deleteSharedLeverApplication(linkId, head.sequence);
+    try {
+      await StoredTrainingService(repository).exportArchive();
+    } on BodyTmiException catch (e) {
+      throw BodyTmiException(
+        'conflict',
+        'A later session used step $expectedSequence of link $linkId: '
+            '${e.message}',
+      );
+    }
+    return {'linkId': linkId, 'removed': head.sequence};
+  });
 }

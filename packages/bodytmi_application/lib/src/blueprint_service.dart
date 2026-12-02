@@ -1,4 +1,5 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'catalog_removal_service.dart';
 import 'catalog_service.dart';
 import 'canonical_json.dart';
 import 'derived_target_graph_service.dart';
@@ -8,6 +9,7 @@ import 'gym_binding.dart';
 import 'preset_service.dart';
 import 'program_service.dart';
 import 'training_repository.dart';
+import 'workout_archive_service.dart';
 
 /// Every revision a blueprint instance receipt names must be published.
 void validateBlueprintLineage(
@@ -97,6 +99,57 @@ final class BlueprintService {
     final next = BlueprintRevision.publish(blueprint, previous: before);
     await repository.insertBlueprintRevision(next);
     return next;
+  });
+
+  /// Deletes the receipts of blueprint instance [id]. What it published
+  /// stays as ordinary records (no longer pinned by the instance) unless
+  /// [withContent], which also deletes its program, workouts, graphs,
+  /// presets and equipment instances; that is refused while any of them
+  /// has history (runs, sessions) or other users, so nothing is lost.
+  Future<Map<String, Object?>> deleteInstance(
+    String id, {
+    required bool confirm,
+    bool withContent = false,
+  }) => repository.transaction(() async {
+    if (!confirm)
+      invalid('Deleting a blueprint instance requires confirm:true.');
+    final head =
+        await instance(id) ??
+        (throw BodyTmiException('not_found', 'No blueprint instance $id.'));
+    await repository.deleteCatalogRecord('blueprint-instance', id);
+    final deleted = <String>[];
+    if (withContent) {
+      if (head.programRevision != null) {
+        await ProgramArchiveService(repository).delete(id, confirm: true);
+        deleted.add('program $id');
+      }
+      for (final key in head.workouts.keys) {
+        await WorkoutArchiveService(
+          repository,
+        ).delete(head.workoutId(key), confirm: true);
+        deleted.add('workout ${head.workoutId(key)}');
+      }
+      final removal = CatalogRemovalService(repository);
+      for (final (kind, keys, name) in [
+        ('graph', head.graphs.keys, head.graphId),
+        ('preset', head.presets.keys, head.presetId),
+        ('instance', head.instances.keys, head.instanceId),
+      ]) {
+        for (final key in keys) {
+          await removal.delete(kind, name(key), confirm: true);
+          deleted.add('$kind ${name(key)}');
+        }
+      }
+    }
+    try {
+      await StoredTrainingService(repository).exportArchive();
+    } on BodyTmiException catch (e) {
+      throw BodyTmiException(
+        'conflict',
+        'Other records depend on blueprint instance $id: ${e.message}',
+      );
+    }
+    return {'deleted': id, 'content': deleted};
   });
 
   /// Latest receipt of instance [id], or null.

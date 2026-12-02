@@ -2133,4 +2133,7 @@ final class StringsEn extends S {
   String endedPlans(int n) => 'Ended plans ($n)';
   String get deletePlanBody =>
       'The plan, its daily targets and its review proposals are removed for good. Your weigh-ins and diary stay.';
+  String finishedPrograms(int n) => 'Finished programs ($n)';
+  String get deleteEndedRunBody =>
+      'The program run and every workout done in it are removed for good, with their records and progression.';
 }

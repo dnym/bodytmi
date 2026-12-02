@@ -89,6 +89,7 @@ abstract interface class TrainingRepository {
   Future<void> insertLeverLinkRevision(LeverLinkRevision revision);
   Future<List<SharedLeverApplication>> sharedLeverApplications();
   Future<void> insertSharedLeverApplication(SharedLeverApplication application);
+  Future<void> deleteSharedLeverApplication(String linkId, int sequence);
   Future<List<LinkRetirementAnchor>> linkRetirements();
   Future<void> insertLinkRetirementAnchor(LinkRetirementAnchor retirement);
   Future<List<ProgramRevision>> programRevisions();

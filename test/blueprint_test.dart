@@ -520,6 +520,81 @@ void blueprintTests() {
     },
   );
 
+  test(
+    'blueprint instances delete alone or with what they published',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('bodytmi-bp-delete-');
+      final store = await TrainingStore.open('${dir.path}/db.sqlite');
+      try {
+        final blueprints = BlueprintService(store);
+        final programs = ProgramService(store);
+        await blueprints.publish(Blueprint.fromJson(_blueprint()), 0);
+        final choices = {
+          'lower-5rm': _q('100', 'kg'),
+          'row-machine': 'cable-row',
+        };
+        for (final name in ['mine', 'yours'])
+          await blueprints.instantiate(
+            'example-ab',
+            1,
+            name,
+            choices,
+            expectedInstance: 0,
+          );
+        // Unused: the instance and everything it published go.
+        equal(
+          (await _failure(
+            () => blueprints.deleteInstance('yours', confirm: false),
+          )).code,
+          'validation',
+        );
+        final gone = await blueprints.deleteInstance(
+          'yours',
+          confirm: true,
+          withContent: true,
+        );
+        check((gone['content']! as List).contains('program yours'));
+        check(await blueprints.instance('yours') == null);
+        check(await store.revision('yours-a') == null);
+        equal(
+          (await _failure(
+            () => PresetService(store).revision('yours-lower'),
+          )).code,
+          'not_found',
+        );
+        // Run: its content stays; only the receipt can go.
+        final run = await programs.create(
+          'r',
+          'mine',
+          1,
+          instant(1),
+          loop: true,
+        );
+        await programs.start('r', run.contentVersion, 'r1', instant(2));
+        equal(
+          (await _failure(
+            () => blueprints.deleteInstance(
+              'mine',
+              confirm: true,
+              withContent: true,
+            ),
+          )).code,
+          'conflict',
+        );
+        check(await blueprints.instance('mine') != null);
+        await blueprints.deleteInstance('mine', confirm: true);
+        check(await blueprints.instance('mine') == null);
+        check(await store.revision('mine-a') != null);
+        // No longer pinned by an instance, the program can be archived.
+        await ProgramArchiveService(store).archive('mine', instant(3));
+        await store.archive();
+      } finally {
+        await store.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
   test('CLI blueprint commands and portability', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-blueprint-cli-');
     final db = '${dir.path}/db.sqlite';

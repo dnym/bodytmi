@@ -14,7 +14,17 @@ import 'session.dart';
 import 'widgets.dart';
 
 final class _TrainData {
-  _TrainData(this.next, this.history, this.gymNames, this.names, this.paused);
+  _TrainData(
+    this.next,
+    this.history,
+    this.gymNames,
+    this.names,
+    this.paused,
+    this.finished,
+  );
+
+  /// Ended or completed runs: kept with their history, or deleted.
+  final List<Map<String, Object?>> finished;
 
   /// Paused runs: shown so they can be resumed or ended.
   final List<Map<String, Object?>> paused;
@@ -91,6 +101,12 @@ final class TrainScreen extends StatelessWidget {
           'status': 'paused',
         }))
           r! as Map<String, Object?>,
+      ],
+      [
+        for (final r in (await p.call<List<Object?>>(
+          'run list',
+        )).cast<Map<String, Object?>>())
+          if (r['status'] == 'ended' || r['status'] == 'completed') r,
       ],
     );
   }
@@ -254,6 +270,21 @@ final class TrainScreen extends StatelessWidget {
                 ],
               ),
             ),
+          if (data.finished.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              title: Text(s.finishedPrograms(data.finished.length)),
+              children: [
+                for (final r in data.finished)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(
+                      '${at(r, ['program', 'definition', 'name']) ?? r['id']}',
+                    ),
+                    trailing: _RunMenu(run: r),
+                  ),
+              ],
+            ),
           const ProgressCard(),
           SectionCard(
             title: s.history,
@@ -414,11 +445,33 @@ final class _RunMenu extends StatelessWidget {
   const _RunMenu({required this.run});
   final Map<String, Object?> run;
 
+  bool get _finished =>
+      run['status'] == 'ended' || run['status'] == 'completed';
+
   Future<void> _act(BuildContext context, String action) async {
     final s = S.of(context);
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final name = '${at(run, ['program', 'definition', 'name']) ?? run['id']}';
+    if (action == 'delete' && _finished) {
+      if (!await confirmDeleteForGood(
+        context,
+        title: s.deleteItemTitle(name),
+        body: s.deleteEndedRunBody,
+      )) {
+        return;
+      }
+      try {
+        await profile.write<Object?>('run delete', {
+          'runId': run['id'],
+          'confirm': true,
+          'withHistory': true,
+        });
+      } on BodyTmiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
     if (action == 'delete') {
       final choice = await askArchiveOrDelete(
         context,
@@ -492,11 +545,13 @@ final class _RunMenu extends StatelessWidget {
       tooltip: s.moreOptions,
       onSelected: (a) => _act(context, a),
       itemBuilder: (_) => [
-        PopupMenuItem(
-          value: paused ? 'resume' : 'pause',
-          child: Text(paused ? s.resumeProgram : s.pauseProgram),
-        ),
-        PopupMenuItem(value: 'end', child: Text(s.endProgram)),
+        if (!_finished) ...[
+          PopupMenuItem(
+            value: paused ? 'resume' : 'pause',
+            child: Text(paused ? s.resumeProgram : s.pauseProgram),
+          ),
+          PopupMenuItem(value: 'end', child: Text(s.endProgram)),
+        ],
         PopupMenuItem(value: 'delete', child: Text(s.deleteWorkout)),
       ],
     );

@@ -661,12 +661,124 @@ void linkConsumptionTests() {
               ),
           'members stay unretired',
         );
+
+        // A manual step a later session used stays until that session goes.
+        check(
+          (await _conflict(
+            () => linkService.removeApplication(
+              linkId: 'manual',
+              expectedSequence: 1,
+              confirm: true,
+            ),
+          ))!.contains('later session'),
+          'a consumed step is kept',
+        );
+        final third2 = (await store.session('third'))!;
+        await deleteSession(
+          store,
+          'third',
+          expectedVersion: third2.contentVersion,
+          confirm: true,
+        );
+        check(
+          (await _conflict(
+            () => linkService.removeApplication(
+              linkId: 'manual',
+              expectedSequence: 2,
+              confirm: true,
+            ),
+          ))!.contains('at step 1'),
+          'removal is compare-and-set',
+        );
+        jsonEqual(
+          await linkService.removeApplication(
+            linkId: 'manual',
+            expectedSequence: 1,
+            confirm: true,
+          ),
+          {'linkId': 'manual', 'removed': 1},
+        );
+        state = await linkService.state('manual');
+        check((state['chain']! as List).isEmpty, 'the chain is empty again');
+        await store.archive();
       } finally {
         await store.close();
         await dir.delete(recursive: true);
       }
     },
   );
+
+  test('deleting a session takes the shared step it appended last', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-link-del-');
+    final store = await TrainingStore.open('${dir.path}/db.sqlite');
+    try {
+      await StoredTrainingService(store).publish(_pair(), 0);
+      await _tracks(store);
+      final linkService = LeverLinkService(store);
+      await linkService.create(
+        input: _link(id: 'consumed'),
+        createdAt: instant(2),
+        expectedRevision: 0,
+        confirm: true,
+      );
+      final training = StoredTrainingService(store);
+      final progression = StoredProgressionService(store);
+      Future<TrainingSession> accepted(String id, int day) async {
+        final s = await training.start(id, 'bench-pair', 1, instant(day));
+        await _exposure(training, s, {'bench-light': '12'});
+        final p = await progression.propose(id, 'bench-light', _rule());
+        await progression.accept(
+          id,
+          'bench-light',
+          p.version,
+          instant(day).add(const Duration(hours: 3)),
+        );
+        return (await store.session(id))!;
+      }
+
+      final first = await accepted('first', 3);
+      equal(
+        ((await linkService.state('consumed'))['chain']! as List).length,
+        1,
+      );
+      // The accept-appended step is not removed on its own.
+      check(
+        (await _conflict(
+          () => linkService.removeApplication(
+            linkId: 'consumed',
+            expectedSequence: 1,
+            confirm: true,
+          ),
+        ))!.contains('delete that session'),
+        'exposure steps go with their session',
+      );
+      await deleteSession(
+        store,
+        'first',
+        expectedVersion: first.contentVersion,
+        confirm: true,
+      );
+      equal(
+        ((await linkService.state('consumed'))['chain']! as List).length,
+        0,
+      );
+      await store.archive();
+      // A later session starts from the baseline again.
+      final again = await training.start('again', 'bench-pair', 1, instant(4));
+      equal(
+        again.sets
+            .where((set) => set.slotId == 'bench-light')
+            .first
+            .suggested['mass']!
+            .value
+            .toString(),
+        '60',
+      );
+    } finally {
+      await store.close();
+      await dir.delete(recursive: true);
+    }
+  });
 
   test('shared chains and retirements survive portability', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-link-use-port-');

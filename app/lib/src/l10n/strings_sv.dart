@@ -2217,4 +2217,7 @@ final class StringsSv extends S {
   String endedPlans(int n) => 'Avslutade planer ($n)';
   String get deletePlanBody =>
       'Planen, dess dagliga mål och dess förslag tas bort för gott. Dina vägningar och din dagbok finns kvar.';
+  String finishedPrograms(int n) => 'Avslutade program ($n)';
+  String get deleteEndedRunBody =>
+      'Programomgången och alla pass i den tas bort för gott, med rekord och progression.';
 }
