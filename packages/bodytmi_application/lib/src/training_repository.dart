@@ -213,8 +213,13 @@ abstract interface class TrainingRepository {
   /// progression decisions). Callers check that nothing else depends on it.
   Future<void> deleteSession(String sessionId);
 
+  /// Deletes a program run with its receipts, upgrade receipts and
+  /// reconciliation receipts; callers delete its sessions afterwards.
+  Future<void> deleteProgramRun(String runId);
+
   /// Revisions stored for one catalog record of [kind] (gym, equipment,
-  /// instance, exercise, implementation, measure, preset or family).
+  /// instance, exercise, implementation, measure, preset, family, graph,
+  /// link or blueprint).
   Future<int> catalogRevisionCount(String kind, String id);
 
   /// Deletes every revision of one catalog record; callers check use.

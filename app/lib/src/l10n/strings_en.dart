@@ -2128,4 +2128,9 @@ final class StringsEn extends S {
       'This logged session is removed for good.';
   String get archivedPracticesNote =>
       'Hidden from this list; their logged sessions stay.';
+  String get deleteRunBody =>
+      'Ending the program keeps its finished workouts, records and progression. Deleting removes the program run and every workout done in it for good.';
+  String endedPlans(int n) => 'Ended plans ($n)';
+  String get deletePlanBody =>
+      'The plan, its daily targets and its review proposals are removed for good. Your weigh-ins and diary stay.';
 }

@@ -125,6 +125,7 @@ const storedCommandNames = [
   'plan preview',
   'plan activate',
   'plan end',
+  'plan delete',
   'plan show',
   'plan review',
   'plan proposals',
@@ -152,6 +153,7 @@ const storedCommandNames = [
   'diet override',
   'diet move',
   'diet end',
+  'diet delete',
   'diet schedule',
   'measure define',
   'measure show',
@@ -272,6 +274,7 @@ const storedCommandNames = [
   'run pause',
   'run resume',
   'run end',
+  'run delete',
   'import preview',
   'import apply',
   'import list',
@@ -742,6 +745,7 @@ Future<Map<String, Object?>> executeStored(
       'confirm',
     },
     'plan show' => {'planId'},
+    'plan delete' => {'planId', 'confirm'},
     'plan target' => {'planId', 'expectedVersion', 'target'},
     'plan review' => {'planId', 'asOf', 'policy', 'performanceDropping'},
     'plan proposals' => {'planId'},
@@ -789,6 +793,7 @@ Future<Map<String, Object?>> executeStored(
     },
     'diet move' => {'runId', 'from', 'to', 'reason', 'expectedVersion'},
     'diet end' => {'runId', 'date', 'expectedVersion', 'confirm'},
+    'diet delete' => {'runId', 'confirm'},
     'diet schedule' => {'runId', 'from', 'days'},
     'measure define' => {'measure', 'expectedRevision'},
     'measure show' => {'measureId', 'revision'},
@@ -1186,6 +1191,7 @@ Future<Map<String, Object?>> executeStored(
     'run upgrades' => {'runId'},
     'run pause' || 'run resume' => {'runId', 'expectedVersion'},
     'run end' => {'runId', 'expectedVersion', 'at', 'confirm'},
+    'run delete' => {'runId', 'confirm', 'withHistory'},
     _ => invalid('Unknown stored command.'),
   };
   checkKeys(request, {'schemaVersion', 'database', ...fields});
@@ -2114,6 +2120,13 @@ Future<Map<String, Object?>> executeStored(
             command == 'run pause' ? 'paused' : 'active',
           ),
         );
+      case 'run delete':
+        data = await deleteProgramRun(
+          store,
+          identifier(request, 'runId'),
+          confirm: flag('confirm'),
+          withHistory: flag('withHistory'),
+        );
       case 'run end':
         if (!flag('confirm')) invalid('Ending a run requires confirm:true.');
         data = await runView(
@@ -3034,6 +3047,10 @@ Future<Map<String, Object?>> executeStored(
           ],
           confirm: flag('confirm'),
         )).toJson();
+      case 'plan delete':
+        data = await PlanService(
+          store,
+        ).deletePlan(identifier(request, 'planId'), confirm: flag('confirm'));
       case 'plan target':
         if (!request.containsKey('target'))
           invalid('plan target takes target (null clears it).');
@@ -3245,6 +3262,10 @@ Future<Map<String, Object?>> executeStored(
           integer('expectedVersion', min: 1),
           confirm: flag('confirm'),
         )).toJson();
+      case 'diet delete':
+        data = await DietService(
+          store,
+        ).deleteRun(identifier(request, 'runId'), confirm: flag('confirm'));
       case 'diet schedule':
         data = await DietService(store).schedule(
           requiredString(request, 'from'),

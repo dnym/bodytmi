@@ -126,6 +126,25 @@ void catalogRemovalTests() {
         'at': '2026-12-02T10:00:00Z',
       });
       jsonEqual((await run('equipment archived', {}))['data'], ['gym-bar-1']);
+      // A graph nothing uses goes; the CLI names the kinds it knows.
+      final graph = example('derived-graph-practice');
+      await run('graph publish', {
+        'graph': graph['graph'],
+        'expectedRevision': 0,
+      });
+      final graphId = '${(graph['graph']! as Map)['id']}';
+      equal(
+        ((await run('graph usage', {'id': graphId}))['data']!
+            as Map)['canDelete'],
+        true,
+      );
+      await run('graph delete', {'id': graphId, 'confirm': true});
+      try {
+        await run('graph show', {'graphId': graphId});
+        throw StateError('deleted graph still shown');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'not_found');
+      }
     } finally {
       await dir.delete(recursive: true);
     }

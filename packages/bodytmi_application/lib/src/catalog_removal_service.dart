@@ -13,7 +13,16 @@ const removableCatalogKinds = [
   'measure',
   'preset',
   'family',
+  'graph',
+  'link',
+  'blueprint',
+  'daytype',
+  'cycle',
 ];
+
+/// Kinds stored as diet records (numbered revisions per id) rather than in
+/// their own tables.
+const _dietRecordKinds = {'daytype': 'day-type', 'cycle': 'diet-cycle'};
 
 /// Diet-record kind of the archive marker for a catalog [kind].
 String catalogArchiveKind(String kind) => '$kind-archive';
@@ -42,8 +51,22 @@ final class CatalogRemovalService {
       ? kind
       : invalid('Unknown catalog kind $kind.');
 
+  Future<int> _count(String kind, String id) async {
+    final diet = _dietRecordKinds[_kind(kind)];
+    if (diet == null) return repository.catalogRevisionCount(kind, id);
+    return (await repository.dietRecords(
+      kind: diet,
+    )).where((r) => r.id == id).length;
+  }
+
+  Future<void> _remove(String kind, String id) async {
+    final diet = _dietRecordKinds[kind];
+    if (diet == null) return repository.deleteCatalogRecord(kind, id);
+    await repository.deleteDietRecord(diet, id);
+  }
+
   Future<void> _exists(String kind, String id) async {
-    if (await repository.catalogRevisionCount(_kind(kind), id) == 0)
+    if (await _count(kind, id) == 0)
       throw BodyTmiException('not_found', 'No $kind $id is published.');
   }
 
@@ -83,7 +106,7 @@ final class CatalogRemovalService {
         '${kind[0].toUpperCase()}${kind.substring(1)} $id is used by '
             '${by.join(', ')}; archive it instead.',
       );
-    await repository.deleteCatalogRecord(kind, id);
+    await _remove(kind, id);
     await repository.deleteDietRecord(catalogArchiveKind(kind), id);
     try {
       await StoredTrainingService(repository).exportArchive();

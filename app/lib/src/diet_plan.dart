@@ -168,7 +168,9 @@ final class _PlanData {
     required this.openRun,
     required this.schedule,
     required this.proposals,
+    required this.ended,
   });
+  final List<Map<String, Object?>> ended;
   final List<Object?> methods;
   final Map<String, Object?> estimate;
   final Map<String, Object?>? plan;
@@ -233,6 +235,7 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
       openRun: openRun,
       schedule: schedule,
       proposals: proposals,
+      ended: plans.where((x) => x['status'] == 'ended').toList(),
     );
   }
 
@@ -271,10 +274,63 @@ final class _DietPlanScreenState extends State<DietPlanScreen> {
           if (review != null) _reviewCard(context),
           for (final p in d.proposals) _proposalCard(context, p),
           if (d.schedule.isNotEmpty) _scheduleCard(context, d.schedule),
+          if (d.ended.isNotEmpty) _endedPlans(context, d.ended),
         ],
       ),
     ),
   );
+
+  /// Ended plans: kept with their history, or deleted for good.
+  Widget _endedPlans(BuildContext context, List<Map<String, Object?>> plans) {
+    final f = Fmt.of(context);
+    final s = f.s;
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text(s.endedPlans(plans.length)),
+      children: [
+        for (final plan in plans)
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              _programmeNames['${at(plan, ['programme', 'id']) ?? ''}'] ??
+                  s.yourOwnCycle,
+            ),
+            subtitle: Text(
+              '${f.shortDate('${plan['startDate']}')}–'
+              '${f.shortDate('${plan['endDate']}')}',
+            ),
+            trailing: PopupMenuButton<String>(
+              tooltip: s.moreOptions,
+              onSelected: (_) async {
+                final name =
+                    _programmeNames['${at(plan, ['programme', 'id']) ?? ''}'] ??
+                    s.yourOwnCycle;
+                if (!await confirmDeleteForGood(
+                      context,
+                      title: s.deleteItemTitle(name),
+                      body: s.deletePlanBody,
+                    ) ||
+                    !context.mounted) {
+                  return;
+                }
+                final messenger = ScaffoldMessenger.of(context);
+                try {
+                  await ProfileScope.of(context).write<Object?>('plan delete', {
+                    'planId': plan['id'],
+                    'confirm': true,
+                  });
+                } on BodyTmiException catch (e) {
+                  messenger.showSnackBar(SnackBar(content: Text(e.message)));
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(value: 'delete', child: Text(s.deleteWorkout)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget _maintenance(BuildContext context, _PlanData d) {
     final f = Fmt.of(context);

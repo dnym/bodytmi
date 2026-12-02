@@ -1539,6 +1539,9 @@ abstract class S {
   String get practiceSessionRunning;
   String get deletePracticeSessionBody;
   String get archivedPracticesNote;
+  String get deleteRunBody;
+  String endedPlans(int n);
+  String get deletePlanBody;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

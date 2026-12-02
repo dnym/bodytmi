@@ -419,7 +419,29 @@ final class _RunMenu extends StatelessWidget {
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final name = '${at(run, ['program', 'definition', 'name']) ?? run['id']}';
-    if (action == 'end') {
+    if (action == 'delete') {
+      final choice = await askArchiveOrDelete(
+        context,
+        title: s.deleteItemTitle(name),
+        body: s.deleteRunBody,
+        archiveLabel: s.endProgram,
+        deleteLabel: s.deleteForGood,
+      );
+      if (choice == null) return;
+      if (choice == ArchiveOrDelete.delete) {
+        try {
+          await profile.write<Object?>('run delete', {
+            'runId': run['id'],
+            'confirm': true,
+            'withHistory': true,
+          });
+        } on BodyTmiException catch (e) {
+          messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        }
+        return;
+      }
+      action = 'end';
+    } else if (action == 'end') {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -475,6 +497,7 @@ final class _RunMenu extends StatelessWidget {
           child: Text(paused ? s.resumeProgram : s.pauseProgram),
         ),
         PopupMenuItem(value: 'end', child: Text(s.endProgram)),
+        PopupMenuItem(value: 'delete', child: Text(s.deleteWorkout)),
       ],
     );
   }

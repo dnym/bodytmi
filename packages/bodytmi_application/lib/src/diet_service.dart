@@ -479,6 +479,25 @@ final class DietService {
     }
     return {'policy': 'bodytmi-diet-schedule/1', 'from': from, 'days': out};
   });
+
+  /// Deletes a diet run that no body plan owns (a plan's run goes with
+  /// `plan delete`); ending keeps it instead.
+  Future<Map<String, Object?>> deleteRun(
+    String runId, {
+    required bool confirm,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a diet run requires confirm:true.');
+    await run(runId);
+    if ((await repository.dietRecords(
+      kind: 'body-plan',
+    )).any((r) => r.id == runId))
+      throw BodyTmiException(
+        'conflict',
+        'Diet run $runId belongs to a body plan; delete the plan instead.',
+      );
+    await repository.deleteDietRecord(dietRunKind, runId);
+    return {'deleted': runId};
+  });
 }
 
 /// Cross-record checks for archives: cycles pin published day types, runs

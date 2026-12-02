@@ -314,4 +314,64 @@ void workoutArchiveTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('program runs delete, with their sessions when asked', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-del-run-');
+    final store = await TrainingStore.open('${dir.path}/db.sqlite');
+    try {
+      final training = StoredTrainingService(store);
+      final programs = ProgramService(store);
+      await training.publish(definition(), 0);
+      await programs.publish(
+        ProgramDefinition.fromJson(example('program-strength')['definition']),
+        0,
+      );
+      // Never started: gone at once.
+      await programs.create('empty', 'strength', 1, instant(1), loop: true);
+      await expectRejects(
+        () => deleteProgramRun(store, 'empty', confirm: false),
+      );
+      equal(
+        (await deleteProgramRun(
+          store,
+          'empty',
+          confirm: true,
+        ))['sessionsDeleted'],
+        0,
+      );
+      // With a finished day: end keeps it; delete needs withHistory.
+      final run = await programs.create(
+        'run',
+        'strength',
+        1,
+        instant(2),
+        loop: true,
+      );
+      var s = await programs.start('run', run.contentVersion, 'r1', instant(3));
+      s = await training.edit('r1', s.contentVersion, (x) {
+        for (final set in x.sets)
+          x = const TrainingService().complete(
+            x,
+            set.id,
+            const {},
+            acceptSuggested: true,
+          );
+        return x.finish(instant(3).add(const Duration(hours: 1)));
+      });
+      await _conflict(() => deleteProgramRun(store, 'run', confirm: true));
+      // A run's program cannot be deleted while it has runs.
+      await _conflict(
+        () => ProgramArchiveService(store).delete('strength', confirm: true),
+      );
+      await deleteProgramRun(store, 'run', confirm: true, withHistory: true);
+      equal((await store.programRuns()).length, 0);
+      check(await store.session('r1') == null);
+      equal((await store.programReceipts()).length, 0);
+      await store.archive();
+      await ProgramArchiveService(store).delete('strength', confirm: true);
+    } finally {
+      await store.close();
+      await dir.delete(recursive: true);
+    }
+  });
 }

@@ -70,6 +70,12 @@ void stage2AcceptanceTests() {
       return data is Map<String, Object?> ? data : {'list': data};
     }
 
+    Future<int> code(String name, Map<String, Object?> fields) async =>
+        (await invoke(
+          name.split(' '),
+          jsonEncode({'schemaVersion': 1, 'database': db, ...fields}),
+        )).code;
+
     List<Map<String, Object?>> list(Object? value) =>
         (value! as List).cast<Map<String, Object?>>();
 
@@ -391,6 +397,37 @@ void stage2AcceptanceTests() {
       check((energy[1] - energy[2] - 100).abs() < 1e-6, '$energy');
       equal(energy[3], energy[2]);
       equal(energy[0], energy[1]);
+
+      // Ending keeps a plan; deleting removes an ended one for good.
+      equal(
+        await code('plan delete', {'planId': 'normal', 'confirm': true}),
+        5,
+      );
+      equal(await code('plan delete', {'planId': 'erfl'}), 2);
+      equal(
+        (await ok('plan delete', {
+          'planId': 'erfl',
+          'confirm': true,
+        }))['deleted'],
+        'erfl',
+      );
+      equal(await code('plan show', {'planId': 'erfl'}), 3);
+      equal(await code('diet show', {'runId': 'erfl'}), 3);
+      // A plan's diet run goes only with its plan.
+      equal(await code('diet delete', {'runId': 'imf', 'confirm': true}), 5);
+      // Day types a cycle uses stay; once the cycle is gone, so can they.
+      final used = await ok('daytype usage', {'id': 'my-rfl'});
+      equal(used['canDelete'], false);
+      equal(await code('daytype delete', {'id': 'my-rfl', 'confirm': true}), 5);
+      await ok('cycle archive', {
+        'id': 'thirteen-one',
+        'at': '${_date(81)}T20:00:00+02:00',
+      });
+      jsonEqual((await ok('cycle archived', {}))['list'], ['thirteen-one']);
+      await ok('cycle delete', {'id': 'thirteen-one', 'confirm': true});
+      jsonEqual((await ok('cycle archived', {}))['list'], <String>[]);
+      await ok('daytype delete', {'id': 'my-rfl', 'confirm': true});
+      equal(await code('daytype usage', {'id': 'my-rfl'}), 3);
 
       // Everything round-trips through both backup formats.
       await ok('backup create', {'destination': '${dir.path}/backup'});

@@ -487,6 +487,7 @@ Future<ArchiveOrDelete?> askArchiveOrDelete(
   required String body,
   String? deleteLabel,
   bool canArchive = true,
+  String? archiveLabel,
 }) {
   final s = S.of(context);
   return showDialog<ArchiveOrDelete>(
@@ -502,7 +503,7 @@ Future<ArchiveOrDelete?> askArchiveOrDelete(
         if (canArchive)
           TextButton(
             onPressed: () => Navigator.pop(context, ArchiveOrDelete.archive),
-            child: Text(s.archiveWorkout),
+            child: Text(archiveLabel ?? s.archiveWorkout),
           ),
         if (deleteLabel != null)
           FilledButton(

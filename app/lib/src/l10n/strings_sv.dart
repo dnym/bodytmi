@@ -2212,4 +2212,9 @@ final class StringsSv extends S {
       'Det loggade passet tas bort för gott.';
   String get archivedPracticesNote =>
       'Dolda i listan; deras loggade pass finns kvar.';
+  String get deleteRunBody =>
+      'Avslutar du programmet finns dess genomförda pass, rekord och progression kvar. Tar du bort det försvinner programomgången och alla pass i den för gott.';
+  String endedPlans(int n) => 'Avslutade planer ($n)';
+  String get deletePlanBody =>
+      'Planen, dess dagliga mål och dess förslag tas bort för gott. Dina vägningar och din dagbok finns kvar.';
 }

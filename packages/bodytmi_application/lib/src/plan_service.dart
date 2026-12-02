@@ -2,6 +2,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'diet_service.dart';
 import 'program_service.dart';
 import 'programme_service.dart';
+import 'review_service.dart' show planProposalKind;
 import 'training_repository.dart';
 
 const bodyPlanKind = 'body-plan';
@@ -335,6 +336,40 @@ final class PlanService {
       DietRecord(bodyPlanKind, planId, 1, next.toJson()),
     );
     return next;
+  });
+
+  /// Deletes an ended plan for good with its diet run and review
+  /// proposals (ending keeps them; an active plan is ended first so its
+  /// companion changes are undone).
+  Future<Map<String, Object?>> deletePlan(
+    String planId, {
+    required bool confirm,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a body plan requires confirm:true.');
+    final plan = await this.plan(planId);
+    if (plan.status == 'active')
+      throw BodyTmiException(
+        'conflict',
+        'Body plan $planId is active; end it first.',
+      );
+    var proposals = 0;
+    for (final r in await repository.dietRecords(kind: planProposalKind)) {
+      if (r.snapshot['planId'] == planId) {
+        await repository.deleteDietRecord(r.kind, r.id);
+        proposals++;
+      }
+    }
+    await repository.deleteDietRecord(dietRunKind, planId);
+    await repository.deleteDietRecord(bodyPlanKind, planId);
+    try {
+      await StoredTrainingService(repository).exportArchive();
+    } on BodyTmiException catch (e) {
+      throw BodyTmiException(
+        'conflict',
+        'Other records depend on body plan $planId: ${e.message}',
+      );
+    }
+    return {'deleted': planId, 'proposalsDeleted': proposals};
   });
 }
 

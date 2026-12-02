@@ -1115,6 +1115,9 @@ final class TrainingStore implements TrainingRepository {
     'measure': ('measure_revisions', 'measure_id'),
     'preset': ('progression_preset_revisions', 'preset_id'),
     'family': ('family_revisions', 'family_id'),
+    'graph': ('derived_target_graphs', 'graph_id'),
+    'link': ('lever_link_revisions', 'link_id'),
+    'blueprint': ('blueprint_revisions', 'blueprint_id'),
   };
 
   (String, String) _catalogTable(String kind) =>
@@ -1136,6 +1139,26 @@ final class TrainingStore implements TrainingRepository {
   Future<void> deleteCatalogRecord(String kind, String id) async {
     final (table, column) = _catalogTable(kind);
     await _db.customStatement('DELETE FROM $table WHERE $column = ?', [id]);
+    _cache.clear();
+  }
+
+  @override
+  Future<void> deleteProgramRun(String runId) async {
+    for (final r in await progressionReconciliations()) {
+      if (r.runId == runId)
+        await _db.customStatement(
+          'DELETE FROM progression_reconciliations WHERE id = ?',
+          [r.id],
+        );
+    }
+    for (final table in const [
+      'session_programs',
+      'program_receipts',
+      'program_upgrade_receipts',
+    ]) {
+      await _db.customStatement('DELETE FROM $table WHERE run_id = ?', [runId]);
+    }
+    await _db.customStatement('DELETE FROM program_runs WHERE id = ?', [runId]);
     _cache.clear();
   }
 

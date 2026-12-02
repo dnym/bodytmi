@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'session_codec.dart';
+import 'training_max_service.dart' show trainingMaxKind;
 import 'training_repository.dart';
 
 /// Diet-record kind marking a workout as archived: hidden from workout
@@ -256,6 +257,56 @@ Future<Map<String, Object?>> deleteSession(
         'ordinal': receipt.ordinal,
         'day': rewound ? 'again' : 'skipped',
       },
+  };
+});
+
+/// Deletes a program run. Ending it keeps its history instead; a run with
+/// sessions needs [withHistory], which deletes those sessions and
+/// everything recorded with them (results, progression decisions,
+/// training-max chains). Refused while other records depend on it.
+Future<Map<String, Object?>> deleteProgramRun(
+  TrainingRepository repository,
+  String runId, {
+  required bool confirm,
+  bool withHistory = false,
+}) => repository.transaction(() async {
+  if (!confirm) invalid('Deleting a run requires confirm:true.');
+  final run =
+      (await repository.programRuns())
+          .where((r) => r.id == runId)
+          .firstOrNull ??
+      (throw BodyTmiException('not_found', 'Run not found: $runId.'));
+  final sessions = [
+    for (final b in await repository.sessionPrograms())
+      if (b.runId == runId) b.sessionId,
+  ];
+  if (sessions.isNotEmpty && !withHistory)
+    throw BodyTmiException(
+      'conflict',
+      'Run $runId has ${sessions.length} sessions; end it to keep them, or '
+          'delete it with its history (withHistory:true).',
+    );
+  // Receipts refer to the sessions, so the run's rows go first.
+  await repository.deleteProgramRun(runId);
+  for (final id in sessions) {
+    await repository.deleteSession(id);
+  }
+  for (final r in await repository.dietRecords(kind: trainingMaxKind)) {
+    if (r.snapshot['runId'] == runId)
+      await repository.deleteDietRecord(r.kind, r.id);
+  }
+  try {
+    await StoredTrainingService(repository).exportArchive();
+  } on BodyTmiException catch (e) {
+    throw BodyTmiException(
+      'conflict',
+      'Other records depend on run $runId: ${e.message}',
+    );
+  }
+  return {
+    'deleted': runId,
+    'programId': run.program.definition.id,
+    'sessionsDeleted': sessions.length,
   };
 });
 
