@@ -267,6 +267,101 @@ void stage6AcceptanceTests() {
       equal(routine('daily-walk')['status'], 'not-logged');
       equal(at(routine('daylight'), ['due'])['basis'], 'unknown');
 
+      // Ending a routine keeps it and its marks; it is no longer due.
+      await fails('routine save', {
+        'routine': {
+          'id': 'daily-walk',
+          'name': 'daily-walk',
+          'action': {'kind': 'activity', 'category': 'movement'},
+          'schedule': {'at': '12:00'},
+          'from': _date(0),
+          'until': '2000-01-01',
+        },
+        'expectedVersion': 1,
+      }, 2);
+      await ok('routine save', {
+        'routine': {
+          'id': 'daily-walk',
+          'name': 'daily-walk',
+          'action': {'kind': 'activity', 'category': 'movement'},
+          'schedule': {'at': '12:00'},
+          'from': _date(0),
+          'until': _date(29),
+        },
+        'expectedVersion': 1,
+      });
+      today = await ok('today show', {'date': _date(29)});
+      check(
+        !(today['routines']! as List).any(
+          (r) => at(r, ['routine'])['id'] == 'daily-walk',
+        ),
+      );
+      today = await ok('today show', {'date': _date(28)});
+      equal(routine('daily-walk')['status'], 'done');
+      // Deleting removes the routine and its own check marks only.
+      await fails('routine delete', {
+        'id': 'vitamin-d',
+        'expectedVersion': 1,
+      }, 2);
+      await fails('routine delete', {
+        'id': 'vitamin-d',
+        'expectedVersion': 2,
+        'confirm': true,
+      }, 5);
+      jsonEqual(
+        await ok('routine delete', {
+          'id': 'vitamin-d',
+          'expectedVersion': 1,
+          'confirm': true,
+        }),
+        {'deleted': 'vitamin-d', 'checksDeleted': 1},
+      );
+      await fails('routine delete', {
+        'id': 'vitamin-d',
+        'expectedVersion': 1,
+        'confirm': true,
+      }, 3);
+      check(
+        !((await ok('routine list', {}))['list']! as List).any(
+          (r) => (r as Map)['id'] == 'vitamin-d',
+        ),
+      );
+
+      // Goals, trials and reviews delete the same way.
+      for (final kind in ['goal', 'trial']) {
+        final id = 'scratch-$kind';
+        final body = kind == 'goal'
+            ? {
+                'id': id,
+                'name': id,
+                'metric': {'source': 'training', 'field': 'sessions'},
+                'aggregate': 'sum',
+                'target': {'relation': 'atLeast', 'value': '1'},
+                'from': _date(0),
+              }
+            : {
+                'id': id,
+                'question': id,
+                'action': {'description': id},
+                'baseline': {'from': _date(0), 'until': _date(7)},
+                'trial': {'from': _date(7), 'until': _date(14)},
+                'outcomes': [
+                  {'source': 'training', 'field': 'sessions'},
+                ],
+              };
+        await ok('$kind save', {kind: body, 'expectedVersion': 0});
+        await fails('$kind delete', {'id': id, 'expectedVersion': 1}, 2);
+        jsonEqual(
+          await ok('$kind delete', {
+            'id': id,
+            'expectedVersion': 1,
+            'confirm': true,
+          }),
+          {'deleted': id},
+        );
+        await fails('$kind show', {'id': id}, 3);
+      }
+
       // A saved review across sleep and diary.
       await ok('review save', {
         'review': {

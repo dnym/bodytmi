@@ -1497,6 +1497,22 @@ abstract class S {
   String trainingMaxStep(String observed, String from, String to);
   String trainingMaxApplied(String value);
   String get apply;
+
+  // Archiving and deleting goals, routines, trials and reviews.
+  String archivedItems(int n);
+  String get planningArchivedNote;
+  String get markAchieved;
+  String get abandonGoal;
+  String get makeActiveAgain;
+  String get endRoutine;
+  String get startRoutineAgain;
+  String get routineNotToday;
+  String routineEnded(String date);
+  String deleteItemTitle(String name);
+  String get deleteGoalBody;
+  String get deleteRoutineBody;
+  String get deleteTrialBody;
+  String get deleteReviewBody;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

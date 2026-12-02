@@ -93,15 +93,122 @@ final class _GoalsData {
     this.planGoals,
     this.progress,
     this.today,
+    this.routines,
     this.trials,
     this.reviews,
   );
+  final List<Map<String, Object?>> routines;
   final List<Map<String, Object?>> reviews;
   final List<Map<String, Object?>> goals;
   final List<Object?> planGoals;
   final Map<String, Map<String, Object?>> progress;
   final Map<String, Object?> today;
   final List<(Map<String, Object?>, Map<String, Object?>)> trials;
+}
+
+/// A ⋮ menu of (label, action) entries.
+final class _ItemMenu extends StatelessWidget {
+  const _ItemMenu(this.entries);
+  final List<(String, Future<void> Function())> entries;
+
+  @override
+  Widget build(BuildContext context) => PopupMenuButton<int>(
+    tooltip: S.of(context).moreOptions,
+    onSelected: (i) => entries[i].$2(),
+    itemBuilder: (_) => [
+      for (final (i, (label, _)) in entries.indexed)
+        PopupMenuItem(value: i, child: Text(label)),
+    ],
+  );
+}
+
+/// Closed goals, ended routines and concluded trials: kept, folded away.
+List<Widget> _archivedFold(BuildContext context, List<Widget> cards) {
+  if (cards.isEmpty) return const [];
+  final s = S.of(context);
+  return [
+    ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      title: Text(s.archivedItems(cards.length)),
+      children: [Muted(s.planningArchivedNote), ...cards],
+    ),
+  ];
+}
+
+Future<void> _guarded(
+  BuildContext context,
+  Future<Object?> Function(ProfileClient) write,
+) async {
+  final profile = ProfileScope.of(context);
+  try {
+    await write(profile);
+  } on BodyTmiException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
+/// Saves [record] (a goal, routine, trial or review) with [changes]; a
+/// null change removes the field.
+Future<void> resave(
+  BuildContext context,
+  String kind,
+  Map<String, Object?> record,
+  Map<String, Object?> changes,
+) {
+  final next = <String, Object?>{...record, ...changes}
+    ..remove('version')
+    ..removeWhere((_, v) => v == null);
+  return _guarded(
+    context,
+    (p) => p.write<Object?>('$kind save', {
+      kind: next,
+      'expectedVersion': record['version'],
+    }),
+  );
+}
+
+/// Asks, then deletes [record] for good with `<kind> delete`.
+Future<void> deleteForGood(
+  BuildContext context,
+  String kind,
+  Map<String, Object?> record,
+  String name,
+  String body,
+) async {
+  final s = S.of(context);
+  final yes = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(s.deleteItemTitle(name)),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: Theme.of(context).colorScheme.error,
+            foregroundColor: Theme.of(context).colorScheme.onError,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(s.deleteForGood),
+        ),
+      ],
+    ),
+  );
+  if (yes != true || !context.mounted) return;
+  await _guarded(
+    context,
+    (p) => p.write<Object?>('$kind delete', {
+      'id': record['id'],
+      'expectedVersion': record['version'],
+      'confirm': true,
+    }),
+  );
 }
 
 final class GoalsScreen extends StatefulWidget {
@@ -150,6 +257,10 @@ final class _GoalsScreenState extends State<GoalsScreen> {
       (list['planGoals'] as List?) ?? const [],
       progress,
       await p.call<Map<String, Object?>>('today show', {'date': _today}),
+      [
+        for (final r in await p.call<List<Object?>>('routine list'))
+          r! as Map<String, Object?>,
+      ],
       trials,
       [
         for (final r in await p.call<List<Object?>>('review list'))
@@ -261,108 +372,204 @@ final class _GoalsScreenState extends State<GoalsScreen> {
           ),
         ),
       if (d.goals.isEmpty) SectionCard(child: EmptyNote(s.noGoalsYet)),
-      for (final g in d.goals)
-        () {
-          final (name, unit) = metricName(g['metric'], s);
-          final p = d.progress['${g['id']}'];
-          final status = '${p?['status'] ?? g['status']}';
-          return SectionCard(
-            title: name,
-            trailing: Pill(
-              s.goalStatus(status),
-              warn: status == 'not-met' || status == 'unknown',
-            ),
-            child: InkWell(
-              onTap: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => GoalSheet(today: _now, existing: g),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    '${g['name']}',
-                    style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Muted(
-                    '${s.aggregate('${g['aggregate']}')}: '
-                    '${target(g, unit)} · '
-                    '${s.fromDate(f.shortDate('${g['from']}'))}',
-                  ),
-                  if (p != null) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      g['aggregate'] == 'daysMet'
-                          ? s.daysMetOf(
-                              p['daysMet'] ?? 0,
-                              p['knownDays'] ?? 0,
-                              p['days'] ?? 0,
-                            )
-                          : p['value'] == null
-                          ? s.noDataKnown(p['knownDays'] ?? 0)
-                          : s.nowOver(
-                              '${f.number(p['value'])}'
-                              '${unit.isEmpty ? '' : ' $unit'}',
-                              p['knownDays'] ?? 0,
-                            ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }(),
+      for (final g in d.goals.where((g) => g['status'] == 'active'))
+        _goalCard(context, d, g, target),
+      ..._archivedFold(context, [
+        for (final g in d.goals.where((g) => g['status'] != 'active'))
+          _goalCard(context, d, g, target),
+      ]),
     ];
+  }
+
+  Widget _goalCard(
+    BuildContext context,
+    _GoalsData d,
+    Map<String, Object?> g,
+    String Function(Map<String, Object?>, String) target,
+  ) {
+    final f = Fmt.of(context);
+    final s = f.s;
+    final active = g['status'] == 'active';
+    final (name, unit) = metricName(g['metric'], s);
+    final p = d.progress['${g['id']}'];
+    final status = '${p?['status'] ?? g['status']}';
+    return SectionCard(
+      title: name,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Pill(
+            s.goalStatus(status),
+            warn: status == 'not-met' || status == 'unknown',
+          ),
+          _ItemMenu([
+            if (active) ...[
+              (
+                s.markAchieved,
+                () => resave(context, 'goal', g, {'status': 'achieved'}),
+              ),
+              (
+                s.abandonGoal,
+                () => resave(context, 'goal', g, {'status': 'abandoned'}),
+              ),
+            ] else
+              (
+                s.makeActiveAgain,
+                () => resave(context, 'goal', g, {'status': 'active'}),
+              ),
+            (
+              s.deleteForGood,
+              () => deleteForGood(
+                context,
+                'goal',
+                g,
+                '${g['name']}',
+                s.deleteGoalBody,
+              ),
+            ),
+          ]),
+        ],
+      ),
+      child: InkWell(
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => GoalSheet(today: _now, existing: g),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${g['name']}',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+            ),
+            Muted(
+              '${s.aggregate('${g['aggregate']}')}: '
+              '${target(g, unit)} · '
+              '${s.fromDate(f.shortDate('${g['from']}'))}',
+            ),
+            if (p != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                g['aggregate'] == 'daysMet'
+                    ? s.daysMetOf(
+                        p['daysMet'] ?? 0,
+                        p['knownDays'] ?? 0,
+                        p['days'] ?? 0,
+                      )
+                    : p['value'] == null
+                    ? s.noDataKnown(p['knownDays'] ?? 0)
+                    : s.nowOver(
+                        '${f.number(p['value'])}'
+                        '${unit.isEmpty ? '' : ' $unit'}',
+                        p['knownDays'] ?? 0,
+                      ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------- routines
 
   List<Widget> _routines(BuildContext context, _GoalsData d) {
-    final routines = [
+    final f = Fmt.of(context);
+    final s = f.s;
+    final due = {
       for (final r in (d.today['routines'] as List?) ?? const [])
-        r as Map<String, Object?>,
-    ];
-    final s = S.of(context);
+        '${at(r, ['routine', 'id'])}': r as Map<String, Object?>,
+    };
+    bool ended(Map<String, Object?> r) =>
+        r['until'] != null && '${r['until']}'.compareTo(_today) <= 0;
+    Widget card(Map<String, Object?> routine) {
+      final today = due['${routine['id']}'];
+      final r = today ?? {'routine': routine};
+      final done = today?['status'] == 'done';
+      return SectionCard(
+        child: Row(
+          children: [
+            Icon(
+              today == null
+                  ? Icons.remove_circle_outline
+                  : done
+                  ? Icons.check_circle
+                  : Icons.radio_button_unchecked,
+              color: done ? Theme.of(context).colorScheme.primary : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${routine['name']}',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Muted(
+                    [
+                      _routineLine(s, r),
+                      if (ended(routine))
+                        s.routineEnded(f.shortDate('${routine['until']}'))
+                      else if (today == null)
+                        s.routineNotToday,
+                    ].join(' · '),
+                  ),
+                ],
+              ),
+            ),
+            if (today != null &&
+                routine['action'] is Map &&
+                (routine['action']! as Map)['kind'] == 'check')
+              TextButton(
+                onPressed: () => _check(context, today),
+                child: Text(done ? s.undo : s.done),
+              ),
+            _ItemMenu([
+              if (ended(routine))
+                (
+                  s.startRoutineAgain,
+                  () => resave(context, 'routine', routine, {'until': null}),
+                )
+              else
+                (
+                  s.endRoutine,
+                  () => resave(context, 'routine', routine, {
+                    'until': '${routine['from']}'.compareTo(_today) > 0
+                        ? routine['from']
+                        : _today,
+                  }),
+                ),
+              (
+                s.deleteForGood,
+                () => deleteForGood(
+                  context,
+                  'routine',
+                  routine,
+                  '${routine['name']}',
+                  s.deleteRoutineBody,
+                ),
+              ),
+            ]),
+          ],
+        ),
+      );
+    }
+
+    final open = d.routines.where((r) => !ended(r)).toList()
+      ..sort((a, b) {
+        final ad = due.containsKey(a['id']) ? 0 : 1;
+        final bd = due.containsKey(b['id']) ? 0 : 1;
+        return ad != bd ? ad - bd : '${a['name']}'.compareTo('${b['name']}');
+      });
     return [
       const ReminderSwitch(),
-      if (routines.isEmpty) SectionCard(child: EmptyNote(s.noRoutinesYet)),
-      for (final r in routines)
-        SectionCard(
-          child: Row(
-            children: [
-              Icon(
-                r['status'] == 'done'
-                    ? Icons.check_circle
-                    : Icons.radio_button_unchecked,
-                color: r['status'] == 'done'
-                    ? Theme.of(context).colorScheme.primary
-                    : null,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${at(r, ['routine', 'name'])}',
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    Muted(_routineLine(s, r)),
-                  ],
-                ),
-              ),
-              if (at(r, ['routine', 'action', 'kind']) == 'check')
-                TextButton(
-                  onPressed: () => _check(context, r),
-                  child: Text(r['status'] == 'done' ? s.undo : s.done),
-                ),
-            ],
-          ),
-        ),
+      if (d.routines.isEmpty) SectionCard(child: EmptyNote(s.noRoutinesYet)),
+      for (final r in open) card(r),
+      ..._archivedFold(context, [
+        for (final r in d.routines.where(ended)) card(r),
+      ]),
       Muted(s.routinesNote),
     ];
   }
@@ -405,78 +612,96 @@ final class _GoalsScreenState extends State<GoalsScreen> {
   List<Widget> _trials(BuildContext context, _GoalsData d) {
     final f = Fmt.of(context);
     final s = f.s;
-    return [
-      if (d.trials.isEmpty) SectionCard(child: EmptyNote(s.noTrialsYet)),
-      for (final (trial, report) in d.trials)
-        SectionCard(
-          title: trial['conclusion'] == null
-              ? s.trial
-              : s.concluded(
-                  s.trialDecision('${at(trial, ['conclusion', 'decision'])}'),
-                ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                '${trial['question']}',
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Muted(
-                s.trialPeriods(
-                  '${at(trial, ['action', 'description'])}',
-                  '${f.shortDate('${at(trial, ['baseline', 'from'])}')}–'
-                      '${f.shortDate('${at(trial, ['baseline', 'until'])}')}',
-                  '${f.shortDate('${at(trial, ['trial', 'from'])}')}–'
-                      '${f.shortDate('${at(trial, ['trial', 'until'])}')}',
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (final o in (report['outcomes'] as List?) ?? const [])
-                () {
-                  final (name, unit) = metricName((o as Map)['metric'], s);
-                  String side(String key) {
-                    final v = (o[key] as Map?) ?? const {};
-                    return v['mean'] == null
-                        ? s.noDataDays(v['known'] ?? 0, v['days'] ?? 0)
-                        : s.meanDays(
-                            f.number(v['mean']),
-                            v['known'] ?? 0,
-                            v['days'] ?? 0,
-                          );
-                  }
-
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('$name${unit.isEmpty ? '' : ' ($unit)'}'),
-                        Muted(
-                          '${s.baselineToTrial(side('baseline'), side('trial'))}'
-                          '${o['meanDifference'] == null ? '' : s.difference(f.number(o['meanDifference']))}',
-                        ),
-                      ],
-                    ),
-                  );
-                }(),
-              Muted('${report['note'] ?? ''}'),
-              if (trial['conclusion'] == null)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: () => showDialog<void>(
-                      context: context,
-                      builder: (_) => _ConcludeDialog(trial: trial),
-                    ),
-                    child: Text(s.concludeEllipsis),
-                  ),
-                ),
-            ],
+    Widget card(
+      Map<String, Object?> trial,
+      Map<String, Object?> report,
+    ) => SectionCard(
+      title: trial['conclusion'] == null
+          ? s.trial
+          : s.concluded(
+              s.trialDecision('${at(trial, ['conclusion', 'decision'])}'),
+            ),
+      trailing: _ItemMenu([
+        (
+          s.deleteForGood,
+          () => deleteForGood(
+            context,
+            'trial',
+            trial,
+            '${trial['question']}',
+            s.deleteTrialBody,
           ),
         ),
+      ]),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${trial['question']}',
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+          ),
+          Muted(
+            s.trialPeriods(
+              '${at(trial, ['action', 'description'])}',
+              '${f.shortDate('${at(trial, ['baseline', 'from'])}')}–'
+                  '${f.shortDate('${at(trial, ['baseline', 'until'])}')}',
+              '${f.shortDate('${at(trial, ['trial', 'from'])}')}–'
+                  '${f.shortDate('${at(trial, ['trial', 'until'])}')}',
+            ),
+          ),
+          const SizedBox(height: 8),
+          for (final o in (report['outcomes'] as List?) ?? const [])
+            () {
+              final (name, unit) = metricName((o as Map)['metric'], s);
+              String side(String key) {
+                final v = (o[key] as Map?) ?? const {};
+                return v['mean'] == null
+                    ? s.noDataDays(v['known'] ?? 0, v['days'] ?? 0)
+                    : s.meanDays(
+                        f.number(v['mean']),
+                        v['known'] ?? 0,
+                        v['days'] ?? 0,
+                      );
+              }
+
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('$name${unit.isEmpty ? '' : ' ($unit)'}'),
+                    Muted(
+                      '${s.baselineToTrial(side('baseline'), side('trial'))}'
+                      '${o['meanDifference'] == null ? '' : s.difference(f.number(o['meanDifference']))}',
+                    ),
+                  ],
+                ),
+              );
+            }(),
+          Muted('${report['note'] ?? ''}'),
+          if (trial['conclusion'] == null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => _ConcludeDialog(trial: trial),
+                ),
+                child: Text(s.concludeEllipsis),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return [
+      if (d.trials.isEmpty) SectionCard(child: EmptyNote(s.noTrialsYet)),
+      for (final (t, r) in d.trials)
+        if (t['conclusion'] == null) card(t, r),
+      ..._archivedFold(context, [
+        for (final (t, r) in d.trials)
+          if (t['conclusion'] != null) card(t, r),
+      ]),
     ];
   }
 }
@@ -1061,14 +1286,31 @@ final class _ReviewCardState extends State<ReviewCard> {
     final s = f.s;
     return SectionCard(
       title: '${widget.review['name']}',
-      trailing: IconButton(
-        tooltip: s.editReview,
-        icon: const Icon(Icons.edit_outlined),
-        onPressed: () => showModalBottomSheet<void>(
-          context: context,
-          isScrollControlled: true,
-          builder: (_) => ReviewSheet(existing: widget.review),
-        ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            tooltip: s.editReview,
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => ReviewSheet(existing: widget.review),
+            ),
+          ),
+          _ItemMenu([
+            (
+              s.deleteForGood,
+              () => deleteForGood(
+                context,
+                'review',
+                widget.review,
+                '${widget.review['name']}',
+                s.deleteReviewBody,
+              ),
+            ),
+          ]),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

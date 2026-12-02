@@ -2067,4 +2067,25 @@ final class StringsEn extends S {
       '$observed on the counted set: $from → $to';
   String trainingMaxApplied(String value) => 'Now $value';
   String get apply => 'Apply';
+
+  // Archiving and deleting goals, routines, trials and reviews.
+  String archivedItems(int n) => 'Archived ($n)';
+  String get planningArchivedNote =>
+      'Kept with their history, but no longer shown on Today or reminded.';
+  String get markAchieved => 'Mark achieved';
+  String get abandonGoal => 'Abandon';
+  String get makeActiveAgain => 'Make active again';
+  String get endRoutine => 'End (keep history)';
+  String get startRoutineAgain => 'Start again';
+  String get routineNotToday => 'Not due today';
+  String routineEnded(String date) => 'Ended $date';
+  String deleteItemTitle(String name) => 'Delete “$name”?';
+  String get deleteGoalBody =>
+      'The goal is removed for good. The data it measured stays. To keep it, mark it achieved or abandon it instead.';
+  String get deleteRoutineBody =>
+      'The routine and its check marks are removed for good. Activities, practices and measurements you logged stay. To keep its history, end it instead.';
+  String get deleteTrialBody =>
+      'The trial and its conclusion are removed for good. The data it compared stays. To keep it, conclude it instead.';
+  String get deleteReviewBody =>
+      'The saved review is removed. The data it shows stays.';
 }

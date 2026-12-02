@@ -2150,4 +2150,25 @@ final class StringsSv extends S {
       '$observed i det räknade setet: $from → $to';
   String trainingMaxApplied(String value) => 'Nu $value';
   String get apply => 'Verkställ';
+
+  // Archiving and deleting goals, routines, trials and reviews.
+  String archivedItems(int n) => 'Arkiverade ($n)';
+  String get planningArchivedNote =>
+      'Sparas med sin historik men visas inte längre i Idag eller som påminnelse.';
+  String get markAchieved => 'Markera som uppnått';
+  String get abandonGoal => 'Avbryt målet';
+  String get makeActiveAgain => 'Gör aktivt igen';
+  String get endRoutine => 'Avsluta (behåll historik)';
+  String get startRoutineAgain => 'Starta igen';
+  String get routineNotToday => 'Inte idag';
+  String routineEnded(String date) => 'Avslutad $date';
+  String deleteItemTitle(String name) => 'Ta bort ”$name”?';
+  String get deleteGoalBody =>
+      'Målet tas bort för gott. Datan det mätte finns kvar. Markera det som uppnått eller avbryt det om du vill behålla det.';
+  String get deleteRoutineBody =>
+      'Rutinen och dess bockar tas bort för gott. Aktiviteter, övningar och mätningar du loggat finns kvar. Avsluta den i stället om du vill behålla historiken.';
+  String get deleteTrialBody =>
+      'Försöket och dess slutsats tas bort för gott. Datan det jämförde finns kvar. Avsluta försöket med en slutsats om du vill behålla det.';
+  String get deleteReviewBody =>
+      'Den sparade utvärderingen tas bort. Datan den visar finns kvar.';
 }

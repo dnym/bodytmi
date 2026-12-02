@@ -9,18 +9,22 @@ const planningCommandNames = [
   'goal show',
   'goal list',
   'goal progress',
+  'goal delete',
   'routine save',
   'routine list',
   'routine check',
+  'routine delete',
   'today show',
   'trial save',
   'trial show',
   'trial list',
   'trial report',
   'trial conclude',
+  'trial delete',
   'review save',
   'review list',
   'review run',
+  'review delete',
 ];
 
 Future<Map<String, Object?>> executePlanning(
@@ -38,6 +42,10 @@ Future<Map<String, Object?>> executePlanning(
     'goal progress' => {'id', 'asOf'},
     'routine save' => {'routine', 'expectedVersion'},
     'routine check' => {'routineId', 'date', 'at', 'undo'},
+    'goal delete' ||
+    'routine delete' ||
+    'trial delete' ||
+    'review delete' => {'id', 'expectedVersion', 'confirm'},
     'today show' => {'date'},
     'trial save' => {'trial', 'expectedVersion'},
     'trial conclude' => {'id', 'expectedVersion', 'decision', 'at', 'notes'},
@@ -117,6 +125,24 @@ Future<Map<String, Object?>> executePlanning(
             checkDate(request['date'], 'date'),
             requiredString(request, 'at'),
             undo: undo,
+          ),
+        );
+      case 'goal delete' ||
+          'routine delete' ||
+          'trial delete' ||
+          'review delete':
+        if (request['confirm'] != true)
+          invalid('Deleting requires confirm:true.');
+        return ok(
+          await planning.delete(
+            switch (command) {
+              'goal delete' => goalKind,
+              'routine delete' => routineKind,
+              'trial delete' => trialKind,
+              _ => savedReviewKind,
+            },
+            identifier(request, 'id'),
+            integer('expectedVersion'),
           ),
         );
       case 'today show':

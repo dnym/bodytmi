@@ -153,6 +153,37 @@ final class PlanningService {
     for (final r in await _records(routineKind)) Routine.fromJson(r),
   ];
 
+  /// Deletes a goal, routine, trial or saved review for good, after a
+  /// version check. A routine takes its own check marks with it; evidence
+  /// logged elsewhere (activities, practices, observations, the diary) is
+  /// never touched. To keep history instead, end the routine (until),
+  /// close the goal (status) or conclude the trial.
+  Future<Map<String, Object?>> delete(
+    String kind,
+    String id,
+    int expectedVersion,
+  ) => repository.transaction(() async {
+    final record = await _one(kind, id);
+    if (record['version'] != expectedVersion)
+      throw BodyTmiException('conflict', 'The $kind $id changed.');
+    final checks = kind != routineKind
+        ? const <String>[]
+        : [
+            for (final r in await repository.dietRecords(
+              kind: routineCheckKind,
+            ))
+              if (r.snapshot['routineId'] == id) r.id,
+          ];
+    for (final c in checks) {
+      await repository.deleteDietRecord(routineCheckKind, c);
+    }
+    await repository.deleteDietRecord(kind, id);
+    return {
+      'deleted': id,
+      if (kind == routineKind) 'checksDeleted': checks.length,
+    };
+  });
+
   Future<Map<String, Object?>> check(
     String routineId,
     String date,

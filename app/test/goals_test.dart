@@ -4,6 +4,7 @@ import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/goals.dart';
 import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -120,6 +121,56 @@ void main() {
       await tester.tap(find.text('Undo'));
       await waitFor(tester, find.text('Done'));
 
+      // End keeps the routine (archived); delete removes it for good.
+      Finder menuOf(String text) => find.descendant(
+        of: find.ancestor(
+          of: find.text(text),
+          matching: find.byType(SectionCard),
+        ),
+        matching: find.byType(PopupMenuButton<int>),
+      );
+      Future<List<Map>> routines() async =>
+          (await pumped(profile.call<List<Object?>>('routine list')))
+              .cast<Map>();
+      await tester.tap(menuOf('Last caffeine before 13:00'));
+      await waitFor(tester, find.text('End (keep history)'));
+      await settle();
+      await tester.tap(find.text('End (keep history)'));
+      await settle();
+      await waitFor(tester, find.text('Archived (1)'));
+      await settle();
+      expect(
+        (await routines()).firstWhere(
+          (r) => r['id'] == 'caffeine-cutoff',
+        )['until'],
+        '2026-11-18',
+      );
+      await tester.tap(find.text('Archived (1)'));
+      await waitFor(tester, find.text('Last caffeine before 13:00'));
+      await settle();
+      await tester.tap(menuOf('Last caffeine before 13:00'));
+      await waitFor(tester, find.text('Delete for good'));
+      await settle();
+      await tester.tap(find.text('Delete for good'));
+      await waitFor(tester, find.textContaining('removed for good'));
+      await settle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+      for (
+        var i = 0;
+        i < 100 && find.text('Archived (1)').evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Archived (1)'), findsNothing);
+      expect(
+        (await routines()).any((r) => r['id'] == 'caffeine-cutoff'),
+        isFalse,
+      );
+
       await tester.tap(find.text('Trials'));
       await waitFor(tester, find.textContaining('No trials yet'));
       await settle();
@@ -150,6 +201,9 @@ void main() {
       expect(find.text('Choose what you decided.'), findsOneWidget);
       await tester.tap(find.text('unclear'));
       await tester.tap(find.widgetWithText(FilledButton, 'Conclude'));
+      await waitFor(tester, find.text('Archived (1)'));
+      await settle();
+      await tester.tap(find.text('Archived (1)'));
       await waitFor(tester, find.text('CONCLUDED · UNCLEAR'));
     } finally {
       await pumped(profile.close());

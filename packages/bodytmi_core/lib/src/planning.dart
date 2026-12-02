@@ -319,7 +319,11 @@ final class Routine {
     if (w != null && (w is! int || w < 1 || w > 1440))
       invalid('windowMinutes is from 1 to 1440.');
     checkDate(j['from'], 'from');
-    if (j['until'] != null) checkDate(j['until'], 'until');
+    if (j['until'] != null) {
+      checkDate(j['until'], 'until');
+      if ((j['until']! as String).compareTo(j['from']! as String) < 0)
+        invalid('A routine ends (until) on or after it starts (from).');
+    }
     return Routine._(Map.unmodifiable(j));
   }
   final Map<String, Object?> json;
