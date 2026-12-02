@@ -16,6 +16,10 @@ const foodCommandNames = [
   'food list',
   'food nutrition',
   'food dependents',
+  'food usage',
+  'food archive',
+  'food unarchive',
+  'food delete',
   'food follow',
   'food dataset-info',
   'food dataset-search',
@@ -139,6 +143,10 @@ Future<Map<String, Object?>> executeFood(
             'food list',
             'food nutrition',
             'food dependents',
+            'food usage',
+            'food archive',
+            'food unarchive',
+            'food delete',
             'food follow',
             'food adopt',
             'food share',
@@ -149,7 +157,9 @@ Future<Map<String, Object?>> executeFood(
     'food show' => {'foodId', 'revision', 'nutrients'},
     'food list' => <String>{},
     'food nutrition' => {'food', 'amount', 'nutrients'},
-    'food dependents' => {'foodId'},
+    'food dependents' || 'food usage' || 'food unarchive' => {'foodId'},
+    'food archive' => {'foodId', 'at'},
+    'food delete' => {'foodId', 'confirm', 'withHistory'},
     'food follow' => {'foodId', 'expectedRevision', 'components'},
     'food dataset-info' => {'dataset'},
     'food dataset-search' => {'dataset', 'query', 'limit'},
@@ -384,10 +394,14 @@ Future<Map<String, Object?>> executeFood(
           ),
         });
       case 'food list':
+        final archived = (await FoodArchiveService(
+          store,
+        ).archivedIds()).toSet();
         return ok([
           for (final r in await foods.latest())
             {
               'id': r.food.id,
+              if (archived.contains(r.food.id)) 'archived': true,
               'revision': r.number,
               'name': r.food.name,
               'kind': r.food.isComposite ? 'composite' : 'base',
@@ -411,6 +425,37 @@ Future<Map<String, Object?>> executeFood(
             revision.ref,
             amount,
           )).toJson(ids: selected.ids, all: selected.all),
+        });
+      case 'food usage':
+        return ok(
+          await FoodArchiveService(store).usage(identifier(request, 'foodId')),
+        );
+      case 'food archive':
+        return ok(
+          await FoodArchiveService(store).archive(
+            identifier(request, 'foodId'),
+            parseInstant(request['at'], 'at'),
+          ),
+        );
+      case 'food unarchive':
+        return ok(
+          await FoodArchiveService(
+            store,
+          ).unarchive(identifier(request, 'foodId')),
+        );
+      case 'food delete':
+        bool flag(String key) {
+          final v = request[key] ?? false;
+          if (v is! bool) invalid('$key is a boolean.');
+          return v;
+        }
+
+        return ok({
+          'deleted': await FoodArchiveService(store).delete(
+            identifier(request, 'foodId'),
+            confirm: flag('confirm'),
+            withHistory: flag('withHistory'),
+          ),
         });
       case 'food dependents':
         return ok(await foods.dependents(identifier(request, 'foodId')));

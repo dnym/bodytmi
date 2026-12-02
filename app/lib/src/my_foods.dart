@@ -48,64 +48,185 @@ final class MyFoodsScreen extends StatelessWidget {
   ]..sort((a, b) => '${a['name']}'.compareTo('${b['name']}'));
 
   @override
-  Widget build(BuildContext context) =>
-      ProfileLoader<List<Map<String, Object?>>>(
-        load: _load,
-        builder: (context, foods) {
-          final s = S.of(context);
-          return Scaffold(
-            appBar: AppBar(
-              title: Text(s.myFoods),
-              actions: [
-                IconButton(
-                  tooltip: s.importSharedRecipe,
-                  icon: const Icon(Icons.file_open_outlined),
-                  onPressed: () => importSharedFoods(context),
-                ),
-              ],
+  Widget build(
+    BuildContext context,
+  ) => ProfileLoader<List<Map<String, Object?>>>(
+    load: _load,
+    builder: (context, foods) {
+      final s = S.of(context);
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(s.myFoods),
+          actions: [
+            IconButton(
+              tooltip: s.importSharedRecipe,
+              icon: const Icon(Icons.file_open_outlined),
+              onPressed: () => importSharedFoods(context),
             ),
-            floatingActionButton: FloatingActionButton.extended(
-              onPressed: () => _add(context, foods),
-              icon: const Icon(Icons.add),
-              label: Text(s.add),
-            ),
-            body: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-              children: [
-                for (final (title, kind) in [
-                  (s.recipes, 'composite'),
-                  (s.foods, 'base'),
-                ])
-                  SectionCard(
-                    title: title,
-                    child: () {
-                      final list = foods
-                          .where((f) => f['kind'] == kind)
-                          .toList();
-                      if (list.isEmpty) {
-                        return EmptyNote(
-                          kind == 'composite' ? s.noRecipesYet : s.noFoodsYet,
-                        );
-                      }
-                      return Column(
-                        children: [
-                          for (final f in list)
-                            ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              title: Text('${f['name']}'),
-                              subtitle: Text(_source(s, f)),
-                              trailing: const Icon(Icons.chevron_right),
-                              onTap: () => _edit(context, f, foods),
-                            ),
-                        ],
-                      );
-                    }(),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _add(context, foods),
+          icon: const Icon(Icons.add),
+          label: Text(s.add),
+        ),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+          children: [
+            for (final (title, kind) in [
+              (s.recipes, 'composite'),
+              (s.foods, 'base'),
+            ])
+              SectionCard(
+                title: title,
+                child: () {
+                  final list = foods
+                      .where((f) => f['kind'] == kind && f['archived'] != true)
+                      .toList();
+                  if (list.isEmpty) {
+                    return EmptyNote(
+                      kind == 'composite' ? s.noRecipesYet : s.noFoodsYet,
+                    );
+                  }
+                  return Column(
+                    children: [for (final f in list) _row(context, f, foods)],
+                  );
+                }(),
+              ),
+            if (foods.any((f) => f['archived'] == true))
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  s.archivedItems(
+                    foods.where((f) => f['archived'] == true).length,
                   ),
-              ],
-            ),
-          );
-        },
+                ),
+                children: [
+                  Muted(s.archivedFoodsNote),
+                  for (final f in foods.where((f) => f['archived'] == true))
+                    _row(context, f, foods),
+                ],
+              ),
+          ],
+        ),
       );
+    },
+  );
+
+  Widget _row(
+    BuildContext context,
+    Map<String, Object?> f,
+    List<Map<String, Object?>> foods,
+  ) {
+    final s = S.of(context);
+    final archived = f['archived'] == true;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text('${f['name']}'),
+      subtitle: Text(_source(s, f)),
+      trailing: PopupMenuButton<String>(
+        tooltip: s.moreOptions,
+        onSelected: (v) => switch (v) {
+          'archive' => _write(context, 'food archive', {
+            'foodId': f['id'],
+            'at': isoInstant(DateTime.now()),
+          }),
+          'restore' => _write(context, 'food unarchive', {'foodId': f['id']}),
+          _ => _delete(context, f, foods),
+        },
+        itemBuilder: (_) => [
+          PopupMenuItem(
+            value: archived ? 'restore' : 'archive',
+            child: Text(archived ? s.restoreWorkout : s.archiveWorkout),
+          ),
+          PopupMenuItem(value: 'delete', child: Text(s.deleteWorkout)),
+        ],
+      ),
+      onTap: () => _edit(context, f, foods),
+    );
+  }
+
+  static Future<void> _write(
+    BuildContext context,
+    String command,
+    Map<String, Object?> fields,
+  ) async {
+    try {
+      await ProfileScope.of(context).write<Object?>(command, fields);
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
+  /// Unused: confirm and delete. Logged: archive, or delete with the diary
+  /// entries. In a recipe: archive only.
+  Future<void> _delete(
+    BuildContext context,
+    Map<String, Object?> f,
+    List<Map<String, Object?>> foods,
+  ) async {
+    final s = S.of(context);
+    final p = ProfileScope.of(context);
+    final usage = await p.call<Map<String, Object?>>('food usage', {
+      'foodId': f['id'],
+    });
+    if (!context.mounted) return;
+    final name = '${f['name']}';
+    final recipes = (usage['recipes'] as List?) ?? const [];
+    final entries = usage['diaryEntries'] as int? ?? 0;
+    final archived = usage['archived'] == true;
+    Future<void> archive() => _write(context, 'food archive', {
+      'foodId': f['id'],
+      'at': isoInstant(DateTime.now()),
+    });
+    if (recipes.isNotEmpty) {
+      final names = [
+        for (final id in recipes)
+          '${foods.where((x) => x['id'] == id).firstOrNull?['name'] ?? id}',
+      ];
+      final choice = await askArchiveOrDelete(
+        context,
+        title: s.cannotDeleteWorkout(name),
+        body: s.foodInRecipes(names.join(', ')),
+        canArchive: !archived,
+      );
+      if (choice == ArchiveOrDelete.archive && context.mounted) {
+        await archive();
+      }
+      return;
+    }
+    if (entries == 0) {
+      if (await confirmDeleteForGood(
+            context,
+            title: s.deleteFoodTitle(name),
+            body: s.deleteFoodUnusedBody,
+          ) &&
+          context.mounted) {
+        await _write(context, 'food delete', {
+          'foodId': f['id'],
+          'confirm': true,
+        });
+      }
+      return;
+    }
+    final choice = await askArchiveOrDelete(
+      context,
+      title: s.deleteFoodTitle(name),
+      body: s.foodLoggedBody(entries),
+      deleteLabel: s.deleteWithEntries,
+      canArchive: !archived,
+    );
+    if (!context.mounted || choice == null) return;
+    if (choice == ArchiveOrDelete.archive) return archive();
+    await _write(context, 'food delete', {
+      'foodId': f['id'],
+      'confirm': true,
+      'withHistory': true,
+    });
+  }
 
   static String _source(S s, Map<String, Object?> f) => [
     s.revisionLower(f['revision'] ?? ''),

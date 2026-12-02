@@ -442,6 +442,34 @@ final class _SessionScreenState extends State<SessionScreen>
 
   bool get _finished => session!['status'] == 'finalized';
 
+  /// Deletes this workout (finished) or discards it (in progress).
+  Future<void> _delete(BuildContext context) async {
+    final s = S.of(context);
+    final finished = _finished;
+    if (!await confirmDeleteForGood(
+          context,
+          title: finished ? s.deleteThisWorkout : s.discardWorkout,
+          body: finished ? s.deleteSessionBody : s.discardSessionBody,
+          action: finished ? null : s.discardWorkout,
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    try {
+      await profile.write<Object?>('store delete-session', {
+        'id': widget.sessionId,
+        'expectedVersion': session!['contentVersion'],
+        'confirm': true,
+      });
+      if (context.mounted) Navigator.pop(context);
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (error != null) {
@@ -473,6 +501,18 @@ final class _SessionScreenState extends State<SessionScreen>
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 72,
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: s.moreOptions,
+            onSelected: (_) => _delete(context),
+            itemBuilder: (_) => [
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(_finished ? s.deleteThisWorkout : s.discardWorkout),
+              ),
+            ],
+          ),
+        ],
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

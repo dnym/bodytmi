@@ -10,6 +10,7 @@ import 'effort.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
+import 'removal.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
 import 'outline_model.dart';
@@ -1559,12 +1560,22 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
   bool adopting = false;
   int _search = 0;
 
+  /// Your exercises archived (folded away) or deleted while picking.
+  Set<String> archived = {};
+  final removed = <String>{};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (groups.isNotEmpty) return;
     final profile = ProfileScope.of(context);
     () async {
+      try {
+        final ids = await profile.call<List<Object?>>('exercise archived');
+        if (mounted) setState(() => archived = {for (final x in ids) '$x'});
+      } on BodyTmiException {
+        // Without the list, nothing is folded away.
+      }
       try {
         final info = await profile.pure<Map<String, Object?>>(
           'exercise dataset-info',
@@ -1672,16 +1683,37 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
     };
     final shown = [
       for (final e in all.entries)
-        if (q.isEmpty ||
-            _fold(e.value).contains(q) ||
-            ((widget.data.exercises[e.key]?['labels'] as Map?)?.values.any(
-                  (l) => ((l as Map)['aliases'] as List? ?? const []).any(
-                    (a) => _fold('$a').contains(q),
-                  ),
-                ) ??
-                false))
-          e,
+        if (!archived.contains(e.key) && !removed.contains(e.key))
+          if (q.isEmpty ||
+              _fold(e.value).contains(q) ||
+              ((widget.data.exercises[e.key]?['labels'] as Map?)?.values.any(
+                    (l) => ((l as Map)['aliases'] as List? ?? const []).any(
+                      (a) => _fold('$a').contains(q),
+                    ),
+                  ) ??
+                  false))
+            e,
     ]..sort((a, b) => _fold(a.value).compareTo(_fold(b.value)));
+    final folded = [
+      for (final e in all.entries)
+        if (archived.contains(e.key) && !removed.contains(e.key)) e,
+    ]..sort((a, b) => _fold(a.value).compareTo(_fold(b.value)));
+    Widget? menu(String id, String name, {required bool isArchived}) =>
+        widget.data.exercises.containsKey(id)
+        ? CatalogRecordMenu(
+            kind: 'exercise',
+            id: id,
+            name: name,
+            archived: isArchived,
+            onChanged: (action) => setState(() {
+              if (action == 'delete') removed.add(id);
+              if (action == 'archive') archived = {...archived, id};
+              if (action == 'restore') {
+                archived = {...archived}..remove(id);
+              }
+            }),
+          )
+        : null;
     final exact = all.values.any((n) => _fold(n) == q);
     final adopted = _adopted;
     return SizedBox(
@@ -1741,6 +1773,7 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                     for (final e in shown)
                       ListTile(
                         title: Text(e.value),
+                        trailing: menu(e.key, e.value, isArchived: false),
                         onTap: () => Navigator.pop<_Picked>(context, (
                           id: e.key,
                           customName: widget.custom[e.key],
@@ -1750,6 +1783,18 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                         )),
                       ),
                   ],
+                  if (folded.isNotEmpty && q.isEmpty && group == null)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text(s.archivedItems(folded.length)),
+                      children: [
+                        for (final e in folded)
+                          ListTile(
+                            title: Text(e.value),
+                            trailing: menu(e.key, e.value, isArchived: true),
+                          ),
+                      ],
+                    ),
                   if (groups.isNotEmpty) ...[
                     ListTile(
                       dense: true,

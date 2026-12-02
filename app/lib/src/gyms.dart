@@ -6,6 +6,7 @@ import 'help.dart';
 import 'l10n/strings.dart';
 import 'journal.dart' show journalSlug;
 import 'profile.dart';
+import 'removal.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
 import 'widgets.dart';
@@ -116,7 +117,15 @@ String loadingSummary(Fmt f, Map<String, Object?> instance) {
 }
 
 final class _GymData {
-  _GymData(this.gyms, this.equipment, this.instances, this.exercises);
+  _GymData(
+    this.gyms,
+    this.equipment,
+    this.instances,
+    this.exercises,
+    this.archivedGyms,
+    this.archivedInstances,
+  );
+  final Set<String> archivedGyms, archivedInstances;
   final Map<String, String> exercises; // id → display name
   final List<Map<String, Object?>> gyms; // latest revision records
   final Map<String, Map<String, Object?>> equipment; // id → latest record
@@ -152,6 +161,8 @@ final class GymsScreen extends StatelessWidget {
       'instance',
     ).values.toList(),
     await knownExercises(p),
+    {...(await p.call<List<Object?>>('gym archived')).map((x) => '$x')},
+    {...(await p.call<List<Object?>>('instance archived')).map((x) => '$x')},
   );
 
   @override
@@ -180,8 +191,14 @@ final class GymsScreen extends StatelessWidget {
                 ],
               ),
             ),
-          for (final g in d.gyms) _gymCard(context, d, g),
-          if (d.instances.any((i) => at(i, ['instance', 'gym']) == null))
+          for (final g in d.gyms)
+            if (!d.archivedGyms.contains(at(g, ['gym', 'id'])))
+              _gymCard(context, d, g),
+          if (d.instances.any(
+            (i) =>
+                at(i, ['instance', 'gym']) == null &&
+                !d.archivedInstances.contains(at(i, ['instance', 'id'])),
+          ))
             _instances(
               context,
               d,
@@ -189,10 +206,59 @@ final class GymsScreen extends StatelessWidget {
               d.instances.where((i) => at(i, ['instance', 'gym']) == null),
               null,
             ),
+          ..._archived(context, d),
         ],
       ),
     ),
   );
+
+  /// Archived gyms and equipment: restore or delete from the fold.
+  List<Widget> _archived(BuildContext context, _GymData d) {
+    final s = S.of(context);
+    final gyms = [
+      for (final g in d.gyms)
+        if (d.archivedGyms.contains(at(g, ['gym', 'id']))) g['gym']! as Map,
+    ];
+    final instances = [
+      for (final i in d.instances)
+        if (d.archivedInstances.contains(at(i, ['instance', 'id'])))
+          i['instance']! as Map,
+    ];
+    if (gyms.isEmpty && instances.isEmpty) return const [];
+    return [
+      ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        title: Text(s.archivedItems(gyms.length + instances.length)),
+        children: [
+          Muted(s.archivedEquipmentNote),
+          for (final g in gyms)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.place_outlined),
+              title: Text('${g['name'] ?? g['id']}'),
+              trailing: CatalogRecordMenu(
+                kind: 'gym',
+                id: '${g['id']}',
+                name: '${g['name'] ?? g['id']}',
+                archived: true,
+              ),
+            ),
+          for (final i in instances)
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.fitness_center),
+              title: Text('${i['name'] ?? i['id']}'),
+              trailing: CatalogRecordMenu(
+                kind: 'instance',
+                id: '${i['id']}',
+                name: '${i['name'] ?? i['id']}',
+                archived: true,
+              ),
+            ),
+        ],
+      ),
+    ];
+  }
 
   Widget _gymCard(BuildContext context, _GymData d, Map<String, Object?> g) {
     final gym = g['gym']! as Map<String, Object?>;
@@ -214,30 +280,49 @@ final class GymsScreen extends StatelessWidget {
   ) {
     final f = Fmt.of(context);
     final preferred = (at(gym, ['gym', 'preferred']) as Map?) ?? const {};
-    final list = rows.toList()
-      ..sort(
-        (a, b) => '${at(a, ['instance', 'name']) ?? at(a, ['instance', 'id'])}'
-            .compareTo(
-              '${at(b, ['instance', 'name']) ?? at(b, ['instance', 'id'])}',
-            ),
-      );
+    final list =
+        rows
+            .where(
+              (r) => !d.archivedInstances.contains(at(r, ['instance', 'id'])),
+            )
+            .toList()
+          ..sort(
+            (
+              a,
+              b,
+            ) => '${at(a, ['instance', 'name']) ?? at(a, ['instance', 'id'])}'
+                .compareTo(
+                  '${at(b, ['instance', 'name']) ?? at(b, ['instance', 'id'])}',
+                ),
+          );
     return SectionCard(
       title: title,
       trailing: gym == null
           ? null
-          : IconButton(
-              tooltip: S.of(context).editGym,
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => showModalBottomSheet<void>(
-                context: context,
-                isScrollControlled: true,
-                builder: (_) => GymSheet(
-                  existing: gym,
-                  taken: [
-                    for (final x in d.gyms) '${at(x, ['gym', 'id'])}',
-                  ],
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: S.of(context).editGym,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => GymSheet(
+                      existing: gym,
+                      taken: [
+                        for (final x in d.gyms) '${at(x, ['gym', 'id'])}',
+                      ],
+                    ),
+                  ),
                 ),
-              ),
+                CatalogRecordMenu(
+                  kind: 'gym',
+                  id: '${at(gym, ['gym', 'id'])}',
+                  name: title,
+                  archived: false,
+                ),
+              ],
             ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -260,7 +345,18 @@ final class GymsScreen extends StatelessWidget {
                     loadingSummary(f, i),
                   ].join(' · '),
                 ),
-                trailing: isPreferred ? Pill(S.of(context).preferred) : null,
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (isPreferred) Pill(S.of(context).preferred),
+                    CatalogRecordMenu(
+                      kind: 'instance',
+                      id: '${i['id']}',
+                      name: '${i['name'] ?? eq?['name'] ?? i['id']}',
+                      archived: false,
+                    ),
+                  ],
+                ),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => InstanceScreen(instanceId: '${i['id']}'),

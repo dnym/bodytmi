@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'l10n/strings.dart';
 import 'theme.dart';
 
 /// A titled card section (design A).
@@ -438,4 +439,81 @@ final class _BarPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BarPainter old) =>
       old.values != values || old.color != color;
+}
+
+/// Asks before deleting something for good; true when confirmed. [action]
+/// labels the red button (default "Delete for good").
+Future<bool> confirmDeleteForGood(
+  BuildContext context, {
+  required String title,
+  required String body,
+  String? action,
+}) async {
+  final s = S.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(title),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(s.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(action ?? s.deleteForGood),
+            ),
+          ],
+        ),
+      ) ==
+      true;
+}
+
+/// What to do with something that has history: keep it archived, or
+/// delete it together with that history.
+enum ArchiveOrDelete { archive, delete }
+
+/// Offers Archive (keeps history) next to a red delete button labelled
+/// [deleteLabel] (none when null); [canArchive] false hides Archive.
+/// Null on cancel.
+Future<ArchiveOrDelete?> askArchiveOrDelete(
+  BuildContext context, {
+  required String title,
+  required String body,
+  String? deleteLabel,
+  bool canArchive = true,
+}) {
+  final s = S.of(context);
+  return showDialog<ArchiveOrDelete>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: Text(body),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        if (canArchive)
+          TextButton(
+            onPressed: () => Navigator.pop(context, ArchiveOrDelete.archive),
+            child: Text(s.archiveWorkout),
+          ),
+        if (deleteLabel != null)
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, ArchiveOrDelete.delete),
+            child: Text(deleteLabel),
+          ),
+      ],
+    ),
+  );
 }

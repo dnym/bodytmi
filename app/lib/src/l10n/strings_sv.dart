@@ -2171,4 +2171,45 @@ final class StringsSv extends S {
       'Försöket och dess slutsats tas bort för gott. Datan det jämförde finns kvar. Avsluta försöket med en slutsats om du vill behålla det.';
   String get deleteReviewBody =>
       'Den sparade utvärderingen tas bort. Datan den visar finns kvar.';
+  String get deleteThisWorkout => 'Ta bort passet';
+  String get discardWorkout => 'Släng passet';
+  String get deleteSessionBody =>
+      'Passet och allt som loggats i det tas bort för gott. Var det den senaste dagen i ett program kommer dagen tillbaka; en tidigare programdag räknas som hoppad över.';
+  String get discardSessionBody =>
+      'Inget som loggats i passet sparas. Är det en programdag ligger dagen kvar som nästa.';
+  String get deleteImportedBody =>
+      'Det importerade passet tas bort för gott. Importerar du samma fil igen kommer det tillbaka.';
+
+  // Archiving and deleting foods.
+  String get archivedFoodsNote =>
+      'Dolda i livsmedelssökningen; dagboksposter och recept som använder dem behåller dem.';
+  String deleteFoodTitle(String name) => 'Ta bort $name?';
+  String get deleteFoodUnusedBody =>
+      'Det finns inte i dagboken och används inte i något recept, så det tas bort för gott.';
+  String foodLoggedBody(int n) =>
+      'Det finns i $n ${n == 1 ? 'dagbokspost' : 'dagboksposter'}. Arkivera det för att dölja det och behålla dagboken, eller ta bort det för gott tillsammans med ${n == 1 ? 'den posten' : 'de posterna'}.';
+  String get deleteWithEntries => 'Ta bort med poster';
+  String foodInRecipes(String names) =>
+      'Det används i $names och kan bara arkiveras. Ta först bort det ur de recepten om du vill ta bort det.';
+
+  // Archiving and deleting catalog records.
+  String get unusedRecordBody =>
+      'Inget använder det, så det tas bort för gott.';
+  String recordInUseBody(String reason) =>
+      'Det används fortfarande och kan bara arkiveras: det döljs i listor och val, medan allt som använder det behåller det.\n\n$reason';
+  String get archivedEquipmentNote =>
+      'Dolda i listor och val; pass som använde dem behåller dem.';
+
+  // Archiving and deleting practices.
+  String practiceLoggedBody(int n) =>
+      'Den har $n ${n == 1 ? 'loggat pass' : 'loggade pass'}. Arkivera den för att dölja den och behålla dem, eller ta bort den för gott tillsammans med ${n == 1 ? 'det passet' : 'de passen'}.';
+  String get deleteWithSessions => 'Ta bort med pass';
+  String practiceUsedBy(String names) =>
+      'Den nämns av $names och kan bara arkiveras.';
+  String get practiceSessionRunning =>
+      'Ett pass av den här övningen pågår; avsluta eller avbryt det först.';
+  String get deletePracticeSessionBody =>
+      'Det loggade passet tas bort för gott.';
+  String get archivedPracticesNote =>
+      'Dolda i listan; deras loggade pass finns kvar.';
 }

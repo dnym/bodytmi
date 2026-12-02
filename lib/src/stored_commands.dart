@@ -50,6 +50,7 @@ const storedCommandNames = [
   'store archived',
   'store usage',
   'store delete',
+  'store delete-session',
   'program archive',
   'program unarchive',
   'program archived',
@@ -424,6 +425,7 @@ Future<Map<String, Object?>> executeStored(
     'store archived' => <String>{},
     'store usage' => {'templateId'},
     'store delete' => {'templateId', 'confirm', 'withHistory'},
+    'store delete-session' => {'id', 'expectedVersion', 'confirm'},
     'program archive' => {'programId', 'at'},
     'program unarchive' => {'programId'},
     'program archived' => <String>{},
@@ -2497,6 +2499,16 @@ Future<Map<String, Object?>> executeStored(
             withHistory: flag('withHistory'),
           )).toJson(),
         };
+      case 'store delete-session':
+        final version = request['expectedVersion'];
+        if (version is! int || version < 1)
+          invalid('expectedVersion must be an integer >= 1.');
+        data = await deleteSession(
+          store,
+          identifier(request, 'id'),
+          expectedVersion: version,
+          confirm: flag('confirm'),
+        );
       case 'program archive':
         final programs = ProgramArchiveService(store);
         final id = identifier(request, 'programId');

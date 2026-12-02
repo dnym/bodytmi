@@ -1513,6 +1513,32 @@ abstract class S {
   String get deleteRoutineBody;
   String get deleteTrialBody;
   String get deleteReviewBody;
+  String get deleteThisWorkout;
+  String get discardWorkout;
+  String get deleteSessionBody;
+  String get discardSessionBody;
+  String get deleteImportedBody;
+
+  // Archiving and deleting foods.
+  String get archivedFoodsNote;
+  String deleteFoodTitle(String name);
+  String get deleteFoodUnusedBody;
+  String foodLoggedBody(int n);
+  String get deleteWithEntries;
+  String foodInRecipes(String names);
+
+  // Archiving and deleting catalog records.
+  String get unusedRecordBody;
+  String recordInUseBody(String reason);
+  String get archivedEquipmentNote;
+
+  // Archiving and deleting practices.
+  String practiceLoggedBody(int n);
+  String get deleteWithSessions;
+  String practiceUsedBy(String names);
+  String get practiceSessionRunning;
+  String get deletePracticeSessionBody;
+  String get archivedPracticesNote;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

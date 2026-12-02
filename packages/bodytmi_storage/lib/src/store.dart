@@ -1016,6 +1016,14 @@ final class TrainingStore implements TrainingRepository {
   }
 
   @override
+  Future<void> deleteTimingActivity(String id) async {
+    await _db.customStatement('DELETE FROM timing_activities WHERE id = ?', [
+      id,
+    ]);
+    _cache.clear();
+  }
+
+  @override
   Future<void> saveTimingActivity(TimingActivity timer) async {
     await _db
         .into(_db.timingActivities)
@@ -1082,33 +1090,79 @@ final class TrainingStore implements TrainingRepository {
     final sessions = await (_db.select(
       _db.sessions,
     )..where((t) => t.templateId.equals(templateId))).get();
-    Future<void> run(String sql, Object? arg) =>
-        _db.customStatement(sql, [arg]);
     for (final r in await progressionReconciliations()) {
       if (r.templateId == templateId)
-        await run('DELETE FROM progression_reconciliations WHERE id = ?', r.id);
+        await _db.customStatement(
+          'DELETE FROM progression_reconciliations WHERE id = ?',
+          [r.id],
+        );
     }
     for (final s in sessions) {
-      for (final table in const [
-        'finalizations',
-        'progression_decisions',
-        'session_programs',
-        'window_checkpoints',
-        'workout_executions',
-        'timing_activities',
-      ]) {
-        await run('DELETE FROM $table WHERE session_id = ?', s.id);
-      }
-      for (final table in const ['repeat_checkpoints', 'block_progressions']) {
-        await run(
-          "DELETE FROM $table WHERE json_extract(snapshot, '\$.sessionId') = ?",
-          s.id,
-        );
-      }
-      await run('DELETE FROM sessions WHERE id = ?', s.id);
+      await _deleteSessionRows(s.id);
     }
-    await run('DELETE FROM revisions WHERE template_id = ?', templateId);
+    await _db.customStatement('DELETE FROM revisions WHERE template_id = ?', [
+      templateId,
+    ]);
     _cache.clear();
+  }
+
+  static const _catalogTables = {
+    'gym': ('gym_revisions', 'gym_id'),
+    'equipment': ('equipment_revisions', 'equipment_id'),
+    'instance': ('equipment_instance_revisions', 'instance_id'),
+    'exercise': ('exercise_revisions', 'exercise_id'),
+    'implementation': ('implementation_revisions', 'implementation_id'),
+    'measure': ('measure_revisions', 'measure_id'),
+    'preset': ('progression_preset_revisions', 'preset_id'),
+    'family': ('family_revisions', 'family_id'),
+  };
+
+  (String, String) _catalogTable(String kind) =>
+      _catalogTables[kind] ?? invalid('Unknown catalog kind $kind.');
+
+  @override
+  Future<int> catalogRevisionCount(String kind, String id) async {
+    final (table, column) = _catalogTable(kind);
+    final row = await _db
+        .customSelect(
+          'SELECT COUNT(*) AS n FROM $table WHERE $column = ?',
+          variables: [Variable.withString(id)],
+        )
+        .getSingle();
+    return row.read<int>('n');
+  }
+
+  @override
+  Future<void> deleteCatalogRecord(String kind, String id) async {
+    final (table, column) = _catalogTable(kind);
+    await _db.customStatement('DELETE FROM $table WHERE $column = ?', [id]);
+    _cache.clear();
+  }
+
+  @override
+  Future<void> deleteSession(String sessionId) async {
+    await _deleteSessionRows(sessionId);
+    _cache.clear();
+  }
+
+  Future<void> _deleteSessionRows(String id) async {
+    Future<void> run(String sql) => _db.customStatement(sql, [id]);
+    for (final table in const [
+      'finalizations',
+      'progression_decisions',
+      'session_programs',
+      'window_checkpoints',
+      'workout_executions',
+      'timing_activities',
+    ]) {
+      await run('DELETE FROM $table WHERE session_id = ?');
+    }
+    for (final table in const ['repeat_checkpoints', 'block_progressions']) {
+      await run(
+        "DELETE FROM $table WHERE json_extract(snapshot, '\$.sessionId') = ?",
+      );
+    }
+    await run('DELETE FROM sessions WHERE id = ?');
   }
 
   @override
@@ -1237,6 +1291,14 @@ final class TrainingStore implements TrainingRepository {
             })(),
         ];
       });
+
+  @override
+  Future<void> deleteFood(String foodId) async {
+    await _db.customStatement('DELETE FROM food_revisions WHERE food_id = ?', [
+      foodId,
+    ]);
+    _cache.clear();
+  }
 
   @override
   Future<void> insertFoodRevision(FoodRevision revision) => _db
@@ -1650,6 +1712,13 @@ final class TrainingStore implements TrainingRepository {
         }
         return result;
       });
+
+  @override
+  Future<void> deleteProgramReceipt(String runId, int ordinal) async {
+    await (_db.delete(
+      _db.programReceipts,
+    )..where((t) => t.runId.equals(runId) & t.ordinal.equals(ordinal))).go();
+  }
 
   @override
   Future<void> insertProgramReceipt(ProgramReceipt receipt) async {

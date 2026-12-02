@@ -643,9 +643,10 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
     final lower = text.toLowerCase();
     final mine = [
       for (final f in own)
-        if (lower.isEmpty ||
-            foldDiacritics('${f['name']}'.toLowerCase())
-                .contains(foldDiacritics(lower)))
+        if (f['archived'] != true &&
+            (lower.isEmpty ||
+                foldDiacritics('${f['name']}'.toLowerCase())
+                    .contains(foldDiacritics(lower))))
           FoodChoice.own('${f['id']}', '${f['name']}'),
     ];
     var shipped = <FoodChoice>[];

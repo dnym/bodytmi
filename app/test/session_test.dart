@@ -109,6 +109,33 @@ void main() {
       await settle();
       // The run moved on to the next day.
       expect(find.text('Lower A'), findsWidgets);
+
+      // A started workout can be discarded; the day stays next.
+      await tester.tap(find.text('Start workout'));
+      await settle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(GymStartSheet),
+          matching: find.widgetWithText(FilledButton, 'Start workout'),
+        ),
+      );
+      await settle();
+      await tester.tap(find.byTooltip('Done as planned').first);
+      await settle();
+      await tester.tap(find.byTooltip('More options'));
+      await settle();
+      await tester.tap(find.text('Discard workout'));
+      await settle();
+      expect(find.textContaining('Nothing logged'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Discard workout'));
+      await settle();
+      await settle();
+      final after = await tester.runAsync(
+        () => profile.call<List<Object?>>('store history'),
+      );
+      expect(after!.cast<Map>().where((s) => s['status'] == 'active'), isEmpty);
+      expect(find.text('Lower A'), findsWidgets);
+      expect(find.text('Start workout'), findsWidgets);
     } finally {
       await tester.runAsync(() async {
         await profile.close();

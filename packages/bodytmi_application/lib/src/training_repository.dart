@@ -7,6 +7,7 @@ import 'training_archive.dart';
 import 'progression_decision.dart';
 import 'progression_anchor.dart';
 import 'progression_reconciliation.dart';
+import 'catalog_removal_service.dart';
 import 'reconciliation_receipt.dart';
 import 'lever_link.dart';
 import 'shared_lever_application.dart';
@@ -111,6 +112,7 @@ abstract interface class TrainingRepository {
   /// selected without decoding every stored clock.
   Future<List<TimingActivity>> activeTimingActivities();
   Future<void> saveTimingActivity(TimingActivity timer);
+  Future<void> deleteTimingActivity(String id);
   Future<RepeatCheckpoint?> repeatCheckpoint(String id);
   Future<List<RepeatCheckpoint>> repeatCheckpoints();
   Future<void> saveRepeatCheckpoint(RepeatCheckpoint checkpoint);
@@ -153,6 +155,9 @@ abstract interface class TrainingRepository {
   Future<List<FoodRevision>> foodRevisions({String? foodId});
   Future<void> insertFoodRevision(FoodRevision revision);
 
+  /// Deletes every revision of a food; callers check what uses it.
+  Future<void> deleteFood(String foodId);
+
   /// Diary entries with diary dates from [fromDate] (inclusive) to
   /// [untilDate] (exclusive), ordered by time then id.
   Future<List<DiaryEntry>> diaryEntries({String? fromDate, String? untilDate});
@@ -188,6 +193,7 @@ abstract interface class TrainingRepository {
   Future<void> insertSessionProgram(SessionProgramBinding binding);
   Future<List<ProgramReceipt>> programReceipts();
   Future<void> insertProgramReceipt(ProgramReceipt receipt);
+  Future<void> deleteProgramReceipt(String runId, int ordinal);
   Future<List<ProgramUpgradeReceipt>> programUpgrades();
   Future<void> insertProgramUpgrade(ProgramUpgradeReceipt receipt);
   Future<void> insertRevision(WorkoutRevision revision);
@@ -201,6 +207,18 @@ abstract interface class TrainingRepository {
   /// decisions and reconciliations, clocks, traversals, checkpoints, block
   /// decisions). The caller checks that nothing else refers to them.
   Future<void> deleteWorkout(String templateId);
+
+  /// Deletes one session and everything recorded with it (results,
+  /// finalization, program binding, clocks, traversal, checkpoints,
+  /// progression decisions). Callers check that nothing else depends on it.
+  Future<void> deleteSession(String sessionId);
+
+  /// Revisions stored for one catalog record of [kind] (gym, equipment,
+  /// instance, exercise, implementation, measure, preset or family).
+  Future<int> catalogRevisionCount(String kind, String id);
+
+  /// Deletes every revision of one catalog record; callers check use.
+  Future<void> deleteCatalogRecord(String kind, String id);
 
   /// Deletes every revision of a program; the caller checks it was never
   /// run.
@@ -400,11 +418,21 @@ final class StoredTrainingService {
     Set<String> unbound,
   ) async {
     final published = await latestGym(gym);
+    // Archived equipment is only bound when named explicitly.
+    final archived = {
+      for (final r in await repository.dietRecords(
+        kind: catalogArchiveKind('instance'),
+      ))
+        r.id,
+    }.difference(explicit.values.toSet());
     return GymBindingPlan.plan(
       definition: definition,
       gymId: gym,
       preferred: published.preferred,
-      instances: await repository.equipmentInstanceRevisions(),
+      instances: [
+        for (final r in await repository.equipmentInstanceRevisions())
+          if (!archived.contains(r.instance.id)) r,
+      ],
       explicit: explicit,
       unbound: unbound,
     );

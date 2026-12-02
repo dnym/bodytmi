@@ -129,6 +129,7 @@ import 'food_test.dart';
 import 'catalog_acceptance_test.dart';
 import 'variant_derived_plan_test.dart';
 import 'retest_test.dart';
+import 'catalog_removal_test.dart';
 import 'cycle_restart_test.dart';
 import 'quantity_test.dart';
 import 'workflow_test.dart';
@@ -161,6 +162,7 @@ Future<void> main() async {
   catalogTests();
   catalogAdoptionTests();
   equipmentTests();
+  catalogRemovalTests();
   plateMathTests();
   loadConventionTests();
   loadContextTests();

@@ -178,29 +178,12 @@ Future<void> deleteForGood(
   String name,
   String body,
 ) async {
-  final s = S.of(context);
-  final yes = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(s.deleteItemTitle(name)),
-      content: Text(body),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(s.cancel),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.error,
-            foregroundColor: Theme.of(context).colorScheme.onError,
-          ),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(s.deleteForGood),
-        ),
-      ],
-    ),
+  final yes = await confirmDeleteForGood(
+    context,
+    title: S.of(context).deleteItemTitle(name),
+    body: body,
   );
-  if (yes != true || !context.mounted) return;
+  if (!yes || !context.mounted) return;
   await _guarded(
     context,
     (p) => p.write<Object?>('$kind delete', {

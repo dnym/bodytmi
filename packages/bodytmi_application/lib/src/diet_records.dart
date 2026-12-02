@@ -1,7 +1,9 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'catalog_removal_service.dart';
 import 'csv_import_service.dart';
 import 'diary_service.dart';
 import 'diet_service.dart';
+import 'food_archive_service.dart';
 import 'planning_service.dart';
 import 'practice_service.dart';
 import 'sleep_service.dart';
@@ -50,6 +52,7 @@ final Map<String, _Decoder> _decoders = {
     return (r.practice.id, r.number);
   },
   practiceSessionKind: (s) => (PracticeSession.fromJson(s).id, 1),
+  practiceArchiveKind: decodePracticeArchive,
   sleepDayKind: (s) {
     final m = SleepDayMark.fromJson(s);
     return (sleepMarkId(m.date), 1);
@@ -58,6 +61,9 @@ final Map<String, _Decoder> _decoders = {
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,
   workoutArchiveKind: decodeWorkoutArchive,
+  foodArchiveKind: decodeFoodArchive,
+  for (final kind in removableCatalogKinds)
+    catalogArchiveKind(kind): decodeCatalogArchive,
   programArchiveKind: decodeProgramArchive,
   trainingMaxKind: decodeTrainingMaxEntry,
   'maintenance-method': (s) {

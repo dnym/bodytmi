@@ -1,11 +1,19 @@
+import 'dart:convert';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'canonical_json.dart';
+import 'catalog_removal_service.dart' show decodeCatalogArchive;
 import 'timing_service.dart';
 import 'training_repository.dart';
 
 const practiceKind = 'practice';
 const practiceSessionKind = 'practice-session';
+
+/// Diet-record kind hiding a practice from lists; its sessions stay.
+const practiceArchiveKind = 'practice-archive';
+(String, int) decodePracticeArchive(Map<String, Object?> s) =>
+    decodeCatalogArchive(s);
 
 /// Archive and backup check of practices, their sessions and clocks.
 void validatePracticeRecords(
@@ -252,5 +260,122 @@ final class PracticeService {
     });
     await _save(next);
     return next;
+  });
+
+  // Archive and deletion (delete for good, or keep history).
+
+  /// What names [practiceId] outside its own sessions: routines, goals,
+  /// trials and saved reviews.
+  Future<List<String>> _namedBy(String practiceId) async {
+    final needle = '"practiceId":${jsonEncode(practiceId)}';
+    return [
+      for (final kind in const ['routine', 'goal', 'trial', 'saved-review'])
+        for (final r in await repository.dietRecords(kind: kind))
+          if (jsonEncode(r.snapshot).contains(needle)) '$kind ${r.id}',
+    ]..sort();
+  }
+
+  Future<Map<String, Object?>> usage(String practiceId) async {
+    final p = await revision(practiceId);
+    final logged = [
+      for (final s in await sessions())
+        if (s.practiceId == practiceId) s,
+    ];
+    final namedBy = await _namedBy(practiceId);
+    final active = logged.any((s) => s.status == 'active');
+    return {
+      'practiceId': practiceId,
+      'name': p.practice.json['name'],
+      'sessions': logged.length,
+      'activeSession': active,
+      'usedBy': namedBy,
+      'archived': (await repository.dietRecords(
+        kind: practiceArchiveKind,
+      )).any((r) => r.id == practiceId),
+      'canDelete': logged.isEmpty && namedBy.isEmpty,
+      'canDeleteWithHistory': !active && namedBy.isEmpty,
+    };
+  }
+
+  Future<List<String>> archivedIds() async => [
+    for (final r in await repository.dietRecords(kind: practiceArchiveKind))
+      r.id,
+  ];
+
+  Future<Map<String, Object?>> archive(String practiceId, DateTime at) =>
+      repository.transaction(() async {
+        await revision(practiceId);
+        if (!(await archivedIds()).contains(practiceId))
+          await repository.saveDietRecord(
+            DietRecord(practiceArchiveKind, practiceId, 1, {
+              'id': practiceId,
+              'archivedAt': formatInstant(at, at.timeZoneOffset.inMinutes),
+            }),
+          );
+        return usage(practiceId);
+      });
+
+  Future<Map<String, Object?>> unarchive(String practiceId) =>
+      repository.transaction(() async {
+        await revision(practiceId);
+        await repository.deleteDietRecord(practiceArchiveKind, practiceId);
+        return usage(practiceId);
+      });
+
+  /// Deletes every revision of the practice. Logged sessions need
+  /// [withHistory], which deletes them and their clocks too; a running
+  /// session must be ended or abandoned first, and a practice a routine,
+  /// goal, trial or review names can only be archived.
+  Future<Map<String, Object?>> deletePractice(
+    String practiceId, {
+    required bool confirm,
+    bool withHistory = false,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a practice requires confirm:true.');
+    final u = await usage(practiceId);
+    final usedBy = u['usedBy']! as List;
+    if (usedBy.isNotEmpty)
+      throw BodyTmiException(
+        'conflict',
+        'Practice $practiceId is used by ${usedBy.join(', ')}; archive it '
+            'instead.',
+      );
+    if (u['activeSession'] == true)
+      throw BodyTmiException(
+        'conflict',
+        'Practice $practiceId has a session in progress; end or abandon it '
+            'first.',
+      );
+    if ((u['sessions']! as int) > 0 && !withHistory)
+      throw BodyTmiException(
+        'conflict',
+        'Practice $practiceId has ${u['sessions']} sessions; archive it, or '
+            'delete it with its history (withHistory:true).',
+      );
+    for (final s in await sessions()) {
+      if (s.practiceId == practiceId) await _deleteSession(s);
+    }
+    await repository.deleteDietRecord(practiceKind, practiceId);
+    await repository.deleteDietRecord(practiceArchiveKind, practiceId);
+    return u;
+  });
+
+  Future<void> _deleteSession(PracticeSession s) async {
+    if (s.clockId != null) await repository.deleteTimingActivity(s.clockId!);
+    await repository.deleteDietRecord(practiceSessionKind, s.id);
+  }
+
+  /// Deletes one practice session (any status) and its clock.
+  Future<Map<String, Object?>> deleteSession(
+    String id,
+    int expectedVersion, {
+    required bool confirm,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a practice session requires confirm:true.');
+    final s = await session(id);
+    if (s.version != expectedVersion)
+      throw const BodyTmiException('conflict', 'Practice session changed.');
+    await _deleteSession(s);
+    return {'deleted': id, 'practiceId': s.practiceId, 'status': s.status};
   });
 }

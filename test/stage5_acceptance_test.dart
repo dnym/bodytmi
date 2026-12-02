@@ -217,6 +217,57 @@ void stage5AcceptanceTests() {
         'after': {'calm': 12},
       }, 2);
 
+      // A practice can be archived, or deleted (with its sessions).
+      await ok('practice define', {
+        'practice': {'id': 'scratch', 'name': 'Scratch', 'kind': 'other'},
+        'expectedRevision': 0,
+      });
+      for (final id in ['scratch-1', 'scratch-2'])
+        await ok('practice log', {
+          'id': id,
+          'practiceId': 'scratch',
+          'at': '2026-11-18T23:00:00+01:00',
+          'milliseconds': 60000,
+        });
+      await fails('practice delete-session', {
+        'id': 'scratch-1',
+        'expectedVersion': 1,
+      }, 2);
+      equal(
+        (await ok('practice delete-session', {
+          'id': 'scratch-1',
+          'expectedVersion': 1,
+          'confirm': true,
+        }))['deleted'],
+        'scratch-1',
+      );
+      final scratch = await ok('practice usage', {'practiceId': 'scratch'});
+      equal(scratch['sessions'], 1);
+      equal(scratch['canDelete'], false);
+      await fails('practice delete', {
+        'practiceId': 'scratch',
+        'confirm': true,
+      }, 5);
+      await ok('practice archive', {
+        'practiceId': 'scratch',
+        'at': '2026-11-18T23:30:00+01:00',
+      });
+      final practiceRows = (await ok('practice list', {}))['list']! as List;
+      equal(
+        practiceRows.cast<Map<String, Object?>>().firstWhere(
+          (p) => (p['practice'] as Map)['id'] == 'scratch',
+        )['archived'],
+        true,
+      );
+      await ok('practice delete', {
+        'practiceId': 'scratch',
+        'confirm': true,
+        'withHistory': true,
+      });
+      await fails('practice usage', {'practiceId': 'scratch'}, 3);
+      await fails('practice session', {'id': 'scratch-2'}, 3);
+      equal(((await ok('practice archived', {}))['list']! as List).length, 0);
+
       // 3. A walk counts toward two categories (routines), once each.
       await ok('activity record', {
         'activity': {

@@ -648,6 +648,26 @@ final class ProgramRun {
     );
   }
 
+  /// This run one day back, after the latest completed day's session was
+  /// deleted: that day comes up again. A finished finite run reopens.
+  ProgramRun rewound() {
+    final next = cursor - 1;
+    return ProgramRun(
+      id: id,
+      program: program,
+      startedAt: startedAt,
+      startOffsetMinutes: startOffsetMinutes,
+      loop: loop,
+      cursor: next,
+      contentVersion: contentVersion + 1,
+      status: _statusAt(positionAt(next), status),
+      jumps: jumps,
+      gymId: gymId,
+      endedAt: endedAt,
+      endOffsetMinutes: endOffsetMinutes,
+    );
+  }
+
   /// This run moved by [jump] (at the current cursor). Jumping back into a
   /// finished finite run reopens it.
   ProgramRun withJump(RunJump jump) {

@@ -94,7 +94,8 @@ final class PracticesScreen extends StatelessWidget {
                   ],
                 ),
               ),
-            for (final r in d.practices) _PracticeCard(revision: r, now: _now),
+            for (final r in d.practices)
+              if (r['archived'] != true) _PracticeCard(revision: r, now: _now),
             if (!hasBox)
               SectionCard(
                 title: S.of(context).boxBreathing,
@@ -149,17 +150,79 @@ final class PracticesScreen extends StatelessWidget {
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                if (s['status'] != 'active')
+                                  PopupMenuButton<String>(
+                                    tooltip: f.s.moreOptions,
+                                    onSelected: (_) =>
+                                        _deleteSession(context, s, d.practices),
+                                    itemBuilder: (_) => [
+                                      PopupMenuItem(
+                                        value: 'delete',
+                                        child: Text(f.s.deleteWorkout),
+                                      ),
+                                    ],
+                                  ),
                               ],
                             ),
                           ),
                       ],
                     ),
             ),
+            if (d.practices.any((r) => r['archived'] == true))
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(
+                  f.s.archivedItems(
+                    d.practices.where((r) => r['archived'] == true).length,
+                  ),
+                ),
+                children: [
+                  Muted(f.s.archivedPracticesNote),
+                  for (final r in d.practices)
+                    if (r['archived'] == true)
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          _practiceName(
+                            f.s,
+                            r['practice']! as Map<String, Object?>,
+                          ),
+                        ),
+                        trailing: PracticeMenu(
+                          practice: r['practice']! as Map<String, Object?>,
+                          archived: true,
+                        ),
+                      ),
+                ],
+              ),
           ],
         );
       },
     ),
   );
+
+  static Future<void> _deleteSession(
+    BuildContext context,
+    Map<String, Object?> session,
+    List<Map<String, Object?>> practices,
+  ) async {
+    final s = S.of(context);
+    if (!await confirmDeleteForGood(
+          context,
+          title: s.deleteItemTitle(
+            _name(s, practices, '${at(session, ['practice', 'id'])}'),
+          ),
+          body: s.deletePracticeSessionBody,
+        ) ||
+        !context.mounted) {
+      return;
+    }
+    await _practiceWrite(context, 'practice delete-session', {
+      'id': session['id'],
+      'expectedVersion': session['version'],
+      'confirm': true,
+    });
+  }
 
   static String _name(S s, List<Map<String, Object?>> practices, String id) {
     for (final p in practices) {
@@ -168,6 +231,101 @@ final class PracticesScreen extends StatelessWidget {
       }
     }
     return id;
+  }
+}
+
+Future<void> _practiceWrite(
+  BuildContext context,
+  String command,
+  Map<String, Object?> fields,
+) async {
+  try {
+    await ProfileScope.of(context).write<Object?>(command, fields);
+  } on BodyTmiException catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}
+
+/// ⋮ menu of a practice: archive or restore, and delete (for good, or with
+/// its sessions; a practice that routines or goals name is archived only).
+final class PracticeMenu extends StatelessWidget {
+  const PracticeMenu({
+    super.key,
+    required this.practice,
+    required this.archived,
+  });
+  final Map<String, Object?> practice;
+  final bool archived;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final id = practice['id'];
+    Future<void> archive() => _practiceWrite(context, 'practice archive', {
+      'practiceId': id,
+      'at': isoInstant(DateTime.now()),
+    });
+    return PopupMenuButton<String>(
+      tooltip: s.moreOptions,
+      onSelected: (v) async {
+        if (v == 'archive') return archive();
+        if (v == 'restore') {
+          return _practiceWrite(context, 'practice unarchive', {
+            'practiceId': id,
+          });
+        }
+        final u = await ProfileScope.of(context)
+            .call<Map<String, Object?>>('practice usage', {'practiceId': id});
+        if (!context.mounted) return;
+        final name = _practiceName(s, practice);
+        final usedBy = (u['usedBy'] as List?) ?? const [];
+        if (u['activeSession'] == true) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(s.practiceSessionRunning)));
+          return;
+        }
+        if (u['canDelete'] == true) {
+          if (await confirmDeleteForGood(
+                context,
+                title: s.deleteItemTitle(name),
+                body: s.unusedRecordBody,
+              ) &&
+              context.mounted) {
+            await _practiceWrite(context, 'practice delete', {
+              'practiceId': id,
+              'confirm': true,
+            });
+          }
+          return;
+        }
+        final choice = await askArchiveOrDelete(
+          context,
+          title: s.deleteItemTitle(name),
+          body: usedBy.isNotEmpty
+              ? s.practiceUsedBy(usedBy.join(', '))
+              : s.practiceLoggedBody(u['sessions'] as int? ?? 0),
+          deleteLabel: usedBy.isNotEmpty ? null : s.deleteWithSessions,
+          canArchive: !archived,
+        );
+        if (!context.mounted || choice == null) return;
+        if (choice == ArchiveOrDelete.archive) return archive();
+        await _practiceWrite(context, 'practice delete', {
+          'practiceId': id,
+          'confirm': true,
+          'withHistory': true,
+        });
+      },
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: archived ? 'restore' : 'archive',
+          child: Text(archived ? s.restoreWorkout : s.archiveWorkout),
+        ),
+        PopupMenuItem(value: 'delete', child: Text(s.deleteWorkout)),
+      ],
+    );
   }
 }
 
@@ -198,6 +356,7 @@ final class _PracticeCard extends StatelessWidget {
     ];
     return SectionCard(
       title: f.s.practiceKind('${practice['kind'] ?? 'practice'}'),
+      trailing: PracticeMenu(practice: practice, archived: false),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

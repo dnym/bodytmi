@@ -87,9 +87,13 @@ final class _GymStartSheetState extends State<GymStartSheet> {
     final profile = ProfileScope.of(context);
     () async {
       final latest = <String, Map<String, Object?>>{};
+      final archived = {
+        for (final id in await profile.call<List<Object?>>('gym archived'))
+          '$id',
+      };
       for (final r in await profile.call<List<Object?>>('gym list')) {
         final g = (r! as Map)['gym']! as Map<String, Object?>;
-        latest['${g['id']}'] = g;
+        if (!archived.contains(g['id'])) latest['${g['id']}'] = g;
       }
       final instances = <String, String>{};
       for (final r in await profile.call<List<Object?>>('instance list')) {

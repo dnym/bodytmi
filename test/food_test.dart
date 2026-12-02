@@ -575,4 +575,84 @@ void foodTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test(
+    'foods archive, delete when unused, or with their diary entries',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('bodytmi-food-del-');
+      final store = await TrainingStore.open('${dir.path}/db.sqlite');
+      try {
+        final foods = FoodService(store);
+        final diary = DiaryService(store);
+        final archive = FoodArchiveService(store);
+        Future<String> code(Future<Object?> Function() f) async {
+          try {
+            await f();
+          } on BodyTmiException catch (e) {
+            return e.code;
+          }
+          return 'ok';
+        }
+
+        await foods.publish(_base('oats', {'energy': _q('370', 'kcal')}), 0);
+        await foods.publish(_base('milk', {'energy': _q('64', 'kcal')}), 0);
+        await foods.publish(_base('test', {'energy': _q('1', 'kcal')}), 0);
+        await foods.publish(
+          Food.fromJson({
+            'id': 'porridge',
+            'name': 'porridge',
+            'kind': 'composite',
+            'components': [
+              {
+                'food': {'id': 'oats', 'revision': 1},
+                'amount': _q('60', 'g'),
+              },
+            ],
+          }),
+          0,
+        );
+        await diary.add({
+          'id': 'e1',
+          'at': '2026-11-17T08:00:00+01:00',
+          'food': {'id': 'milk'},
+          'amount': _q('200', 'g'),
+        });
+        // Unused: gone for good.
+        equal((await archive.usage('test'))['canDelete'], true);
+        equal(
+          await code(() => archive.delete('test', confirm: false)),
+          'validation',
+        );
+        await archive.delete('test', confirm: true);
+        equal(await code(() => foods.revision('test')), 'not_found');
+        // Used by a recipe: archive only.
+        jsonEqual((await archive.usage('oats'))['recipes'], ['porridge']);
+        equal(
+          await code(
+            () => archive.delete('oats', confirm: true, withHistory: true),
+          ),
+          'conflict',
+        );
+        await archive.archive('oats', DateTime.utc(2026, 11, 18));
+        check((await archive.usage('oats'))['archived'] == true);
+        jsonEqual(await archive.archivedIds(), ['oats']);
+        await archive.unarchive('oats');
+        jsonEqual(await archive.archivedIds(), <String>[]);
+        // Logged: needs withHistory, which takes the entries too.
+        equal((await archive.usage('milk'))['diaryEntries'], 1);
+        equal(
+          await code(() => archive.delete('milk', confirm: true)),
+          'conflict',
+        );
+        await archive.archive('milk', DateTime.utc(2026, 11, 18));
+        await archive.delete('milk', confirm: true, withHistory: true);
+        check(await store.diaryEntry('e1') == null);
+        jsonEqual(await archive.archivedIds(), <String>[]);
+        await StoredTrainingService(store).exportArchive();
+      } finally {
+        await store.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
 }

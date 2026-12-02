@@ -19,6 +19,12 @@ const dailyCommandNames = [
   'practice log',
   'practice session',
   'practice sessions',
+  'practice usage',
+  'practice archive',
+  'practice unarchive',
+  'practice archived',
+  'practice delete',
+  'practice delete-session',
   'activity record',
   'activity update',
   'activity delete',
@@ -70,6 +76,11 @@ Future<Map<String, Object?>> executeDaily(
     },
     'practice session' => {'id'},
     'practice sessions' => {'from', 'until'},
+    'practice usage' || 'practice unarchive' => {'practiceId'},
+    'practice archive' => {'practiceId', 'at'},
+    'practice archived' => <String>{},
+    'practice delete' => {'practiceId', 'confirm', 'withHistory'},
+    'practice delete-session' => {'id', 'expectedVersion', 'confirm'},
     'activity record' => {'activity'},
     'activity update' => {'id', 'expectedVersion', 'activity'},
     'activity delete' => {'id', 'expectedVersion', 'confirm'},
@@ -160,7 +171,45 @@ Future<Map<String, Object?>> executeDaily(
           if ((latest[r.practice.id]?.number ?? 0) < r.number)
             latest[r.practice.id] = r;
         }
-        return ok([for (final r in latest.values) r.toJson()]);
+        final archivedPractices = (await practices.archivedIds()).toSet();
+        return ok([
+          for (final r in latest.values)
+            {
+              ...r.toJson(),
+              if (archivedPractices.contains(r.practice.id)) 'archived': true,
+            },
+        ]);
+      case 'practice usage':
+        return ok(await practices.usage(identifier(request, 'practiceId')));
+      case 'practice archive':
+        return ok(
+          await practices.archive(
+            identifier(request, 'practiceId'),
+            parseInstant(request['at'], 'at'),
+          ),
+        );
+      case 'practice unarchive':
+        return ok(await practices.unarchive(identifier(request, 'practiceId')));
+      case 'practice archived':
+        return ok(await practices.archivedIds());
+      case 'practice delete':
+        final withHistory = request['withHistory'] ?? false;
+        if (withHistory is! bool) invalid('withHistory is a boolean.');
+        return ok({
+          'deleted': await practices.deletePractice(
+            identifier(request, 'practiceId'),
+            confirm: request['confirm'] == true,
+            withHistory: withHistory,
+          ),
+        });
+      case 'practice delete-session':
+        return ok(
+          await practices.deleteSession(
+            identifier(request, 'id'),
+            integer('expectedVersion'),
+            confirm: request['confirm'] == true,
+          ),
+        );
       case 'practice start':
         final started = await practices.start(
           id: identifier(request, 'id'),

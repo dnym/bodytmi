@@ -483,9 +483,16 @@ final class _OtherEquipmentSheetState extends State<OtherEquipmentSheet> {
     final profile = ProfileScope.of(context);
     () async {
       final latest = <String, Map<String, Object?>>{};
+      final archived = {
+        for (final id in await profile.call<List<Object?>>('instance archived'))
+          '$id',
+      };
       for (final r in await profile.call<List<Object?>>('instance list')) {
         final i = (r! as Map)['instance']! as Map<String, Object?>;
-        if (i['equipmentId'] == widget.equipmentId) latest['${i['id']}'] = i;
+        if (i['equipmentId'] == widget.equipmentId &&
+            !archived.contains(i['id'])) {
+          latest['${i['id']}'] = i;
+        }
       }
       final names = <String, String>{
         for (final r in await profile.call<List<Object?>>('gym list'))

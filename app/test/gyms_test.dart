@@ -4,6 +4,8 @@ import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/gyms.dart';
 import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/removal.dart';
+import 'package:bodytmi_app/src/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -208,6 +210,54 @@ void main() {
       expect(added['equipmentId'], 'kettlebell');
       expect(added['gym'], 'city-gym');
       expect(added.containsKey('loading') || added.containsKey('scale'), false);
+
+      // The empty new gym deletes for good.
+      Finder menuIn(Finder of) =>
+          find.descendant(of: of, matching: find.byType(CatalogRecordMenu));
+      await tester.tap(
+        menuIn(
+          find.ancestor(
+            of: find.text('WORK GYM'),
+            matching: find.byType(SectionCard),
+          ),
+        ).first,
+      );
+      await settle();
+      await tester.tap(find.text('Delete').last);
+      await waitFor(
+        tester,
+        find.text('Nothing uses it, so it is removed for good.'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+      for (
+        var i = 0;
+        i < 100 && find.text('WORK GYM').evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('WORK GYM'), findsNothing);
+      expect(
+        (await rows('gym list'))
+            .any((r) => (r['gym'] as Map)['name'] == 'Work gym'),
+        false,
+      );
+
+      // Bar 2 is the city gym's preferred bar: archive only, then folded.
+      await tester.tap(menuIn(find.widgetWithText(ListTile, 'Bar 2')).first);
+      await settle();
+      await tester.tap(find.text('Delete').last);
+      await waitFor(tester, find.textContaining('can only be archived'));
+      await tester.tap(find.widgetWithText(TextButton, 'Archive'));
+      await waitFor(tester, find.text('Archived (1)'));
+      expect(find.text('Bar 2'), findsNothing);
+      expect(
+        await pumped(profile.call<List<Object?>>('instance archived')),
+        isNotEmpty,
+      );
     } finally {
       await pumped(profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));

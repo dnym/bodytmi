@@ -2088,4 +2088,44 @@ final class StringsEn extends S {
       'The trial and its conclusion are removed for good. The data it compared stays. To keep it, conclude it instead.';
   String get deleteReviewBody =>
       'The saved review is removed. The data it shows stays.';
+  String get deleteThisWorkout => 'Delete this workout';
+  String get discardWorkout => 'Discard workout';
+  String get deleteSessionBody =>
+      'The workout and everything logged in it are removed for good. If it was the latest day of a program, that day comes up again; an earlier program day counts as skipped.';
+  String get discardSessionBody =>
+      'Nothing logged in this workout is kept. If it is a program day, that day stays next.';
+  String get deleteImportedBody =>
+      'The imported workout is removed for good. Importing the same file again brings it back.';
+
+  // Archiving and deleting foods.
+  String get archivedFoodsNote =>
+      'Hidden from food search; diary entries and recipes that use them keep them.';
+  String deleteFoodTitle(String name) => 'Delete $name?';
+  String get deleteFoodUnusedBody =>
+      'It is not logged in the diary or used in a recipe, so it is removed for good.';
+  String foodLoggedBody(int n) =>
+      'It is logged in $n diary ${n == 1 ? 'entry' : 'entries'}. Archive it to hide it and keep the diary, or delete it for good together with ${n == 1 ? 'that entry' : 'those entries'}.';
+  String get deleteWithEntries => 'Delete with entries';
+  String foodInRecipes(String names) =>
+      'It is used in $names, so it can only be archived. To delete it, take it out of those recipes first.';
+
+  // Archiving and deleting catalog records.
+  String get unusedRecordBody => 'Nothing uses it, so it is removed for good.';
+  String recordInUseBody(String reason) =>
+      'It is still in use, so it can only be archived: hidden from lists and pickers, while everything that uses it keeps it.\n\n$reason';
+  String get archivedEquipmentNote =>
+      'Hidden from lists and pickers; workouts that used them keep them.';
+
+  // Archiving and deleting practices.
+  String practiceLoggedBody(int n) =>
+      'It has $n logged ${n == 1 ? 'session' : 'sessions'}. Archive it to hide it and keep them, or delete it for good together with ${n == 1 ? 'that session' : 'those sessions'}.';
+  String get deleteWithSessions => 'Delete with sessions';
+  String practiceUsedBy(String names) =>
+      'It is named by $names, so it can only be archived.';
+  String get practiceSessionRunning =>
+      'A session of this practice is in progress; end or abandon it first.';
+  String get deletePracticeSessionBody =>
+      'This logged session is removed for good.';
+  String get archivedPracticesNote =>
+      'Hidden from this list; their logged sessions stay.';
 }

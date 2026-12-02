@@ -1,3 +1,4 @@
+import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
@@ -46,7 +47,45 @@ final class ImportedSessionScreen extends StatelessWidget {
       final finished = DateTime.tryParse('${s['finishedAt']}');
       final day = '${s['startedAt'] ?? s['date'] ?? ''}';
       return Scaffold(
-        appBar: AppBar(title: Text('${s['name'] ?? f.s.importedWorkout}')),
+        appBar: AppBar(
+          title: Text('${s['name'] ?? f.s.importedWorkout}'),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: f.s.moreOptions,
+              onSelected: (_) async {
+                if (!await confirmDeleteForGood(
+                      context,
+                      title: f.s.deleteThisWorkout,
+                      body: f.s.deleteImportedBody,
+                    ) ||
+                    !context.mounted) {
+                  return;
+                }
+                try {
+                  await ProfileScope.of(context)
+                      .write<Object?>('import delete', {
+                        'namespace': namespace,
+                        'sourceId': sourceId,
+                        'expectedVersion': r['contentVersion'],
+                        'confirm': true,
+                      });
+                  if (context.mounted) Navigator.pop(context);
+                } on BodyTmiException catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context)
+                        .showSnackBar(SnackBar(content: Text(e.message)));
+                  }
+                }
+              },
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Text(f.s.deleteThisWorkout),
+                ),
+              ],
+            ),
+          ],
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [

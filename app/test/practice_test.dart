@@ -150,6 +150,50 @@ void main() {
         'milliseconds': 600000,
         'source': 'manual',
       });
+
+      // A routine names the practice: archive only, sessions kept.
+      await tester.tap(find.byType(PracticeMenu).first);
+      await waitFor(tester, find.text('Archive'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Delete'));
+      await waitFor(tester, find.textContaining('named by routine'));
+      expect(find.text('Delete with sessions'), findsNothing);
+      await tester.tap(find.widgetWithText(TextButton, 'Archive'));
+      await waitFor(tester, find.text('Archived (1)'));
+      final before = (await sessions()).length;
+      expect(before, greaterThan(1));
+
+      // One logged session deletes on its own.
+      await tester.tap(
+        find
+            .descendant(
+              of: find.ancestor(
+                of: find.textContaining('abandoned'),
+                matching: find.byType(Row),
+              ),
+              matching: find.byType(PopupMenuButton<String>),
+            )
+            .first,
+      );
+      await waitFor(tester, find.text('Delete'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('Delete').last);
+      await waitFor(
+        tester,
+        find.text('This logged session is removed for good.'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+      for (
+        var i = 0;
+        i < 100 && find.textContaining('abandoned').evaluate().isNotEmpty;
+        i++
+      ) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect((await sessions()).length, before - 1);
     } finally {
       await pumped(profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));

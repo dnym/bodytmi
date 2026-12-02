@@ -153,6 +153,30 @@ void main() {
       expect((await show('oats'))['revision'], 2);
       porridge = await show('porridge');
       expect(at(porridge, ['food', 'components', 0, 'food', 'revision']), 1);
+
+      // A food a recipe uses can only be archived; it leaves the list.
+      await settle();
+      await waitFor(tester, find.text('Oats'));
+      await tester.tap(
+        find.descendant(
+          of: find.widgetWithText(ListTile, 'Oats'),
+          matching: find.byType(PopupMenuButton<String>),
+        ),
+      );
+      await settle();
+      await tester.tap(find.text('Delete'));
+      await waitFor(tester, find.textContaining('it can only be archived'));
+      expect(find.textContaining('Porridge'), findsWidgets);
+      await tester.tap(find.widgetWithText(TextButton, 'Archive'));
+      await waitFor(tester, find.text('Archived (1)'));
+      final list = await pumped(
+        tester,
+        profile.call<List<Object?>>('food list'),
+      );
+      expect(
+        list.cast<Map>().firstWhere((f) => f['id'] == 'oats')['archived'],
+        true,
+      );
     } finally {
       await pumped(tester, profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));

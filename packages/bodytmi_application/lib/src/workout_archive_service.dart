@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 
+import 'session_codec.dart';
 import 'training_repository.dart';
 
 /// Diet-record kind marking a workout as archived: hidden from workout
@@ -166,6 +169,95 @@ final class WorkoutArchiveService {
     return u;
   });
 }
+
+/// Deletes one training session (finished or still in progress) and
+/// everything recorded with it, after a version check. Refused while
+/// other records depend on it, such as a later progression decision
+/// anchored on its result; the session is then kept unchanged.
+Future<Map<String, Object?>> deleteSession(
+  TrainingRepository repository,
+  String sessionId, {
+  required int expectedVersion,
+  required bool confirm,
+}) => repository.transaction(() async {
+  if (!confirm) invalid('Deleting a session requires confirm:true.');
+  final session =
+      await repository.session(sessionId) ??
+      (throw BodyTmiException('not_found', 'Session not found: $sessionId.'));
+  if (session.contentVersion != expectedVersion)
+    throw BodyTmiException('conflict', 'Session $sessionId changed.');
+  // A program day it completed: the latest one comes up again; an earlier
+  // one becomes a neutral skip so later days stay where they are.
+  final receipt = (await repository.programReceipts())
+      .where((r) => r.sessionId == sessionId)
+      .firstOrNull;
+  var rewound = false;
+  if (receipt != null) {
+    await repository.deleteProgramReceipt(receipt.runId, receipt.ordinal);
+    final run = (await repository.programRuns()).firstWhere(
+      (r) => r.id == receipt.runId,
+    );
+    final upgradedSince = (await repository.programUpgrades()).any(
+      (u) => u.runId == run.id && u.cursor > receipt.ordinal,
+    );
+    if (receipt.ordinal == run.cursor - 1 &&
+        run.status != 'ended' &&
+        !upgradedSince &&
+        run.jumps.every((j) => j.ordinal <= receipt.ordinal)) {
+      await repository.saveProgramRun(run.rewound());
+      rewound = true;
+    } else {
+      await repository.insertProgramReceipt(
+        ProgramReceipt(
+          runId: receipt.runId,
+          ordinal: receipt.ordinal,
+          path: receipt.path,
+          occurredAt: receipt.occurredAt,
+          requestId:
+              'deleted-${sessionId.length > 92 ? sessionId.substring(0, 92) : sessionId}',
+        ),
+      );
+    }
+  }
+  await repository.deleteSession(sessionId);
+  // Targets other sessions prefilled from it keep their values but lose
+  // the history-source provenance, as when a target is edited.
+  var unlinked = 0;
+  for (final other in await repository.sessions()) {
+    if (!other.sets.any(
+      (set) => set.sources.values.any((x) => x.sessionId == sessionId),
+    ))
+      continue;
+    final json = jsonObject(jsonDecode(jsonEncode(other.toJson())), 'session');
+    for (final set in jsonList(json, 'sets')) {
+      final sources = jsonObject((set! as Map)['sources'], 'sources');
+      sources.removeWhere((_, v) => (v! as Map)['sessionId'] == sessionId);
+    }
+    json['contentVersion'] = other.contentVersion + 1;
+    await repository.updateSession(sessionFromJson(json));
+    unlinked++;
+  }
+  try {
+    await StoredTrainingService(repository).exportArchive();
+  } on BodyTmiException catch (e) {
+    throw BodyTmiException(
+      'conflict',
+      'Other records depend on session $sessionId: ${e.message}',
+    );
+  }
+  return {
+    'deleted': sessionId,
+    'templateId': session.revision.definition.id,
+    'status': session.status.name,
+    if (unlinked > 0) 'unlinkedSessions': unlinked,
+    if (receipt != null)
+      'program': {
+        'runId': receipt.runId,
+        'ordinal': receipt.ordinal,
+        'day': rewound ? 'again' : 'skipped',
+      },
+  };
+});
 
 /// Diet-record kind marking a program as archived: hidden from program
 /// lists and from starting new runs; its runs and their history stay.
