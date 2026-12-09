@@ -215,4 +215,129 @@ void waterTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('sweat rate arithmetic', () {
+    final r = estimateSweatRate(
+      before: Quantity('80', 'kg'),
+      after: Quantity('79.2', 'kg'),
+      beforeAt: DateTime.utc(2026, 12, 9, 16, 50),
+      afterAt: DateTime.utc(2026, 12, 9, 18, 20),
+      fluid: Quantity('500', 'ml'),
+      urine: Quantity('100', 'ml'),
+    );
+    // 0.8 kg + 0.5 l - 0.1 l = 1.2 l over 1.5 h.
+    equal(r['sweatLossMilliliters'], '1200');
+    equal(r['sweatRateMillilitersPerHour'], '800');
+    equal(r['massChangePercent'], '-1');
+    equal(r['minutes'], '90');
+    equal(r['consistent'], true);
+    final odd = estimateSweatRate(
+      before: Quantity('80', 'kg'),
+      after: Quantity('81', 'kg'),
+      beforeAt: DateTime.utc(2026, 12, 9, 16),
+      afterAt: DateTime.utc(2026, 12, 9, 17),
+      fluid: Quantity('200', 'ml'),
+    );
+    equal(odd['consistent'], false);
+    rejects(
+      () => estimateSweatRate(
+        before: Quantity('80', 'kg'),
+        after: Quantity('79', 'kg'),
+        beforeAt: DateTime.utc(2026, 12, 9, 18),
+        afterAt: DateTime.utc(2026, 12, 9, 17),
+        fluid: Quantity('0', 'ml'),
+      ),
+    );
+  });
+
+  test('sweat rate from a workout and training weigh-ins (CLI)', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-sweat-');
+    final db = '${dir.path}/db.sqlite';
+    try {
+      Future<Map<String, Object?>> ok(
+        String name,
+        Map<String, Object?> fields,
+      ) async {
+        final r = await invoke(
+          name.split(' '),
+          jsonEncode({'schemaVersion': 1, 'database': db, ...fields}),
+        );
+        check(r.code == 0, '$name: ${r.error}');
+        return (jsonDecode(r.output) as Map)['data'] as Map<String, Object?>;
+      }
+
+      final definition =
+          (jsonDecode(await File('examples/upper-a.json').readAsString())
+                  as Map)['definition']!
+              as Map<String, Object?>;
+      await ok('store publish', {
+        'definition': definition,
+        'expectedRevision': 0,
+      });
+      var session = await ok('store start', {
+        'id': 's1',
+        'templateId': definition['id'],
+        'revision': 1,
+        'startedAt': '2026-12-09T17:00:00+01:00',
+      });
+      var rate = await ok('water sweat-rate', {'sessionId': 's1'});
+      equal(rate['status'], 'insufficient');
+      session = await ok('store skip-remaining', {
+        'id': 's1',
+        'expectedVersion': session['contentVersion'],
+        'confirm': true,
+      });
+      await ok('store finish', {
+        'id': 's1',
+        'expectedVersion': session['contentVersion'],
+        'finishedAt': '2026-12-09T18:15:00+01:00',
+      });
+      Future<void> weigh(String id, String at, String kg, String context) =>
+          ok('observation record', {
+            'observation': {
+              'id': id,
+              'measure': 'body-mass',
+              'observedAt': at,
+              'attributes': {'context': context},
+              'value': {'value': kg, 'unit': 'kg'},
+            },
+          });
+      // Health weigh-ins never count; the nearest training ones do.
+      await weigh('h1', '2026-12-09T16:55:00+01:00', '79', 'health');
+      await weigh('t0', '2026-12-09T13:00:00+01:00', '81', 'training');
+      await weigh('t1', '2026-12-09T16:45:00+01:00', '80.4', 'training');
+      rate = await ok('water sweat-rate', {'sessionId': 's1'});
+      equal(rate['status'], 'insufficient');
+      equal((rate['reasons']! as List).length, 1);
+      // Just before finishing counts as after.
+      await weigh('t2', '2026-12-09T18:05:00+01:00', '79.6', 'training');
+      await ok('water drink', {
+        'id': 'd1',
+        'at': '2026-12-09T17:30:00+01:00',
+        'volume': {'value': '400', 'unit': 'ml'},
+      });
+      await ok('water drink', {
+        'id': 'd0',
+        'at': '2026-12-09T12:00:00+01:00',
+        'volume': {'value': '300', 'unit': 'ml'},
+      });
+      rate = await ok('water sweat-rate', {'sessionId': 's1'});
+      equal(rate['status'], 'estimated');
+      equal((rate['before']! as Map)['id'], 't1');
+      equal((rate['after']! as Map)['id'], 't2');
+      jsonEqual(rate['drinkIds'], ['d1']);
+      // 0.8 kg + 0.4 l over 1 h 20 min.
+      equal(rate['sweatLossMilliliters'], '1200');
+      equal(rate['sweatRateMillilitersPerHour'], '900');
+      equal(rate['massChangePercent'], '-1');
+      rate = await ok('water sweat-rate', {
+        'sessionId': 's1',
+        'fluid': {'value': '1', 'unit': 'l'},
+      });
+      equal(rate['fluidSource'], 'request');
+      equal(rate['sweatLossMilliliters'], '1800');
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
 }

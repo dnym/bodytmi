@@ -7,6 +7,10 @@ import 'training_repository.dart';
 
 const waterCupsKind = 'water-cups';
 
+/// Minutes after the start (and before the end) a weigh-in still counts as
+/// before (after) the workout.
+const sweatGraceMinutes = 15;
+
 (String, int) decodeWaterCups(Map<String, Object?> s) =>
     ('cups', WaterCupsRevision.fromJson(s).number);
 
@@ -119,4 +123,108 @@ final class WaterService {
       ],
     };
   }
+
+  /// A sweat-rate estimate for a finished (or ended) training session from
+  /// the last [context] weigh-in at most [windowMinutes] before it starts and
+  /// the first at most [windowMinutes] after it ends ([sweatGraceMinutes]
+  /// into the workout and before its end also count). Fluid is [fluid] when
+  /// given, else the water drinks recorded between the two weigh-ins.
+  /// Writes nothing; missing weigh-ins give status insufficient.
+  Future<Map<String, Object?>> sweatRate(
+    String sessionId, {
+    String context = 'training',
+    int windowMinutes = 120,
+    Quantity? fluid,
+    Quantity? urine,
+  }) => repository.transaction(() async {
+    if (windowMinutes < 1 || windowMinutes > 720)
+      invalid('windowMinutes is 1–720.');
+    final session =
+        await repository.session(sessionId) ??
+        (throw BodyTmiException('not_found', 'Session not found: $sessionId.'));
+    final start = session.startedAt;
+    final end = session.trainingEndedAt;
+    final base = <String, Object?>{
+      'policy': sweatRatePolicy,
+      'sessionId': sessionId,
+      'context': context,
+      'windowMinutes': windowMinutes,
+    };
+    if (end == null)
+      return {
+        ...base,
+        'status': 'insufficient',
+        'reasons': ['The workout has not ended.'],
+      };
+    final window = Duration(minutes: windowMinutes);
+    final weighIns = [
+      for (final r in await ObservationService(
+        repository,
+      ).list(measureId: 'body-mass', attributes: {'context': context}))
+        if (!r.deleted && r.observation.observedAt != null) r.observation,
+    ]..sort((a, b) => a.observedAt!.compareTo(b.observedAt!));
+    Observation? before, after;
+    // A weigh-in just after pressing start (or just before finishing)
+    // still counts: the rate uses the weigh-in times, not the workout's.
+    const grace = Duration(minutes: sweatGraceMinutes);
+    for (final o in weighIns) {
+      final t = o.observedAt!;
+      if (!t.isAfter(start.add(grace)) && !t.isBefore(start.subtract(window)))
+        before = o;
+    }
+    for (final o in weighIns) {
+      final t = o.observedAt!;
+      if (!t.isBefore(end.subtract(grace)) &&
+          !t.isAfter(end.add(window)) &&
+          (before == null || t.isAfter(before.observedAt!))) {
+        after = o;
+        break;
+      }
+    }
+    final reasons = [
+      if (before == null)
+        'No $context weigh-in from $windowMinutes minutes before the start '
+            'to $sweatGraceMinutes minutes after it.',
+      if (after == null)
+        'No later $context weigh-in from $sweatGraceMinutes minutes before '
+            'the end to $windowMinutes minutes after it.',
+    ];
+    if (reasons.isNotEmpty)
+      return {...base, 'status': 'insufficient', 'reasons': reasons};
+    final drinks = [
+      for (final r in await ObservationService(
+        repository,
+      ).list(measureId: waterIntakeMeasure))
+        if (!r.deleted &&
+            r.observation.observedAt != null &&
+            !r.observation.observedAt!.isBefore(before!.observedAt!) &&
+            !r.observation.observedAt!.isAfter(after!.observedAt!))
+          r.observation,
+    ];
+    var drunk = Decimal.zero;
+    for (final d in drinks) {
+      drunk += Quantity.fromJson(d.value).value;
+    }
+    Map<String, Object?> weighIn(Observation o) => {
+      'id': o.id,
+      'observedAt': o.observedAtText,
+      'mass': Quantity.fromJson(o.value).toJson(),
+    };
+    return {
+      ...base,
+      'status': 'estimated',
+      'before': weighIn(before!),
+      'after': weighIn(after!),
+      'fluidSource': fluid == null ? 'drinks' : 'request',
+      if (fluid == null) 'drinkIds': [for (final d in drinks) d.id],
+      ...estimateSweatRate(
+        before: Quantity.fromJson(before.value),
+        after: Quantity.fromJson(after.value),
+        beforeAt: before.observedAt!,
+        afterAt: after.observedAt!,
+        fluid: fluid ?? Quantity(drunk.toString(), 'l'),
+        urine: urine,
+      ),
+    };
+  });
 }

@@ -2240,4 +2240,27 @@ final class StringsEn extends S {
   @override
   String get waterSource =>
       'Adequate intake (NNR 2023), at moderate temperature and activity';
+  @override
+  String get sweatRate => 'Sweat rate';
+  @override
+  String perHour(String amount) => '$amount per hour';
+  @override
+  String sweatDetail(String loss, String mass, String percent, String fluid) =>
+      'Lost $loss: body mass $mass ($percent) and $fluid drunk';
+  @override
+  String sweatBetween(String from, String to) =>
+      'Between weigh-ins at $from and $to';
+  @override
+  String get sweatEstimateNote =>
+      'An estimate: 1 kg counts as 1 l; urine and food are not counted.';
+  @override
+  String get sweatHint =>
+      'Weigh yourself before and after the workout to estimate how much you sweat. Water logged in between counts as drunk.';
+  @override
+  String get sweatInconsistent =>
+      'The numbers do not add up; a drink may be missing.';
+  @override
+  String get logTrainingWeighIn => 'Log training weigh-in';
+  @override
+  String get trainingWeighInSaved => 'Training weigh-in saved';
 }

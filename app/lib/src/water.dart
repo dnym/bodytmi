@@ -384,3 +384,125 @@ final class _CupsSheetState extends State<CupsSheet> {
     );
   }
 }
+
+/// Sweat rate for a workout (`water sweat-rate`) and a button to log the
+/// training weigh-ins it needs. Shown on the workout screen.
+final class SweatRateCard extends StatelessWidget {
+  const SweatRateCard({super.key, required this.sessionId, this.clock});
+  final String sessionId;
+  final DateTime? clock;
+
+  @override
+  Widget build(BuildContext context) => ProfileLoader<Map<String, Object?>>(
+    load: (p) => p.call('water sweat-rate', {'sessionId': sessionId}),
+    builder: (context, rate) {
+      final f = Fmt.of(context);
+      final s = f.s;
+      final button = Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: const ValueKey('training-weigh-in'),
+          onPressed: () => _weighIn(context),
+          icon: const Icon(Icons.monitor_weight_outlined),
+          label: Text(s.logTrainingWeighIn),
+        ),
+      );
+      if (rate['status'] != 'estimated') {
+        return SectionCard(
+          title: s.sweatRate,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [Muted(s.sweatHint), button],
+          ),
+        );
+      }
+      String ml(Object? v) => waterTotal(f, '$v');
+      final kg = double.parse('${rate['massChangeKilograms']}');
+      final percent = double.parse('${rate['massChangePercent']}');
+      String signed(double v, String unit, int digits) =>
+          '${v > 0
+              ? '+'
+              : v < 0
+              ? '−'
+              : ''}${f.number(v.abs(), digits: digits)} $unit';
+      return SectionCard(
+        title: s.sweatRate,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            BigFigure(s.perHour(ml(rate['sweatRateMillilitersPerHour']))),
+            const SizedBox(height: 4),
+            Text(
+              s.sweatDetail(
+                ml(rate['sweatLossMilliliters']),
+                signed(kg, 'kg', 2),
+                signed(percent, '%', 1),
+                ml(rate['fluidMilliliters']),
+              ),
+            ),
+            Muted(
+              s.sweatBetween(
+                f.clock(at(rate, ['before', 'observedAt'])),
+                f.clock(at(rate, ['after', 'observedAt'])),
+              ),
+            ),
+            if (rate['consistent'] == false) Muted(s.sweatInconsistent),
+            Muted(s.sweatEstimateNote),
+            button,
+          ],
+        ),
+      );
+    },
+  );
+
+  Future<void> _weighIn(BuildContext context) async {
+    final f = Fmt.of(context);
+    final s = f.s;
+    final field = TextEditingController();
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final value = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.logTrainingWeighIn),
+        content: DecimalField(
+          key: const ValueKey('training-weigh-in-field'),
+          controller: field,
+          label: s.weight,
+          suffix: 'kg',
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              parseDecimal(f.locale, field.text.trim()),
+            ),
+            child: Text(s.save),
+          ),
+        ],
+      ),
+    );
+    // Not disposed here: the closing dialog still shows it for a moment.
+    if (value == null) return;
+    final now = clock ?? DateTime.now();
+    try {
+      await profile.write('mass record', {
+        'measurement': {
+          'id':
+              'training-mass-${stamp(now)}-${DateTime.now().microsecondsSinceEpoch}',
+          'context': 'training',
+          'observedAt': isoInstant(now),
+          'mass': {'value': value, 'unit': 'kg'},
+        },
+      });
+      messenger.showSnackBar(SnackBar(content: Text(s.trainingWeighInSaved)));
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+}

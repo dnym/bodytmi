@@ -38,6 +38,7 @@ const dailyCommandNames = [
   'water set-cups',
   'water drink',
   'water day',
+  'water sweat-rate',
 ];
 
 Future<Map<String, Object?>> executeDaily(
@@ -99,6 +100,13 @@ Future<Map<String, Object?>> executeDaily(
     'water set-cups' => {'cups', 'expectedRevision'},
     'water drink' => {'id', 'at', 'volume'},
     'water day' => {'date'},
+    'water sweat-rate' => {
+      'sessionId',
+      'context',
+      'windowMinutes',
+      'fluid',
+      'urine',
+    },
     _ => invalid('Unknown command.'),
   };
   checkKeys(request, {
@@ -395,6 +403,22 @@ Future<Map<String, Object?>> executeDaily(
             at: requiredString(request, 'at'),
             volume: Quantity.fromJson(request['volume']),
           )).toJson(),
+        );
+      case 'water sweat-rate':
+        return ok(
+          await WaterService(store).sweatRate(
+            requiredString(request, 'sessionId'),
+            context: request['context'] == null
+                ? 'training'
+                : identifier(request, 'context'),
+            windowMinutes: optionalInt('windowMinutes') ?? 120,
+            fluid: request['fluid'] == null
+                ? null
+                : Quantity.fromJson(request['fluid']),
+            urine: request['urine'] == null
+                ? null
+                : Quantity.fromJson(request['urine']),
+          ),
         );
       case 'water day':
         return ok(

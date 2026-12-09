@@ -1610,6 +1610,15 @@ abstract class S {
   String waterTargetNoFood(String target);
   String waterTargetBySex(String female, String male);
   String get waterSource;
+  String get sweatRate;
+  String perHour(String amount);
+  String sweatDetail(String loss, String mass, String percent, String fluid);
+  String sweatBetween(String from, String to);
+  String get sweatEstimateNote;
+  String get sweatHint;
+  String get sweatInconsistent;
+  String get logTrainingWeighIn;
+  String get trainingWeighInSaved;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'fraction.dart';
 import 'quantity.dart';
 
 /// The built-in measure that water drinks are recorded under.
@@ -118,5 +119,65 @@ Map<String, Object?> waterReference(String? sex, int? age) {
     'sex': sex,
     'milliliters': ml,
     'ageAssumed': ?(age == null ? true : null),
+  };
+}
+
+const sweatRatePolicy = 'bodytmi-sweat-rate/1';
+
+/// Sweat loss between two weigh-ins: the drop in body mass plus fluid drunk
+/// minus urine passed, 1 kg counted as 1 l, per hour of the time between
+/// the weigh-ins. Respiratory and metabolic mass losses are ignored, so it
+/// is an estimate. The body-mass change is also given as a percentage of
+/// the first weigh-in (negative is a loss).
+Map<String, Object?> estimateSweatRate({
+  required Quantity before,
+  required Quantity after,
+  required DateTime beforeAt,
+  required DateTime afterAt,
+  required Quantity fluid,
+  Quantity? urine,
+}) {
+  if (before.dimension != Dimension.mass || after.dimension != Dimension.mass)
+    invalid('Weigh-ins are masses.');
+  if (fluid.dimension != Dimension.volume ||
+      (urine != null && urine.dimension != Dimension.volume))
+    invalid('Fluid and urine are volumes.');
+  final seconds = afterAt.difference(beforeAt).inSeconds;
+  if (seconds <= 0) invalid('The second weigh-in must be after the first.');
+  if (seconds > 12 * 3600)
+    invalid('Weigh-ins more than 12 hours apart do not give a sweat rate.');
+  // Canonical kg and l; 1 kg = 1 l = 1000 ml.
+  final b = Fraction.decimal(before.value), a = Fraction.decimal(after.value);
+  final drop = b - a;
+  final litres =
+      drop +
+      Fraction.decimal(fluid.value) -
+      (urine == null ? Fraction.zero : Fraction.decimal(urine.value));
+  final ml = litres * Fraction.integer(1000);
+  final perHour = ml * Fraction.integer(3600) / Fraction.integer(seconds);
+  String r(Fraction f, int digits) =>
+      f.round(fractionDigits: digits).toString();
+  return {
+    'policy': sweatRatePolicy,
+    'minutes': r(Fraction.integer(seconds) / Fraction.integer(60), 1),
+    'massChangeKilograms': r(a - b, 3),
+    'massChangePercent': r((a - b) * Fraction.integer(100) / b, 2),
+    'fluidMilliliters': r(
+      Fraction.decimal(fluid.value) * Fraction.integer(1000),
+      0,
+    ),
+    'urineMilliliters': urine == null
+        ? null
+        : r(Fraction.decimal(urine.value) * Fraction.integer(1000), 0),
+    'sweatLossMilliliters': r(ml, 0),
+    'sweatRateMillilitersPerHour': r(perHour, 0),
+    // More drunk than lost plus a mass gain gives a negative "loss": the
+    // inputs do not add up (a missed drink, or urine not entered).
+    'consistent': litres.compareTo(Fraction.zero) >= 0,
+    'assumptions': [
+      '1 kg of body-mass change counts as 1 l of sweat.',
+      'Respiratory and metabolic mass losses are ignored.',
+      'Food eaten between the weigh-ins is not counted.',
+    ],
   };
 }

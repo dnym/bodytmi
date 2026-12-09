@@ -13,6 +13,7 @@ import 'l10n/strings.dart';
 import 'progression_review.dart';
 import 'training_max_review.dart';
 import 'set_clock.dart';
+import 'water.dart' show SweatRateCard;
 import 'set_equipment.dart';
 import 'profile.dart';
 import 'theme.dart';
@@ -613,6 +614,10 @@ final class _SessionScreenState extends State<SessionScreen>
                 ],
               ),
             ),
+          SweatRateCard(
+            key: ValueKey('sweat-${session!['status']}'),
+            sessionId: widget.sessionId,
+          ),
         ],
       ),
       bottomNavigationBar: _finished

@@ -2324,4 +2324,27 @@ final class StringsSv extends S {
   @override
   String get waterSource =>
       'Adekvat intag (NNR 2023), vid måttlig temperatur och aktivitet';
+  @override
+  String get sweatRate => 'Svettning';
+  @override
+  String perHour(String amount) => '$amount per timme';
+  @override
+  String sweatDetail(String loss, String mass, String percent, String fluid) =>
+      'Förlorade $loss: kroppsvikt $mass ($percent) och $fluid drucket';
+  @override
+  String sweatBetween(String from, String to) =>
+      'Mellan vägningarna $from och $to';
+  @override
+  String get sweatEstimateNote =>
+      'En uppskattning: 1 kg räknas som 1 l; urin och mat räknas inte.';
+  @override
+  String get sweatHint =>
+      'Väg dig före och efter passet för att uppskatta hur mycket du svettas. Vatten loggat under tiden räknas som drucket.';
+  @override
+  String get sweatInconsistent =>
+      'Siffrorna går inte ihop; en dryck kan saknas.';
+  @override
+  String get logTrainingWeighIn => 'Logga träningsvägning';
+  @override
+  String get trainingWeighInSaved => 'Träningsvägning sparad';
 }
