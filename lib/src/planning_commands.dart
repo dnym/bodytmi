@@ -7,6 +7,7 @@ const planningCommandNames = [
   'metric evaluate',
   'series list',
   'series get',
+  'series stats',
   'goal save',
   'goal show',
   'goal list',
@@ -37,6 +38,24 @@ Future<Map<String, Object?>> executePlanning(
     'metric evaluate' => {'metric', 'from', 'until'},
     'series list' => {'source'},
     'series get' => {'name', 'from', 'until'},
+    'series stats' => {
+      'name',
+      'from',
+      'until',
+      'op',
+      'period',
+      'how',
+      'weekStart',
+      'window',
+      'minKnown',
+      'per',
+      'baseline',
+      'condition',
+      'other',
+      'lag',
+      'buckets',
+      'width',
+    },
     'goal save' => {'goal', 'expectedVersion'},
     'goal show' || 'trial show' || 'trial report' => {'id'},
     'goal list' ||
@@ -111,6 +130,27 @@ Future<Map<String, Object?>> executePlanning(
             requiredString(request, 'name'),
             checkDate(request['from'], 'from'),
             checkDate(request['until'], 'until'),
+          ),
+        );
+      case 'series stats':
+        return ok(
+          await SeriesRegistry(store).stats(
+            requiredString(request, 'op'),
+            requiredString(request, 'name'),
+            checkDate(request['from'], 'from'),
+            checkDate(request['until'], 'until'),
+            {
+              for (final e in request.entries)
+                if (!const {
+                  'schemaVersion',
+                  'database',
+                  'name',
+                  'from',
+                  'until',
+                  'op',
+                }.contains(e.key))
+                  e.key: e.value,
+            },
           ),
         );
       case 'goal save':

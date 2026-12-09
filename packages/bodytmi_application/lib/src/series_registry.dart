@@ -411,4 +411,168 @@ final class SeriesRegistry {
       ],
     };
   }
+
+  Future<List<DayValue>> _values(
+    String name,
+    String from,
+    String until,
+  ) async => DailyMetricService(
+    repository,
+  ).evaluate(DailyMetric.fromJson((await spec(name)).metric), from, until);
+
+  /// Generic statistic [op] over [name] in [from, until) (policy
+  /// bodytmi-series-stats/1). [options] holds the op's own fields; fields
+  /// another op uses are refused rather than ignored.
+  Future<Map<String, Object?>> stats(
+    String op,
+    String name,
+    String from,
+    String until,
+    Map<String, Object?> options,
+  ) async {
+    const allowed = {
+      'summary': <String>{},
+      'resample': {'period', 'how', 'weekStart'},
+      'rolling': {'window', 'how', 'minKnown'},
+      'trend': {'per'},
+      'compare': {'baseline'},
+      'weekday': <String>{},
+      'threshold': {'condition'},
+      'correlate': {'other', 'lag'},
+      'split': {'other', 'lag', 'condition'},
+      'distribution': {'buckets', 'width'},
+    };
+    final fields = allowed[op];
+    if (fields == null) invalid('op is one of ${allowed.keys.join(', ')}.');
+    final extra = options.keys.toSet().difference(fields);
+    if (extra.isNotEmpty) invalid('$op does not take ${extra.join(', ')}.');
+    checkDate(from, 'from');
+    checkDate(until, 'until');
+    final days = rangeDays(from, until);
+    if (days < 1 || days > 3660) invalid('A range spans 1–3660 days.');
+    int integer(String key, int fallback, int min, int max) {
+      final v = options[key] ?? fallback;
+      if (v is! int || v < min || v > max)
+        invalid('$key is an integer $min–$max.');
+      return v;
+    }
+
+    String text(String key, String fallback) {
+      final v = options[key] ?? fallback;
+      if (v is! String) invalid('$key is a string.');
+      return v;
+    }
+
+    double? number(Map<String, Object?> j, String key) {
+      final v = j[key];
+      if (v == null) return null;
+      if (v is num) return v.toDouble();
+      if (v is String && double.tryParse(v) != null) return double.parse(v);
+      invalid('$key is a number or decimal string.');
+    }
+
+    ValueCondition condition() {
+      final j = jsonObject(options['condition'], 'condition');
+      checkKeys(j, {'relation', 'value', 'minimum', 'maximum'});
+      return ValueCondition(
+        requiredString(j, 'relation'),
+        value: number(j, 'value'),
+        minimum: number(j, 'minimum'),
+        maximum: number(j, 'maximum'),
+      );
+    }
+
+    final s = await spec(name);
+    final out = <String, Object?>{
+      'policy': seriesStatsPolicy,
+      'op': op,
+      'series': {'name': s.name, 'unit': s.unit, 'aggregation': s.aggregation},
+      'from': from,
+      'until': until,
+    };
+    Future<List<DayValue>> main() => _values(name, from, until);
+    switch (op) {
+      case 'summary':
+        out['result'] = statsSummary(await main());
+      case 'resample':
+        final period = options['period'];
+        if (period is! String) invalid('resample takes period week|month.');
+        out['result'] = {
+          'period': period,
+          'how': text('how', 'mean'),
+          'buckets': statsResample(
+            await main(),
+            period: period,
+            how: text('how', 'mean'),
+            weekStart: integer('weekStart', 1, 1, 7),
+          ),
+        };
+      case 'rolling':
+        final window = integer('window', 7, 2, 366);
+        final lead = window - 1;
+        final values = await _values(name, addDays(from, -lead), until);
+        out['result'] = {
+          'window': window,
+          'how': text('how', 'mean'),
+          'values': statsRolling(
+            values,
+            window: window,
+            how: text('how', 'mean'),
+            lead: lead,
+            minKnown: integer('minKnown', 1, 1, window),
+          ),
+        };
+      case 'trend':
+        out['result'] = statsTrend(await main(), per: text('per', 'week'));
+      case 'compare':
+        final String bFrom, bUntil;
+        if (options['baseline'] == null) {
+          (bFrom, bUntil) = shiftRange(from, until, -days);
+        } else {
+          final b = jsonObject(options['baseline'], 'baseline');
+          checkKeys(b, {'from', 'until'});
+          bFrom = checkDate(b['from'], 'baseline from');
+          bUntil = checkDate(b['until'], 'baseline until');
+          final n = rangeDays(bFrom, bUntil);
+          if (n < 1 || n > 3660) invalid('A baseline spans 1–3660 days.');
+        }
+        out['baseline'] = {'from': bFrom, 'until': bUntil};
+        out['result'] = statsCompare(
+          await main(),
+          await _values(name, bFrom, bUntil),
+        );
+      case 'weekday':
+        out['result'] = statsWeekday(await main());
+      case 'threshold':
+        out['result'] = statsThreshold(await main(), condition());
+      case 'correlate' || 'split':
+        final otherName = options['other'];
+        if (otherName is! String) invalid('$op takes other (a series name).');
+        final lag = integer('lag', 0, -366, 366);
+        final other = await spec(otherName);
+        final (oFrom, oUntil) = shiftRange(from, until, lag);
+        final b = await _values(otherName, oFrom, oUntil);
+        out['other'] = {
+          'name': other.name,
+          'unit': other.unit,
+          'aggregation': other.aggregation,
+          'from': oFrom,
+          'until': oUntil,
+        };
+        out['result'] = op == 'correlate'
+            ? statsCorrelate(await main(), b, lag: lag)
+            : statsSplit(await main(), b, condition(), lag: lag);
+      case 'distribution':
+        final width = number(options, 'width');
+        final buckets = options['buckets'];
+        if (buckets != null && buckets is! int)
+          invalid('buckets is an integer.');
+        out['result'] = statsDistribution(
+          await main(),
+          buckets: buckets as int? ?? (width == null ? 10 : null),
+          width: width,
+        );
+    }
+    return out;
+  }
 }

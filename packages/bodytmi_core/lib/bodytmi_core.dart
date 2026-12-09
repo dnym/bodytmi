@@ -45,6 +45,7 @@ export 'src/observation.dart';
 export 'src/observation_import.dart';
 export 'src/csv_import.dart';
 export 'src/series_query.dart';
+export 'src/series_stats.dart';
 export 'src/activity_level.dart';
 export 'src/nutrition_label.dart';
 export 'src/energy.dart';
