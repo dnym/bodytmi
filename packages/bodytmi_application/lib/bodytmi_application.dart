@@ -51,6 +51,7 @@ export 'src/diary_service.dart';
 export 'src/water_service.dart';
 export 'src/energy_calibration.dart';
 export 'src/reference_service.dart';
+export 'src/domain_stats.dart';
 export 'src/inventory.dart';
 export 'src/period_digest.dart';
 export 'src/series_registry.dart';

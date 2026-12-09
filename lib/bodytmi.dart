@@ -9,5 +9,6 @@ export 'src/sleep_commands.dart';
 export 'src/daily_commands.dart';
 export 'src/planning_commands.dart';
 export 'src/removal_commands.dart';
+export 'src/stats_commands.dart';
 export 'src/dispatch.dart';
 export 'src/demo_profile.dart';
