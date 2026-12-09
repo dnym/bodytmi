@@ -21,8 +21,9 @@ const _healthMass = 'measure:body-mass;context=health';
 /// bodytmi-period-digest/1), meant as the usual first call before asking
 /// about details. It is built from registry series only:
 ///
-/// * every measure series, every activity kind and the practice and
-///   training totals that have data in the period or its baseline;
+/// * every measure series, every activity kind, practice minutes and the
+///   training sessions, minutes, sets and load totals that have data in
+///   the period or its baseline;
 /// * the primary food nutrients and the last intake time, plan deviations
 ///   for energy and protein, protein per kg of body mass (with the last
 ///   weigh-in of the past 7 days), and the main sleep fields.
@@ -68,7 +69,12 @@ final class PeriodDigest {
             spec.source == 'activity' &&
                 spec.name.startsWith('activity:kind:') ||
             spec.name == 'practice:minutes' ||
-            spec.name == 'training:sessions')
+            const {
+              'training:sessions',
+              'training:minutes',
+              'training:sets',
+              'training:load',
+            }.contains(spec.name))
           spec.name,
       for (final n in _foodHeadlines)
         if (listed.contains('food:$n')) 'food:$n',

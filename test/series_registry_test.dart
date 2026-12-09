@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
+import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:bodytmi_storage/bodytmi_storage.dart';
 
+import 'fixtures.dart';
 import 'support.dart';
 
 void seriesRegistryTests() {
@@ -144,4 +147,139 @@ void seriesRegistryTests() {
       }
     },
   );
+
+  test('training volume series', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-volume-');
+    final path = '${dir.path}/db.sqlite';
+    final store = await TrainingStore.open(path);
+    try {
+      final training = StoredTrainingService(store);
+      await training.publish(definition(), 0);
+      final other = definition().toJson();
+      other['id'] = 'mystery-day';
+      for (final slot in other['slots']! as List) {
+        (slot as Map)['exercise'] = 'mystery';
+      }
+      await training.publish(WorkoutDefinition.fromJson(other), 0);
+      // Three heavy sets of 60 kg × 8, the rest skipped, one hour long.
+      Future<void> done(String id, String template, int day) async {
+        final s = await training.start(id, template, 1, instant(day));
+        await training.edit(id, s.contentVersion, (x) {
+          for (final set in x.sets.take(3))
+            x = const TrainingService().complete(
+              x,
+              set.id,
+              const {},
+              acceptSuggested: true,
+            );
+          for (final set in x.sets.skip(3))
+            x = const TrainingService().skip(x, set.id, confirm: true);
+          return x.finish(instant(day).add(const Duration(hours: 1)));
+        });
+      }
+
+      await done('a', 'upper-a', 5);
+      await done('b', 'mystery-day', 5);
+      await done('c', 'upper-a', 7);
+      await training.start('active', 'upper-a', 1, instant(8));
+      await store.close();
+      Future<Map<String, Object?>> run(
+        String command,
+        Map<String, Object?> f,
+      ) async =>
+          (await executeCommand(command, {
+                'schemaVersion': 1,
+                'database': path,
+                ...f,
+              }))['data']!
+              as Map<String, Object?>;
+      Future<String> values(String name) async {
+        final got = await run('series get', {
+          'name': name,
+          'from': '2026-10-04',
+          'until': '2026-10-09',
+        });
+        return [
+          for (final v in got['values']! as List) (v as Map)['value'] ?? '-',
+        ].join(',');
+      }
+
+      equal(await values('training:sessions'), '-,2.0,-,1.0,-');
+      equal(await values('training:minutes'), '-,120.0,-,60.0,-');
+      equal(await values('training:sets'), '-,6.0,-,3.0,-');
+      equal(await values('training:reps'), '-,48.0,-,24.0,-');
+      equal(await values('training:load'), '-,2880.0,-,1440.0,-');
+      equal(
+        await values('training:load;exercise=bench-press'),
+        '-,1440.0,-,1440.0,-',
+      );
+      equal(await values('training:sets;exercise=mystery'), '-,3.0,-,-,-');
+
+      final catalog = await run('series list', {'source': 'training'});
+      final names = [
+        for (final s in catalog['series']! as List) (s as Map)['name'],
+      ];
+      for (final n in [
+        'training:minutes',
+        'training:load',
+        'training:reps;exercise=bench-press',
+        'training:load;exercise=mystery',
+      ]) {
+        check(names.contains(n), '$n in $names');
+      }
+      final load =
+          (catalog['series']! as List).firstWhere(
+                (s) => (s as Map)['name'] == 'training:load',
+              )
+              as Map;
+      equal(load['unit'], 'kg·rep');
+      equal((load['coverage']! as Map)['days'], 2);
+
+      final weekly = await run('series stats', {
+        'name': 'training:sets',
+        'from': '2026-10-05',
+        'until': '2026-10-12',
+        'op': 'resample',
+        'period': 'week',
+        'how': 'sum',
+      });
+      equal(
+        (((weekly['result']! as Map)['buckets']! as List).first
+            as Map)['value'],
+        9.0,
+      );
+      for (final bad in [
+        'training:sessions;exercise=bench-press',
+        'training:volume',
+        'training:sets;implementation=barbell',
+      ]) {
+        try {
+          await run('series get', {
+            'name': bad,
+            'from': '2026-10-04',
+            'until': '2026-10-09',
+          });
+          throw StateError('Expected $bad to be refused.');
+        } on BodyTmiException catch (e) {
+          check(e.code == 'validation', '$bad: ${e.code}');
+        }
+      }
+      try {
+        await run('metric evaluate', {
+          'metric': {
+            'source': 'training',
+            'field': 'minutes',
+            'exerciseId': 'bench-press',
+          },
+          'from': '2026-10-04',
+          'until': '2026-10-09',
+        });
+        throw StateError('Expected an exerciseId refusal.');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
 }

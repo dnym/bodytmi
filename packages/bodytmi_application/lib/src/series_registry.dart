@@ -196,14 +196,48 @@ SeriesSpec _practiceSpec(String? id) => SeriesSpec(
       : 'Minutes of confirmed $id sessions per day.',
 );
 
-const _trainingSessions = SeriesSpec(
-  name: 'training:sessions',
-  source: 'training',
-  metric: {'source': 'training', 'field': 'sessions'},
-  unit: 'count',
-  aggregation: 'count',
-  description: 'Finished workouts started that local day.',
-);
+const _trainingFields = {
+  'sessions': ('count', 'count', 'Finished workouts started that local day.'),
+  'minutes': (
+    'min',
+    'sum',
+    'Minutes from start to the end of training of finished workouts.',
+  ),
+  'sets': (
+    'count',
+    'sum',
+    'Completed sets that are not warm-ups (planned or extra) of finished '
+        'workouts; a substitute counts as the exercise it was done as.',
+  ),
+  'reps': (
+    'rep',
+    'sum',
+    'Repetitions of those sets that log exactly one count.',
+  ),
+  'load': (
+    'kg·rep',
+    'sum',
+    'Entered mass times repetitions of those sets that log exactly one mass '
+        'and one count; loads as entered (per-side or per-implement '
+        'conventions are not applied).',
+  ),
+};
+
+SeriesSpec _trainingSpec(String field, [String? exerciseId]) {
+  final (unit, aggregation, description) = _trainingFields[field]!;
+  return SeriesSpec(
+    name: exerciseId == null
+        ? 'training:$field'
+        : 'training:$field;exercise=$exerciseId',
+    source: 'training',
+    metric: {'source': 'training', 'field': field, 'exerciseId': ?exerciseId},
+    unit: unit,
+    aggregation: aggregation,
+    description: exerciseId == null
+        ? description
+        : '$description Only exercise $exerciseId.',
+  );
+}
 
 /// Names every daily series the profile has data for, and evaluates one by
 /// name. Series names are stable identifiers:
@@ -214,7 +248,7 @@ const _trainingSessions = SeriesSpec(
 /// * `sleep:<field>`
 /// * `activity:kind:<kind>`, `activity:category:<category>`
 /// * `practice:minutes`, `practice:<practiceId>`
-/// * `training:sessions`
+/// * `training:<sessions|minutes|sets|reps|load>[;exercise=<id>]`
 final class SeriesRegistry {
   const SeriesRegistry(this.repository);
   final TrainingRepository repository;
@@ -328,12 +362,36 @@ final class SeriesRegistry {
     }
 
     if (wants('training')) {
-      final days = {
-        for (final s in await repository.sessions())
-          if (s.finishedAt != null)
-            formatInstant(s.startedAt, s.startOffsetMinutes).substring(0, 10),
-      };
-      if (days.isNotEmpty) out.add((_trainingSessions, SeriesCoverage(days)));
+      final days = <String>{};
+      final byExercise = <String, Set<String>>{};
+      for (final session in await repository.sessions()) {
+        if (session.finishedAt == null) continue;
+        final date = formatInstant(
+          session.startedAt,
+          session.startOffsetMinutes,
+        ).substring(0, 10);
+        days.add(date);
+        for (final set in session.allSets) {
+          if (set.status != SetStatus.completed || set.role == 'warmup')
+            continue;
+          final exercise =
+              set.substitution?.composition.exerciseId ??
+              session.definition.slots
+                  .firstWhere((x) => x.id == set.slotId)
+                  .exerciseId;
+          byExercise.putIfAbsent(exercise, () => {}).add(date);
+        }
+      }
+      if (days.isNotEmpty) {
+        for (final f in _trainingFields.keys) {
+          out.add((_trainingSpec(f), SeriesCoverage(days)));
+        }
+        for (final e in byExercise.entries) {
+          for (final f in const ['sets', 'reps', 'load']) {
+            out.add((_trainingSpec(f, e.key), SeriesCoverage(e.value)));
+          }
+        }
+      }
     }
 
     final order = {
@@ -390,9 +448,21 @@ final class SeriesRegistry {
       case 'practice':
         return _practiceSpec(rest == 'minutes' ? null : id(rest));
       case 'training':
-        if (rest != 'sessions')
-          invalid('A training series is training:sessions.');
-        return _trainingSessions;
+        final parts = rest.split(';');
+        if (!_trainingFields.containsKey(parts.first) || parts.length > 2)
+          invalid(
+            'A training series is training:<${_trainingFields.keys.join('|')}>'
+            '[;exercise=<id>].',
+          );
+        if (parts.length == 1) return _trainingSpec(parts.first);
+        if (!parts[1].startsWith('exercise=') ||
+            parts.first == 'sessions' ||
+            parts.first == 'minutes')
+          invalid('Only training sets, reps and load take ;exercise=<id>.');
+        return _trainingSpec(
+          parts.first,
+          id(parts[1].substring('exercise='.length)),
+        );
       default:
         invalid('A series source is one of ${seriesSources.join(', ')}.');
     }

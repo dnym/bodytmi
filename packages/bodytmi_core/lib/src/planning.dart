@@ -88,8 +88,19 @@ final class DailyMetric {
         if (j['practiceId'] != null) identifier(j, 'practiceId');
         oneOf('field', {'minutes', 'count'});
       case 'training':
-        fields({'field'});
-        oneOf('field', {'sessions'});
+        fields({'field', 'exerciseId'});
+        final field = oneOf('field', {
+          'sessions',
+          'minutes',
+          'sets',
+          'reps',
+          'load',
+        });
+        if (j['exerciseId'] != null) {
+          if (field == 'sessions' || field == 'minutes')
+            invalid('A training $field metric has no exerciseId.');
+          identifier(j, 'exerciseId');
+        }
       case 'budget':
         fields({'goal'});
         oneOf('goal', {'energy', 'protein', 'carbohydrate', 'fat', 'fibre'});

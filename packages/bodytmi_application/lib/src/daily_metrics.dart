@@ -29,7 +29,7 @@ final class DailyMetricService {
       'diary' => await _diary(metric, from, until),
       'activity' => await _activity(metric, from, until),
       'practice' => await _practice(metric, from, until),
-      'training' => await _training(from, until),
+      'training' => await _training(metric, from, until),
       _ => await _budget(metric, dates),
     };
     return [
@@ -245,8 +245,21 @@ final class DailyMetricService {
     return {for (final e in sums.entries) e.key: _v(e.key, e.value)};
   }
 
-  Future<Map<String, DayValue>> _training(String from, String until) async {
-    final counts = <String, double>{};
+  /// Finished workouts by the local date they started: sessions, minutes
+  /// from start to the end of training, or, over completed sets that are
+  /// not warm-ups (planned or extra; a substitute counts as the exercise it
+  /// was done as), sets, repetitions (count actuals) and load (the entered
+  /// mass, in kg, times repetitions, for sets with exactly one mass and one
+  /// count actual; per-side or per-implement conventions are not applied).
+  /// A day without matching work has no value.
+  Future<Map<String, DayValue>> _training(
+    DailyMetric m,
+    String from,
+    String until,
+  ) async {
+    final field = m.field;
+    final exerciseId = m.json['exerciseId'] as String?;
+    final sums = <String, double>{};
     for (final s in await repository.sessions()) {
       if (s.finishedAt == null) continue;
       final date = formatInstant(
@@ -254,9 +267,44 @@ final class DailyMetricService {
         s.startOffsetMinutes,
       ).substring(0, 10);
       if (date.compareTo(from) < 0 || date.compareTo(until) >= 0) continue;
-      counts[date] = (counts[date] ?? 0) + 1;
+      if (field == 'sessions') {
+        sums[date] = (sums[date] ?? 0) + 1;
+        continue;
+      }
+      if (field == 'minutes') {
+        sums[date] =
+            (sums[date] ?? 0) +
+            s.trainingEndedAt!.difference(s.startedAt).inSeconds / 60;
+        continue;
+      }
+      for (final set in s.allSets) {
+        if (set.status != SetStatus.completed || set.role == 'warmup') continue;
+        final exercise =
+            set.substitution?.composition.exerciseId ??
+            s.definition.slots.firstWhere((x) => x.id == set.slotId).exerciseId;
+        if (exerciseId != null && exercise != exerciseId) continue;
+        final counts = [
+          for (final q in set.actuals.values)
+            if (q.dimension == Dimension.count) double.parse('${q.value}'),
+        ];
+        final masses = [
+          for (final q in set.actuals.values)
+            if (q.dimension == Dimension.mass) double.parse('${q.value}'),
+        ];
+        final double add;
+        if (field == 'sets') {
+          add = 1;
+        } else if (field == 'reps') {
+          if (counts.length != 1) continue;
+          add = counts.single;
+        } else {
+          if (counts.length != 1 || masses.length != 1) continue;
+          add = counts.single * masses.single;
+        }
+        sums[date] = (sums[date] ?? 0) + add;
+      }
     }
-    return {for (final e in counts.entries) e.key: _v(e.key, e.value)};
+    return {for (final e in sums.entries) e.key: _v(e.key, e.value)};
   }
 
   Future<Map<String, DayValue>> _budget(
