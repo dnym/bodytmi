@@ -1153,6 +1153,18 @@ final class TrainingStore implements TrainingRepository {
   }
 
   @override
+  Future<void> deleteMeasureHistory(String measureId) async {
+    await _db.customStatement('DELETE FROM observations WHERE measure_id = ?', [
+      measureId,
+    ]);
+    await _db.customStatement(
+      "DELETE FROM series_policies WHERE json_extract(snapshot, '\$.measure') = ?",
+      [measureId],
+    );
+    _cache.clear();
+  }
+
+  @override
   Future<void> deleteProgramRun(String runId) async {
     for (final r in await progressionReconciliations()) {
       if (r.runId == runId)

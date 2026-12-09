@@ -91,9 +91,11 @@ Future<bool> archiveCatalogRecord(
   'at': isoInstant(DateTime.now()),
 });
 
-/// Deletes an unused record after confirmation; a used one can only be
-/// archived, which the dialog offers instead. Returns `delete` or
-/// `archive` for what was done, else null.
+/// Deletes an unused record after confirmation. A used one whose uses
+/// all exist because of it (observations, variants, equipment, a gym on
+/// logged workouts) is archived first, then deleted with that history
+/// after a warning and a backup; any other use can only be archived.
+/// Returns `delete` or `archive` for what was done, else null.
 Future<String?> removeCatalogRecord(
   BuildContext context,
   String kind,
@@ -127,10 +129,54 @@ Future<String?> removeCatalogRecord(
         ? 'delete'
         : null;
   }
+  if (usage['canDeleteWithHistory'] == true) {
+    final parts = [
+      for (final MapEntry(:key, :value)
+          in ((usage['withHistory'] as Map?) ?? const {}).entries)
+        s.cascadePart('$key', value as int),
+    ].join(', ');
+    if (!archived) {
+      final choice = await askArchiveOrDelete(
+        context,
+        title: s.cannotDeleteWorkout(name),
+        body: s.archiveFirstWithHistory(parts),
+      );
+      if (choice != ArchiveOrDelete.archive || !context.mounted) return null;
+      return await archiveCatalogRecord(context, kind, id) ? 'archive' : null;
+    }
+    if (!await confirmDeleteForGood(
+          context,
+          title: s.deleteWithHistoryTitle(name),
+          body: s.deleteCatalogWithHistoryBody(parts),
+        ) ||
+        !context.mounted) {
+      return null;
+    }
+    final profile = ProfileScope.of(context);
+    try {
+      await backupBeforeDelete(profile);
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return null;
+    }
+    if (!context.mounted) return null;
+    return await _write(context, '$kind delete', {
+          'id': id,
+          'confirm': true,
+          'withHistory': true,
+        })
+        ? 'delete'
+        : null;
+  }
   final choice = await askArchiveOrDelete(
     context,
     title: s.cannotDeleteWorkout(name),
-    body: s.recordInUseBody('${usage['reason'] ?? ''}'),
+    body: s.recordInUseBody(
+      '${usage['historyReason'] ?? usage['reason'] ?? ''}',
+    ),
     canArchive: !archived,
   );
   if (choice != ArchiveOrDelete.archive || !context.mounted) return null;

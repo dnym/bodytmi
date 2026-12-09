@@ -2375,6 +2375,30 @@ final class StringsSv extends S {
   String get entryNotesStay =>
       'Om du behåller det som ätits finns anteckningar på posterna kvar som de är.';
   @override
+  String cascadePart(String key, int n) => switch (key) {
+    'observations' => n == 1 ? '1 registrerat värde' : '$n registrerade värden',
+    'implementations' => n == 1 ? '1 variant' : '$n varianter',
+    'instances' => n == 1 ? '1 utrustningsdel' : '$n utrustningsdelar',
+    'sessions' =>
+      n == 1
+          ? 'gymmet på 1 loggat pass (passet finns kvar)'
+          : 'gymmet på $n loggade pass (passen finns kvar)',
+    'runs' =>
+      n == 1
+          ? 'standardgymmet för 1 programkörning'
+          : 'standardgymmet för $n programkörningar',
+    _ => '$n $key',
+  };
+  @override
+  String archiveFirstWithHistory(String parts) =>
+      'Att ta bort det skulle också ta bort $parts. Arkivera det först; sedan kan du ta bort det tillsammans med det.';
+  @override
+  String deleteCatalogWithHistoryBody(String parts) =>
+      'Det här tar också bort $parts. Det går inte att ångra, men en säkerhetskopia av profilen sparas först.';
+  @override
+  String deleteWithHistoryTitle(String name) =>
+      'Ta bort ”$name” och dess historik?';
+  @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'En körning' : '$n körningar'} pågår fortfarande. Avsluta ${n == 1 ? 'den' : 'dem'} under Träning först.';
   @override

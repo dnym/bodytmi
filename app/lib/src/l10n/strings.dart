@@ -1630,6 +1630,10 @@ abstract class S {
   String get whatWasIt;
   String keepFoodName(String name);
   String get entryNotesStay;
+  String cascadePart(String key, int n);
+  String archiveFirstWithHistory(String parts);
+  String deleteCatalogWithHistoryBody(String parts);
+  String deleteWithHistoryTitle(String name);
   String endRunsFirst(int n);
   String get newMeasure;
   String get noMeasures;

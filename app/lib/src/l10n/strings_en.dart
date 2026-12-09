@@ -2291,6 +2291,30 @@ final class StringsEn extends S {
   String get entryNotesStay =>
       'If you keep what was eaten, notes on the entries stay as they are.';
   @override
+  String cascadePart(String key, int n) => switch (key) {
+    'observations' => n == 1 ? '1 recorded value' : '$n recorded values',
+    'implementations' => n == 1 ? '1 variant' : '$n variants',
+    'instances' => n == 1 ? '1 piece of equipment' : '$n pieces of equipment',
+    'sessions' =>
+      n == 1
+          ? 'the gym on 1 logged workout (the workout stays)'
+          : 'the gym on $n logged workouts (the workouts stay)',
+    'runs' =>
+      n == 1
+          ? 'the default gym of 1 program run'
+          : 'the default gym of $n program runs',
+    _ => '$n $key',
+  };
+  @override
+  String archiveFirstWithHistory(String parts) =>
+      'Deleting it would also remove $parts. Archive it first; then you can delete it together with that.';
+  @override
+  String deleteCatalogWithHistoryBody(String parts) =>
+      'This also removes $parts. It cannot be undone, but a backup of the profile is saved first.';
+  @override
+  String deleteWithHistoryTitle(String name) =>
+      'Delete “$name” and its history?';
+  @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'A run of it is' : '$n runs of it are'} still going. End ${n == 1 ? 'it' : 'them'} on the Train tab first.';
   @override

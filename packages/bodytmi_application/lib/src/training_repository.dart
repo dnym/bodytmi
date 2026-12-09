@@ -226,6 +226,10 @@ abstract interface class TrainingRepository {
   /// Deletes every revision of one catalog record; callers check use.
   Future<void> deleteCatalogRecord(String kind, String id);
 
+  /// Deletes every observation of a measure (deletion markers included)
+  /// and its series policies; callers check what else names it.
+  Future<void> deleteMeasureHistory(String measureId);
+
   /// Deletes every revision of a program; the caller checks it was never
   /// run.
   Future<void> deleteProgram(String programId);

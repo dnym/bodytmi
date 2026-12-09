@@ -27,7 +27,7 @@ Future<Map<String, Object?>> executeRemoval(
     'database',
     if (action != 'archived') 'id',
     if (action == 'archive') 'at',
-    if (action == 'delete') 'confirm',
+    if (action == 'delete') ...{'confirm', 'withHistory'},
   });
   final store = await TrainingStore.open(requiredString(request, 'database'));
   try {
@@ -45,6 +45,11 @@ Future<Map<String, Object?>> executeRemoval(
         kind,
         identifier(request, 'id'),
         confirm: request['confirm'] == true,
+        withHistory: switch (request['withHistory']) {
+          null => false,
+          final bool b => b,
+          _ => invalid('withHistory is a boolean.'),
+        },
       ),
     };
     return {'schemaVersion': 1, 'data': data};
