@@ -617,7 +617,6 @@ abstract class S {
   String get notesOptional;
   String saveTime(String time);
   String get endNow;
-  String get foregroundOnly;
   String secondsPerSide(int seconds);
   String get boxSetupNote;
 
@@ -1544,6 +1543,44 @@ abstract class S {
   String get deletePlanBody;
   String finishedPrograms(int n);
   String get deleteEndedRunBody;
+
+  // Meditation (meditation.dart).
+  String get meditation;
+  String get meditationNote;
+  String get addMeditation;
+  String get meditationTimer;
+  String get guidedAudio;
+  String get addAudio;
+  String get audioLinkedNote;
+  String get addDuration;
+  String get addDurationTooltip;
+  String get startOnce;
+  String removePresetTitle(String duration);
+  String get removePresetHint;
+  String get soundSettings;
+  String get settleIn;
+  String get settleInNote;
+  String get off;
+  String get startSound;
+  String get intervalSound;
+  String everyMinutes(int minutes);
+  String get endSound;
+  String soundName(String id);
+  String get ownSoundFile;
+  String get bellsOnlyTimer;
+  String summaryStart(String sound);
+  String summaryEvery(String sound, int minutes);
+  String summaryEnd(String sound);
+  String summarySettle(int seconds);
+  String get noBells;
+  String get relink;
+  String audioMissing(String name);
+  String get audioDifferentFile;
+  String get audioUnplayable;
+  String get audioLengthUnknown;
+  String removeTrackTitle(String name);
+  String get removeTrackBody;
+  String get screenStaysOn;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -870,8 +870,6 @@ final class StringsSv extends S {
   String get notesOptional => 'Anteckningar (valfritt)';
   String saveTime(String time) => 'Spara $time';
   String get endNow => 'Avsluta nu';
-  String get foregroundOnly =>
-      'Tiden går bara när appen är öppen: lämnar du den pausas den.';
   String secondsPerSide(int seconds) =>
       '$seconds s per sida · ett andetag ${seconds * 4} s';
   String get boxSetupNote =>
@@ -2220,4 +2218,57 @@ final class StringsSv extends S {
   String finishedPrograms(int n) => 'Avslutade program ($n)';
   String get deleteEndedRunBody =>
       'Programomgången och alla pass i den tas bort för gott, med rekord och progression.';
+
+  // Meditation (meditation.dart).
+  String get meditation => 'Meditation';
+  String get meditationNote =>
+      'En tyst timer med klockor, eller dina egna guidade inspelningar.';
+  String get addMeditation => 'Lägg till meditation';
+  String get meditationTimer => 'Timer';
+  String get guidedAudio => 'Guidat ljud';
+  String get addAudio => 'Lägg till ljud';
+  String get audioLinkedNote =>
+      'Länkad, inte kopierad: filen ligger kvar där den är och ingår inte i säkerhetskopior.';
+  String get addDuration => 'Lägg till en längd';
+  String get addDurationTooltip => 'Lägg till en knapp för en längd';
+  String get startOnce => 'Starta en gång';
+  String removePresetTitle(String duration) => 'Ta bort knappen $duration?';
+  String get removePresetHint => 'Håll in en längd för att ta bort den.';
+  String get soundSettings => 'Klockor och att komma till ro';
+  String get settleIn => 'Kom till ro';
+  String get settleInNote =>
+      'Tyst tid innan timern börjar, för att hitta en bekväm ställning.';
+  String get off => 'Av';
+  String get startSound => 'I början';
+  String get intervalSound => 'Intervallklocka';
+  String everyMinutes(int minutes) => 'Var $minutes:e min';
+  String get endSound => 'I slutet';
+  String soundName(String id) => switch (id) {
+    'bell' => 'Klocka',
+    'gong' => 'Gonggong',
+    'bowl' => 'Klangskål',
+    _ => prettyId(id),
+  };
+  String get ownSoundFile => 'Egen fil…';
+  String get bellsOnlyTimer =>
+      'Klockorna ringer i timerpass; guidat ljud spelas för sig.';
+  String summaryStart(String sound) => '$sound i början';
+  String summaryEvery(String sound, int minutes) => '$sound var $minutes:e min';
+  String summaryEnd(String sound) => '$sound i slutet';
+  String summarySettle(int seconds) => '$seconds s att komma till ro';
+  String get noBells => 'Inga klockor';
+  String get relink => 'Länka om';
+  String audioMissing(String name) =>
+      'Kan inte öppna $name. Den kan ha flyttats eller tagits bort; länka om den till filen.';
+  String get audioDifferentFile =>
+      'Länkad. Det här är inte samma fil som tidigare.';
+  String get audioUnplayable =>
+      'Ljudet gick inte att spela; timern fortsätter.';
+  String get audioLengthUnknown =>
+      'Längden gick inte att läsa; pass med filen har inget bestämt slut.';
+  String removeTrackTitle(String name) => 'Ta bort $name?';
+  String get removeTrackBody =>
+      'Bara länken tas bort; filen och tidigare pass finns kvar.';
+  String get screenStaysOn =>
+      'Skärmen hålls tänd medan timern går; lämnar du appen pausas den.';
 }

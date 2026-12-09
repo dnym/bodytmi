@@ -8,10 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'journal.dart' show RatingField;
+import 'meditation_audio.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show stamp;
 import 'theme.dart';
 import 'widgets.dart';
+import 'workout_model.dart' show freshId;
+
+part 'meditation.dart';
 
 /// Opens the Practices screen (from More).
 Future<void> openPractices(BuildContext context, {DateTime? clock}) =>
@@ -70,6 +74,9 @@ final class PracticesScreen extends StatelessWidget {
         final hasBox = d.practices.any(
           (p) => at(p, ['practice', 'id']) == 'box-breathing',
         );
+        final hasMeditation = d.practices.any(
+          (p) => at(p, ['practice', 'id']) == meditationId,
+        );
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
@@ -95,7 +102,11 @@ final class PracticesScreen extends StatelessWidget {
                 ),
               ),
             for (final r in d.practices)
-              if (r['archived'] != true) _PracticeCard(revision: r, now: _now),
+              if (r['archived'] != true)
+                at(r, ['practice', 'id']) == meditationId
+                    ? _MeditationCard(revision: r)
+                    : _PracticeCard(revision: r, now: _now),
+            if (!hasMeditation) const _AddMeditationCard(),
             if (!hasBox)
               SectionCard(
                 title: S.of(context).boxBreathing,
@@ -335,6 +346,7 @@ String _practiceName(S s, Map<String, Object?> practice) {
   if (practice['id'] == 'box-breathing' && ms is int) {
     return s.boxBreathingName(ms ~/ 1000);
   }
+  if (practice['id'] == meditationId) return s.meditation;
   return '${practice['name']}';
 }
 
@@ -403,7 +415,20 @@ final class _PracticeCard extends StatelessWidget {
     );
   }
 
-  Future<void> _start(BuildContext context) async {
+  Future<void> _start(BuildContext context) => _startFor(context, revision);
+
+  Future<void> _log(BuildContext context) => _logFor(context, revision);
+
+  /// Starts a session of [revision] (asking its before-ratings) and opens
+  /// it. [durationSeconds] or [trackId] choose the session's length.
+  static Future<void> _startFor(
+    BuildContext context,
+    Map<String, Object?> revision, {
+    int? durationSeconds,
+    String? trackId,
+    bool autoStart = false,
+  }) async {
+    final practice = revision['practice']! as Map<String, Object?>;
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     Map<String, int>? before;
@@ -426,15 +451,27 @@ final class _PracticeCard extends StatelessWidget {
           'revision': revision['revision'],
           'at': isoInstant(at),
           if (before != null && before.isNotEmpty) 'before': before,
+          'durationSeconds': ?durationSeconds,
+          'trackId': ?trackId,
         },
       );
-      if (context.mounted) await openPracticeRun(context, '${session['id']}');
+      if (context.mounted) {
+        await openPracticeRun(
+          context,
+          '${session['id']}',
+          autoStart: autoStart,
+        );
+      }
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
-  Future<void> _log(BuildContext context) async {
+  static Future<void> _logFor(
+    BuildContext context,
+    Map<String, Object?> revision,
+  ) async {
+    final practice = revision['practice']! as Map<String, Object?>;
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final s = S.of(context);
@@ -600,12 +637,16 @@ final class _RatingInputs extends StatelessWidget {
   );
 }
 
-Future<void> openPracticeRun(BuildContext context, String sessionId) =>
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => PracticeRunScreen(sessionId: sessionId),
-      ),
-    );
+Future<void> openPracticeRun(
+  BuildContext context,
+  String sessionId, {
+  bool autoStart = false,
+}) => Navigator.of(context).push(
+  MaterialPageRoute<void>(
+    builder: (_) =>
+        PracticeRunScreen(sessionId: sessionId, autoStart: autoStart),
+  ),
+);
 
 /// Runs one practice session in the foreground. The clock is the profile's
 /// single timing clock: it is resumed with a fresh owner, sampled from a
@@ -614,8 +655,16 @@ Future<void> openPracticeRun(BuildContext context, String sessionId) =>
 /// between samples. Reaching the duration ends the clock; confirming records
 /// the session with its after-ratings.
 final class PracticeRunScreen extends StatefulWidget {
-  const PracticeRunScreen({super.key, required this.sessionId});
+  const PracticeRunScreen({
+    super.key,
+    required this.sessionId,
+    this.autoStart = false,
+  });
   final String sessionId;
+
+  /// Starts the clock as soon as the session is shown (meditation: tap a
+  /// duration and settle in).
+  final bool autoStart;
 
   @override
   State<PracticeRunScreen> createState() => _PracticeRunScreenState();
@@ -631,7 +680,17 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   String? owner;
   final _watch = Stopwatch();
   int _sampledAt = 0;
-  int _sampledElapsed = 0;
+
+  /// Total clock time (preparation and effort) at the last sample.
+  int _sampledTotal = 0;
+
+  // Meditation sound: the guided track (when the session chose one) plays
+  // in step with the clock; otherwise the practice's bells ring.
+  String? _trackFile;
+  bool _trackPlaying = false;
+  bool _trackFailed = false;
+  int _lastEffort = 0;
+  bool _autoStarted = false;
   Timer? _ticker;
   bool _sending = false;
   String? _lastPhase;
@@ -661,6 +720,8 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     _ticker?.cancel();
     notes.dispose();
     if (_running) _pause();
+    meditationAudio.stop('track');
+    meditationAudio.keepScreenOn(false);
     super.dispose();
   }
 
@@ -684,9 +745,17 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         'revision': at(s, ['practice', 'revision']),
       });
       if (!mounted) return;
+      final track = s['trackId'];
       setState(() {
         session = s;
         practice = p['practice'] as Map<String, Object?>?;
+        _trackFile = track == null
+            ? null
+            : [
+                for (final t
+                    in (practice?['playlist'] as List?) ?? const <Object?>[])
+                  if ((t as Map)['id'] == track) '${t['file']}',
+              ].firstOrNull;
         clock = s['clock'] as Map<String, Object?>?;
         // A clock found running belongs to an earlier, stopped app: its
         // owner is gone, so it needs explicit recovery.
@@ -694,6 +763,14 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             s['requiresRecovery'] == true ||
             at(s, ['clock', 'status']) == 'running';
       });
+      if (widget.autoStart &&
+          !_autoStarted &&
+          !recover &&
+          at(s, ['clock', 'status']) == 'paused' &&
+          at(s, ['clock', 'elapsedMilliseconds']) == 0) {
+        _autoStarted = true;
+        await _resume();
+      }
     } catch (e) {
       if (mounted) setState(() => error = e);
     }
@@ -715,7 +792,9 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         ..reset()
         ..start();
       _sampledAt = 0;
-      _sampledElapsed = next['effortElapsedMilliseconds'] as int? ?? 0;
+      _sampledTotal = next['elapsedMilliseconds'] as int? ?? 0;
+      _lastEffort = next['effortElapsedMilliseconds'] as int? ?? 0;
+      meditationAudio.keepScreenOn(true);
       setState(() => clock = next);
       _ticker ??= Timer.periodic(
         const Duration(milliseconds: 100),
@@ -734,6 +813,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         _watch.elapsedMilliseconds - _sampledAt >= 1000) {
       _sample('advance');
     }
+    if (_running) _sound();
     final phase = _phase()?.$1;
     if (phase != null && phase != _lastPhase) {
       if (_lastPhase != null) HapticFeedback.mediumImpact();
@@ -756,12 +836,15 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
       });
       final next = (step['timer'] ?? step) as Map<String, Object?>;
       _sampledAt = elapsed;
-      _sampledElapsed = next['effortElapsedMilliseconds'] as int? ?? 0;
+      _sampledTotal = next['elapsedMilliseconds'] as int? ?? 0;
       if (next['status'] != 'running') {
         _watch.stop();
         owner = null;
+        _stopTrack(pauseOnly: next['status'] == 'paused');
+        meditationAudio.keepScreenOn(false);
         if (next['status'] == 'awaitingConfirmation') {
           HapticFeedback.heavyImpact();
+          if (next['termination'] == 'target') _ring(_sounds['end']);
         }
       }
       if (mounted) setState(() => clock = next);
@@ -780,6 +863,61 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     if (_running) await _sample('pause');
     _watch.stop();
     owner = null;
+    _stopTrack(pauseOnly: true);
+    meditationAudio.keepScreenOn(false);
+  }
+
+  /// The practice's bells; a guided session plays only its track.
+  Map<String, Object?> get _sounds => session?['trackId'] != null
+      ? const {}
+      : (practice?['sounds'] as Map<String, Object?>?) ?? const {};
+
+  Future<void> _ring(Object? sound) async {
+    final file = await soundFile(sound as Map<String, Object?>?);
+    if (file != null) await meditationAudio.play('bell', file);
+  }
+
+  void _stopTrack({required bool pauseOnly}) {
+    if (_trackFile == null) return;
+    _trackPlaying = false;
+    pauseOnly ? meditationAudio.pause('track') : meditationAudio.stop('track');
+  }
+
+  /// Bells at the start of effort time (after settling in) and at each
+  /// interval, and the guided track in step with the clock. Ticks follow
+  /// the clock estimate, so a pause stops them and a resume picks up where
+  /// the clock is.
+  void _sound() {
+    final effort = _effortNow;
+    final before = _lastEffort;
+    _lastEffort = effort;
+    if (before == 0 && effort > 0) _ring(_sounds['start']);
+    final interval = _sounds['interval'] as Map?;
+    final every = (interval?['everySeconds'] as int?) ?? 0;
+    final total = _total;
+    if (every > 0) {
+      final ms = every * 1000;
+      final mark = effort ~/ ms * ms;
+      if (mark > before && mark > 0 && (total == null || mark < total)) {
+        _ring(interval!['sound']);
+      }
+    }
+    final file = _trackFile;
+    if (file != null &&
+        !_trackPlaying &&
+        !_trackFailed &&
+        (effort > 0 || _preparation == 0)) {
+      _trackPlaying = true;
+      meditationAudio.play('track', file, positionMilliseconds: effort).then((
+        ok,
+      ) {
+        if (!ok && mounted) {
+          _trackFailed = true;
+          _trackPlaying = false;
+          _show(S.of(context).audioUnplayable);
+        }
+      });
+    }
   }
 
   Future<void> _endNow() async {
@@ -872,10 +1010,26 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     }
   }
 
-  /// Effort time now: the last sample plus the stopwatch since it.
-  int get _elapsed => _running
-      ? _sampledElapsed + (_watch.elapsedMilliseconds - _sampledAt)
+  int get _preparation =>
+      at(clock, ['plan', 'preparationMilliseconds']) as int? ?? 0;
+
+  /// Clock time now (preparation included): the last sample plus the
+  /// stopwatch since it.
+  int get _totalNow => _running
+      ? _sampledTotal + (_watch.elapsedMilliseconds - _sampledAt)
+      : (clock?['elapsedMilliseconds'] as int? ?? 0);
+
+  /// Preparation (settling in) left now; 0 once effort time runs.
+  int get _settlingLeft => clock?['phase'] == 'preparation' || _running
+      ? max(0, _preparation - _totalNow)
+      : 0;
+
+  /// Effort time now.
+  int get _effortNow => _running
+      ? max(0, _totalNow - _preparation)
       : (clock?['effortElapsedMilliseconds'] as int? ?? 0);
+
+  int get _elapsed => _effortNow;
 
   int? get _total => at(clock, ['plan', 'effortMilliseconds']) as int?;
 
@@ -918,8 +1072,13 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     final done = status == 'awaitingConfirmation';
     final total = _total;
     final elapsed = min(_elapsed, total ?? _elapsed);
-    final phase = _phase();
+    final settling = done ? 0 : _settlingLeft;
+    final phase = settling > 0 ? null : _phase();
     final scheme = Theme.of(context).colorScheme;
+    final track = [
+      for (final t in (practice?['playlist'] as List?) ?? const <Object?>[])
+        if ((t as Map)['id'] == session!['trackId']) '${t['title']}',
+    ].firstOrNull;
     String mmss(int ms) {
       final s = (ms / 1000).ceil();
       return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
@@ -971,6 +1130,8 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
                     Text(
                       done
                           ? S.of(context).done
+                          : settling > 0
+                          ? S.of(context).settleIn
                           : phase == null
                           ? mmss(elapsed)
                           : _phaseLabel(context, phase.$1),
@@ -979,9 +1140,9 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (phase != null && !done)
+                    if (settling > 0 || (phase != null && !done))
                       Text(
-                        '${(phase.$2 / 1000).ceil()}',
+                        '${((settling > 0 ? settling : phase!.$2) / 1000).ceil()}',
                         style: TextStyle(fontSize: 48, color: scheme.primary),
                       ),
                     Muted(
@@ -994,6 +1155,15 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
               ],
             ),
           ),
+          if (track != null)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.headphones, size: 18),
+                const SizedBox(width: 8),
+                Flexible(child: Text(track, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
           const SizedBox(height: 16),
           if (done) ...[
             _RatingInputs(
@@ -1039,7 +1209,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
               child: Text(S.of(context).endNow),
             ),
             TextButton(onPressed: _abandon, child: Text(S.of(context).abandon)),
-            Muted(S.of(context).foregroundOnly, align: TextAlign.center),
+            Muted(S.of(context).screenStaysOn, align: TextAlign.center),
           ],
         ],
       ),

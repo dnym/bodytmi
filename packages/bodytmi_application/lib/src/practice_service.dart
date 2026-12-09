@@ -101,12 +101,16 @@ final class PracticeService {
     required String at,
     Object? before,
     String? trackId,
+    int? durationSeconds,
   }) => repository.transaction(() async {
     if (id.length > 80) invalid('A practice session id is at most 80.');
     final p = await this.revision(practiceId, revision);
     final ratings = p.practice.checkRatings(before, 'before');
     if (trackId != null && !p.practice.playlist.any((t) => t['id'] == trackId))
       invalid('Practice $practiceId has no track $trackId.');
+    if (durationSeconds != null &&
+        (durationSeconds < 1 || durationSeconds > 86400))
+      invalid('durationSeconds is 1–86400.');
     final next = PracticeSession.fromJson({
       'schemaVersion': 1,
       'id': id,
@@ -117,6 +121,7 @@ final class PracticeService {
       'status': 'active',
       if (ratings.isNotEmpty) 'before': ratings,
       'trackId': ?trackId,
+      'durationSeconds': ?durationSeconds,
     });
     final existing = (await sessions()).where((s) => s.id == id).firstOrNull;
     if (existing != null) {
@@ -144,7 +149,12 @@ final class PracticeService {
       sessionId: next.clockSessionId,
       setId: 'practice',
       metric: 'duration',
-      plan: p.practice.plan,
+      plan: p.practice.planFor(
+        p.practice.sessionSeconds(
+          durationSeconds: durationSeconds,
+          trackId: trackId,
+        ),
+      ),
       at: parseInstant(at, 'at'),
       owner: 'practice',
     );

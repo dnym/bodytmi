@@ -860,8 +860,6 @@ final class StringsEn extends S {
   String get notesOptional => 'Notes (optional)';
   String saveTime(String time) => 'Save $time';
   String get endNow => 'End now';
-  String get foregroundOnly =>
-      'Timed in the foreground only: leaving the app pauses it.';
   String secondsPerSide(int seconds) =>
       '$seconds s per side · one breath ${seconds * 4} s';
   String get boxSetupNote =>
@@ -2136,4 +2134,57 @@ final class StringsEn extends S {
   String finishedPrograms(int n) => 'Finished programs ($n)';
   String get deleteEndedRunBody =>
       'The program run and every workout done in it are removed for good, with their records and progression.';
+
+  // Meditation (meditation.dart).
+  String get meditation => 'Meditation';
+  String get meditationNote =>
+      'A quiet timer with bells, or your own guided recordings.';
+  String get addMeditation => 'Add meditation';
+  String get meditationTimer => 'Timer';
+  String get guidedAudio => 'Guided audio';
+  String get addAudio => 'Add audio';
+  String get audioLinkedNote =>
+      'Linked, not copied: the file stays where it is and is not part of backups.';
+  String get addDuration => 'Add a duration';
+  String get addDurationTooltip => 'Add a duration button';
+  String get startOnce => 'Start once';
+  String removePresetTitle(String duration) => 'Remove the $duration button?';
+  String get removePresetHint => 'Long-press a duration to remove it.';
+  String get soundSettings => 'Bells and settling in';
+  String get settleIn => 'Settle in';
+  String get settleInNote =>
+      'Quiet time before the timer starts, to get comfortable.';
+  String get off => 'Off';
+  String get startSound => 'At the start';
+  String get intervalSound => 'Interval bell';
+  String everyMinutes(int minutes) => 'Every $minutes min';
+  String get endSound => 'At the end';
+  String soundName(String id) => switch (id) {
+    'bell' => 'Bell',
+    'gong' => 'Gong',
+    'bowl' => 'Singing bowl',
+    _ => prettyId(id),
+  };
+  String get ownSoundFile => 'Own file…';
+  String get bellsOnlyTimer =>
+      'Bells ring in timer sessions; guided audio plays on its own.';
+  String summaryStart(String sound) => '$sound at the start';
+  String summaryEvery(String sound, int minutes) => '$sound every $minutes min';
+  String summaryEnd(String sound) => '$sound at the end';
+  String summarySettle(int seconds) => '$seconds s to settle in';
+  String get noBells => 'No bells';
+  String get relink => 'Relink';
+  String audioMissing(String name) =>
+      "Can't open $name. It may have been moved or deleted; relink it to the file.";
+  String get audioDifferentFile =>
+      'Linked. This is not the same file as before.';
+  String get audioUnplayable =>
+      "Couldn't play the audio; the timer keeps going.";
+  String get audioLengthUnknown =>
+      "Couldn't read the length; sessions with this file have no set end.";
+  String removeTrackTitle(String name) => 'Remove $name?';
+  String get removeTrackBody =>
+      'Only the link is removed; the file and earlier sessions stay.';
+  String get screenStaysOn =>
+      'The screen stays on while the timer runs; leaving the app pauses it.';
 }

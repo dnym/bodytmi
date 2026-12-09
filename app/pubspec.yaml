@@ -68,3 +68,5 @@ flutter:
     # Natural Earth country outlines (public domain), from
     # tool/package_globe.dart.
     - assets/globe.json
+    # Meditation bells synthesised by tool/package_sounds.dart.
+    - assets/sounds/

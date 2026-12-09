@@ -52,6 +52,7 @@ Future<Map<String, Object?>> executeDaily(
       'at',
       'before',
       'trackId',
+      'durationSeconds',
     },
     'practice box-breathing' => {
       'id',
@@ -220,6 +221,7 @@ Future<Map<String, Object?>> executeDaily(
           trackId: request['trackId'] == null
               ? null
               : identifier(request, 'trackId'),
+          durationSeconds: optionalInt('durationSeconds'),
         );
         return ok({
           ...started.session.toJson(),

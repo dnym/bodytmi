@@ -1,4 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
+
+import 'cli_test.dart';
 
 import 'support.dart';
 
@@ -158,5 +163,189 @@ void practiceTests() {
     });
     validatePractices([revision], [session('scan-20')], []);
     rejects(() => validatePractices([revision], [session('other')], []));
+  });
+
+  test('meditation presets, bells and chosen durations', () {
+    final m = PracticeDefinition.fromJson({
+      'id': 'meditation',
+      'name': 'Meditation',
+      'kind': 'meditation',
+      'presets': [300, 900, 1500],
+      'sounds': {
+        'start': {'builtIn': 'bell'},
+        'end': {'title': 'gong.ogg', 'file': 'content://x/gong.ogg'},
+        'interval': {
+          'everySeconds': 300,
+          'sound': {'builtIn': 'bell'},
+        },
+      },
+      'playlist': [
+        {
+          'id': 'scan',
+          'title': 'scan.mp3',
+          'file': 'content://x/scan.mp3',
+          'durationSeconds': 1532,
+        },
+        {'id': 'unknown', 'title': 'u.mp3', 'file': 'content://x/u.mp3'},
+      ],
+    });
+    jsonEqual(m.presets, [300, 900, 1500]);
+    // Choice, then track length, then the practice's own (open-ended).
+    equal(m.sessionSeconds(durationSeconds: 600, trackId: 'scan'), 600);
+    equal(m.sessionSeconds(trackId: 'scan'), 1532);
+    equal(m.sessionSeconds(trackId: 'unknown'), null);
+    equal(m.sessionSeconds(), null);
+    rejects(() => m.sessionSeconds(trackId: 'other'));
+    equal(m.planFor(900).effortMilliseconds, 900000);
+    check(m.planFor(null).openEnded);
+    for (final bad in <Map<String, Object?>>[
+      {'presets': <int>[]},
+      {
+        'presets': [300, 300],
+      },
+      {
+        'presets': [0],
+      },
+      {'sounds': <String, Object?>{}},
+      {
+        'sounds': {
+          'end': {'builtIn': 'Gong!'},
+        },
+      },
+      {
+        'sounds': {
+          'end': {'title': 'a', 'file': 'a', 'sha256': 'x'},
+        },
+      },
+      {
+        'sounds': {
+          'interval': {
+            'everySeconds': 5,
+            'sound': {'builtIn': 'bell'},
+          },
+        },
+      },
+      {
+        'sounds': {
+          'stop': {'builtIn': 'bell'},
+        },
+      },
+    ]) {
+      rejects(
+        () => PracticeDefinition.fromJson({'id': 'x', 'name': 'X', ...bad}),
+      );
+    }
+    // A session clock must follow the session's chosen duration.
+    final revision = PracticeRevision.publish(m);
+    TimingActivity clock(int? seconds) => TimingActivity.create(
+      id: 'practice-a',
+      sessionId: 'practice:a',
+      setId: 'practice',
+      metric: 'duration',
+      plan: m.planFor(seconds),
+      at: DateTime.utc(2026, 12, 9, 7),
+      owner: 'practice',
+    );
+    final session = PracticeSession.fromJson({
+      'schemaVersion': 1,
+      'id': 'a',
+      'version': 1,
+      'practice': {'id': 'meditation', 'revision': 1},
+      'startedAt': '2026-12-09T08:00:00+01:00',
+      'clockId': 'practice-a',
+      'status': 'active',
+      'durationSeconds': 900,
+    });
+    validatePractices([revision], [session], [clock(900)]);
+    rejects(() => validatePractices([revision], [session], [clock(300)]));
+    rejects(() => validatePractices([revision], [session], [clock(null)]));
+  });
+
+  test('practice start takes a duration or a track length (CLI)', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-meditation-');
+    final db = '${dir.path}/db.sqlite';
+    try {
+      Future<Map<String, Object?>> ok(
+        String name,
+        Map<String, Object?> fields,
+      ) async {
+        final r = await invoke(
+          name.split(' '),
+          jsonEncode({'schemaVersion': 1, 'database': db, ...fields}),
+        );
+        check(r.code == 0, '$name: ${r.error}');
+        return (jsonDecode(r.output) as Map)['data'] as Map<String, Object?>;
+      }
+
+      await ok('practice define', {
+        'practice': {
+          'id': 'meditation',
+          'name': 'Meditation',
+          'kind': 'meditation',
+          'presets': [300, 900],
+          'sounds': {
+            'end': {'builtIn': 'gong'},
+          },
+          'playlist': [
+            {
+              'id': 'scan',
+              'title': 'scan.mp3',
+              'file': 'content://x/scan.mp3',
+              'durationSeconds': 1532,
+            },
+          ],
+        },
+        'expectedRevision': 0,
+      });
+      var s = await ok('practice start', {
+        'id': 'm1',
+        'practiceId': 'meditation',
+        'at': '2026-12-09T07:00:00+01:00',
+        'durationSeconds': 900,
+      });
+      equal(s['durationSeconds'], 900);
+      equal((s['clock']! as Map)['plan'] is Map, true);
+      equal(
+        ((s['clock']! as Map)['plan'] as Map)['effortMilliseconds'],
+        900000,
+      );
+      // A retry with another duration is a different session.
+      final retry = await invoke(
+        ['practice', 'start'],
+        jsonEncode({
+          'schemaVersion': 1,
+          'database': db,
+          'id': 'm1',
+          'practiceId': 'meditation',
+          'at': '2026-12-09T07:00:00+01:00',
+          'durationSeconds': 300,
+        }),
+      );
+      equal(retry.code, 5);
+      await ok('practice abandon', {
+        'id': 'm1',
+        'expectedVersion': 1,
+        'confirm': true,
+      });
+      s = await ok('practice start', {
+        'id': 'm2',
+        'practiceId': 'meditation',
+        'at': '2026-12-09T08:00:00+01:00',
+        'trackId': 'scan',
+      });
+      equal(
+        ((s['clock']! as Map)['plan'] as Map)['effortMilliseconds'],
+        1532000,
+      );
+      // The profile still validates as a whole.
+      await ok('archive export', {'destination': '${dir.path}/export.json'});
+      final validated = await invoke([
+        'archive',
+        'validate',
+      ], jsonEncode({'schemaVersion': 1, 'source': '${dir.path}/export.json'}));
+      equal(validated.code, 0);
+    } finally {
+      await dir.delete(recursive: true);
+    }
   });
 }

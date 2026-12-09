@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'errors.dart';
 import 'instant.dart';
 import 'tempo.dart';
@@ -46,6 +48,8 @@ final class PracticeDefinition {
       'phases',
       'ratings',
       'playlist',
+      'presets',
+      'sounds',
     });
     identifier(j, 'id');
     final name = requiredString(j, 'name');
@@ -93,6 +97,33 @@ final class PracticeDefinition {
           invalid('A track duration is 1–86400 seconds.');
       }
     }
+    if (j['presets'] != null) {
+      final presets = jsonList(j, 'presets');
+      if (presets.isEmpty || presets.length > 24)
+        invalid('A practice has 1–24 duration presets.');
+      final seen = <int>{};
+      for (final v in presets) {
+        if (v is! int || v < 1 || v > 86400)
+          invalid('A duration preset is 1–86400 seconds.');
+        if (!seen.add(v)) invalid('Duplicate duration preset $v.');
+      }
+    }
+    if (j['sounds'] != null) {
+      final sounds = jsonObject(j['sounds'], 'sounds');
+      checkKeys(sounds, {'start', 'end', 'interval'});
+      if (sounds.isEmpty) invalid('sounds names at least one sound.');
+      for (final key in ['start', 'end']) {
+        if (sounds[key] != null) _checkSound(sounds[key], key);
+      }
+      if (sounds['interval'] != null) {
+        final i = jsonObject(sounds['interval'], 'interval');
+        checkKeys(i, {'everySeconds', 'sound'});
+        final every = i['everySeconds'];
+        if (every is! int || every < 10 || every > 86400)
+          invalid('An interval sound repeats every 10–86400 seconds.');
+        _checkSound(i['sound'], 'interval');
+      }
+    }
     final def = PracticeDefinition._(Map.unmodifiable(j), ratings);
     def.plan;
     return def;
@@ -101,6 +132,34 @@ final class PracticeDefinition {
   final List<PracticeRating> ratings;
   String get id => json['id']! as String;
   int? get durationSeconds => json['durationSeconds'] as int?;
+
+  /// Durations offered as one-tap choices (e.g. 5, 15 and 25 minutes), in
+  /// seconds. A session may still choose any other duration.
+  List<int> get presets => [
+    for (final v in (json['presets'] as List?) ?? const []) v as int,
+  ];
+
+  /// Bells for timed sessions: `start` when the time begins (after any
+  /// preparation), `interval` every so often, `end` when the time is up.
+  /// Each is a built-in sound (`{builtIn: id}`, supplied by the GUI) or a
+  /// reference to your own file, like playlist tracks. Playback belongs to
+  /// the GUI.
+  Map<String, Object?> get sounds =>
+      (json['sounds'] as Map<String, Object?>?) ?? const {};
+
+  /// The planned seconds of a session: an explicit choice, else the chosen
+  /// track's length, else the practice's own duration (none: open-ended).
+  int? sessionSeconds({int? durationSeconds, String? trackId}) {
+    if (durationSeconds != null) return durationSeconds;
+    if (trackId != null) {
+      final track =
+          playlist.where((t) => t['id'] == trackId).firstOrNull ??
+          invalid('Practice $id has no track $trackId.');
+      final seconds = track['durationSeconds'] as int?;
+      if (seconds != null) return seconds;
+    }
+    return this.durationSeconds;
+  }
 
   /// Your own audio for a guided practice: references to files you supply
   /// (the app stores the reference and an optional SHA-256 to recognise the
@@ -112,9 +171,12 @@ final class PracticeDefinition {
 
   /// The clock plan: the duration as the effort target (a timer running out
   /// awaits confirmation), or open-ended without one.
-  TimingPlan get plan => TimingPlan.fromJson({
-    if (durationSeconds != null)
-      'effortMilliseconds': durationSeconds! * 1000
+  TimingPlan get plan => planFor(durationSeconds);
+
+  /// The clock plan for a session of [seconds] (null: open-ended).
+  TimingPlan planFor(int? seconds) => TimingPlan.fromJson({
+    if (seconds != null)
+      'effortMilliseconds': seconds * 1000
     else ...{
       'openEnded': true,
       'unplannedDuration': true,
@@ -143,6 +205,24 @@ final class PracticeDefinition {
   }
 
   Map<String, Object?> toJson() => json;
+}
+
+void _checkSound(Object? input, String name) {
+  final j = jsonObject(input, '$name sound');
+  if (j.containsKey('builtIn')) {
+    checkKeys(j, {'builtIn'});
+    identifier(j, 'builtIn');
+    return;
+  }
+  checkKeys(j, {'file', 'title', 'sha256'});
+  final title = requiredString(j, 'title');
+  if (title.length > 200) invalid('A sound title is at most 200.');
+  final file = requiredString(j, 'file');
+  if (file.length > 1000) invalid('A sound file is at most 1000.');
+  final hash = j['sha256'];
+  if (hash != null &&
+      (hash is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)))
+    invalid('A sound sha256 is 64 lowercase hex digits.');
 }
 
 final class PracticeRevision {
@@ -189,8 +269,12 @@ final class PracticeSession {
       'confirmedAt',
       'notes',
       'trackId',
+      'durationSeconds',
     });
     if (j['schemaVersion'] != 1) invalid('Invalid practice session.');
+    final planned = j['durationSeconds'];
+    if (planned != null && (planned is! int || planned < 1 || planned > 86400))
+      invalid('A session duration is 1–86400 seconds.');
     if (j['trackId'] != null) identifier(j, 'trackId');
     identifier(j, 'id');
     final v = j['version'];
@@ -236,6 +320,10 @@ final class PracticeSession {
   DateTime get startedAt => parseInstant(json['startedAt'], 'startedAt');
   String get date => (json['startedAt']! as String).substring(0, 10);
   String get clockSessionId => 'practice:$id';
+  String? get trackId => json['trackId'] as String?;
+
+  /// The duration chosen at start, when it differs from the practice's.
+  int? get durationSeconds => json['durationSeconds'] as int?;
   Map<String, Object?> toJson() => json;
 }
 
@@ -279,6 +367,14 @@ void validatePractices(
         invalid('Practice session ${s.id} has no practice clock.');
     if (!used.add(clock.id) || clock.sessionId != s.clockSessionId)
       invalid('Practice clock ${clock.id} belongs to another session.');
+    final plan = p.practice.planFor(
+      p.practice.sessionSeconds(
+        durationSeconds: s.durationSeconds,
+        trackId: s.trackId,
+      ),
+    );
+    if (jsonEncode(plan.toJson()) != jsonEncode(clock.plan.toJson()))
+      invalid('Practice clock ${clock.id} does not follow its session plan.');
     final actual = s.json['actual'] as Map?;
     if (s.status == 'confirmed' && actual!['source'] == 'clock') {
       if (clock.status != 'confirmed' ||
