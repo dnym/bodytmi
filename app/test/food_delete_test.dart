@@ -79,6 +79,7 @@ void main() {
       await tester.tap(find.text('Delete').last);
       await settle();
       expect(find.textContaining('keep what was eaten'), findsWidgets);
+      expect(find.text('Keep the name “Rye bread”'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('keep-eaten')));
       for (
         var i = 0;
@@ -114,6 +115,87 @@ void main() {
       e = await entry();
       expect(e['name'], 'Rye bread, two slices');
       expect((e['quick']! as Map).keys, containsAll(['energy', 'salt']));
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+      });
+      await pumped(tester, profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+
+  testWidgets('keep what was eaten without the name', (tester) async {
+    late Directory dir;
+    late ProfileClient profile;
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-food-del2-');
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+      await profile.write('food publish', {
+        'food': {
+          'id': 'cake',
+          'name': 'Secret cake',
+          'kind': 'base',
+          'basis': '100g',
+          'nutrients': {
+            'energy': {'value': '400', 'unit': 'kcal'},
+          },
+        },
+        'expectedRevision': 0,
+      });
+      await profile.write('diary add', {
+        'entry': {
+          'id': 'snack-1',
+          'at': '2026-12-09T12:00:00+01:00',
+          'food': {'id': 'cake'},
+          'amount': {'value': '100', 'unit': 'g'},
+        },
+      });
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      await tester.tap(find.text('Food'));
+      await waitFor(tester, find.text('My foods & recipes'));
+      await tester.tap(find.text('My foods & recipes'));
+      await waitFor(tester, find.text('Secret cake'));
+      await settle();
+      final tile = find.widgetWithText(ListTile, 'Secret cake');
+      await tester.tap(
+        find.descendant(of: tile, matching: find.byTooltip('More options')),
+      );
+      await settle();
+      await tester.tap(find.text('Delete').last);
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('keep-name')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('keep-eaten')));
+      for (
+        var i = 0;
+        i < 30 && find.text('Secret cake').evaluate().isNotEmpty;
+        i++
+      ) {
+        await settle();
+      }
+      final e = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('diary show', {'id': 'snack-1'}),
+      );
+      expect(e['name'], isNull);
+      expect(e['food'], isNull);
+      expect((e['quick']! as Map).keys, contains('energy'));
     } finally {
       await tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());

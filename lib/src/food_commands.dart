@@ -158,7 +158,13 @@ Future<Map<String, Object?>> executeFood(
     'food nutrition' => {'food', 'amount', 'nutrients'},
     'food dependents' || 'food usage' || 'food unarchive' => {'foodId'},
     'food archive' => {'foodId', 'at'},
-    'food delete' => {'foodId', 'confirm', 'withHistory', 'keepEaten'},
+    'food delete' => {
+      'foodId',
+      'confirm',
+      'withHistory',
+      'keepEaten',
+      'keepName',
+    },
     'food follow' => {'foodId', 'expectedRevision', 'components'},
     'food dataset-info' => {'dataset'},
     'food dataset-search' => {'dataset', 'query', 'limit'},
@@ -454,6 +460,7 @@ Future<Map<String, Object?>> executeFood(
             confirm: flag('confirm'),
             withHistory: flag('withHistory'),
             keepEaten: flag('keepEaten'),
+            keepName: request['keepName'] == null || flag('keepName'),
           ),
         });
       case 'food dependents':

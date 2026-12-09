@@ -1628,6 +1628,8 @@ abstract class S {
   String get archiveBeforeDeleting;
   String get keepWhatWasEaten;
   String get whatWasIt;
+  String keepFoodName(String name);
+  String get entryNotesStay;
   String endRunsFirst(int n);
   String get newMeasure;
   String get noMeasures;

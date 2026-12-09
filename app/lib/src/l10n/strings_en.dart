@@ -2286,6 +2286,11 @@ final class StringsEn extends S {
   @override
   String get whatWasIt => 'What was it? (optional)';
   @override
+  String keepFoodName(String name) => 'Keep the name “$name”';
+  @override
+  String get entryNotesStay =>
+      'If you keep what was eaten, notes on the entries stay as they are.';
+  @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'A run of it is' : '$n runs of it are'} still going. End ${n == 1 ? 'it' : 'them'} on the Train tab first.';
   @override

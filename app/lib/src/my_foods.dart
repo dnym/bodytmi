@@ -213,11 +213,30 @@ final class MyFoodsScreen extends StatelessWidget {
       }
       return;
     }
+    var keepName = true;
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(s.deleteFoodTitle(name)),
-        content: Text(s.foodLoggedBody(entries)),
+        content: StatefulBuilder(
+          builder: (context, setState) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(s.foodLoggedBody(entries)),
+              const SizedBox(height: 8),
+              CheckboxListTile(
+                key: const ValueKey('keep-name'),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: keepName,
+                onChanged: (v) => setState(() => keepName = v ?? true),
+                title: Text(s.keepFoodName(name)),
+              ),
+              Muted(s.entryNotesStay),
+            ],
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
@@ -260,7 +279,11 @@ final class MyFoodsScreen extends StatelessWidget {
     await _write(context, 'food delete', {
       'foodId': f['id'],
       'confirm': true,
-      if (choice == 'keep') 'keepEaten': true else 'withHistory': true,
+      if (choice == 'keep') ...{
+        'keepEaten': true,
+        'keepName': keepName,
+      } else
+        'withHistory': true,
     });
   }
 

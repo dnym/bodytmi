@@ -2370,6 +2370,11 @@ final class StringsSv extends S {
   @override
   String get whatWasIt => 'Vad var det? (valfritt)';
   @override
+  String keepFoodName(String name) => 'Behåll namnet ”$name”';
+  @override
+  String get entryNotesStay =>
+      'Om du behåller det som ätits finns anteckningar på posterna kvar som de är.';
+  @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'En körning' : '$n körningar'} pågår fortfarande. Avsluta ${n == 1 ? 'den' : 'dem'} under Träning först.';
   @override

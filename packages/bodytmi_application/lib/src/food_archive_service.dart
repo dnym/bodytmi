@@ -76,8 +76,9 @@ final class FoodArchiveService {
 
   /// Deletes every revision of the food. Diary entries logging it need
   /// [withHistory], which deletes those entries too, or [keepEaten], which
-  /// turns each into a quick entry named after the food with the
-  /// nutrients it gave (those known for all of it), so past intake stays.
+  /// turns each into a quick entry with the nutrients it gave (those known
+  /// for all of it), so past intake stays; named after the food unless
+  /// [keepName] is false.
   /// A food that a recipe uses cannot be deleted; archive it, or change
   /// the recipe first.
   Future<Map<String, Object?>> delete(
@@ -85,6 +86,7 @@ final class FoodArchiveService {
     required bool confirm,
     bool withHistory = false,
     bool keepEaten = false,
+    bool keepName = true,
   }) => repository.transaction(() async {
     if (!confirm) invalid('Deleting a food requires confirm:true.');
     if (withHistory && keepEaten)
@@ -110,7 +112,9 @@ final class FoodArchiveService {
       if (withHistory) {
         await repository.deleteDiaryEntry(e.id);
       } else {
-        await repository.saveDiaryEntry(eatenEntry(e, math));
+        await repository.saveDiaryEntry(
+          eatenEntry(e, math, keepName: keepName),
+        );
       }
     }
     await repository.deleteFood(foodId);
@@ -128,11 +132,12 @@ final class FoodArchiveService {
 }
 
 /// [entry] (logging a food) as a quick entry of what it gave: named after
-/// the food (and amount, when a mass or volume), declaring each nutrient
+/// the food (and amount, when a mass or volume) unless [keepName] is
+/// false, declaring each nutrient
 /// known for all of it in its display unit to three decimals; salt or
 /// sodium derived from the other is left to be derived again. The id,
 /// time, date, meal, notes and import origin stay; the version goes up.
-DiaryEntry eatenEntry(DiaryEntry entry, FoodMath math) {
+DiaryEntry eatenEntry(DiaryEntry entry, FoodMath math, {bool keepName = true}) {
   final food = math.lookup(entry.food!).food;
   final n = entry.nutrition(math);
   final quick = <String, Object?>{
@@ -161,6 +166,6 @@ DiaryEntry eatenEntry(DiaryEntry entry, FoodMath math) {
     ...json,
     'version': entry.version + 1,
     'quick': quick,
-    'name': name.length > 200 ? name.substring(0, 200) : name,
+    if (keepName) 'name': name.length > 200 ? name.substring(0, 200) : name,
   });
 }

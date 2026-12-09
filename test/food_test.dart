@@ -697,6 +697,23 @@ void foodTests() {
         final day = await diary.day('2026-11-17');
         final row = (day['entries']! as List).single as Map;
         equal(row['foodName'], 'bread, 80 g');
+        // Without its name: a plain quick entry.
+        await foods.publish(_base('secret', {'energy': _q('100', 'kcal')}), 0);
+        await diary.add({
+          'id': 'e3',
+          'at': '2026-11-17T15:00:00+01:00',
+          'food': {'id': 'secret'},
+          'amount': _q('50', 'g'),
+        });
+        await archive.delete(
+          'secret',
+          confirm: true,
+          keepEaten: true,
+          keepName: false,
+        );
+        final plain = (await store.diaryEntry('e3'))!;
+        check(plain.name == null && plain.food == null);
+        equal(plain.quick['energy']!.enteredValue, '50');
         // A food entry cannot carry a name.
         rejects(
           () => DiaryEntry.fromJson({
