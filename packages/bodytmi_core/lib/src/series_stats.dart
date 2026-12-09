@@ -452,3 +452,70 @@ Map<String, Object?> statsDistribution(
 
 /// Days in [from, until), for range checks.
 int rangeDays(String from, String until) => daysBetween(from, until);
+
+/// The comma-separated arguments of a derived series, split only at the
+/// top level (nested parentheses keep their commas).
+List<String> splitSeriesArguments(String text) {
+  final out = <String>[];
+  var depth = 0, start = 0;
+  for (var i = 0; i < text.length; i++) {
+    final c = text[i];
+    if (c == '(') depth++;
+    if (c == ')') {
+      depth--;
+      if (depth < 0) invalid('Unbalanced parentheses in a series name.');
+    }
+    if (c == ',' && depth == 0) {
+      out.add(text.substring(start, i));
+      start = i + 1;
+    }
+  }
+  if (depth != 0) invalid('Unbalanced parentheses in a series name.');
+  out.add(text.substring(start));
+  if (out.any((a) => a.isEmpty)) invalid('A series argument is empty.');
+  return out;
+}
+
+/// Each day's most recent known value from that day or up to [days] − 1
+/// days before; older values are not carried.
+List<DayValue> carryLatest(List<DayValue> values, int days) {
+  final out = <DayValue>[];
+  int? lastIndex;
+  for (var i = 0; i < values.length; i++) {
+    if (values[i].value != null) lastIndex = i;
+    final v = lastIndex != null && i - lastIndex < days
+        ? values[lastIndex].value
+        : null;
+    out.add((
+      date: values[i].date,
+      status: v == null ? 'unknown' : 'value',
+      value: v,
+    ));
+  }
+  return out;
+}
+
+/// [a] and [b] combined day by day by ratio, difference or sum; a day is
+/// known only when both are (and, for a ratio, [b] is not zero).
+List<DayValue> combineSeries(String op, List<DayValue> a, List<DayValue> b) {
+  if (a.length != b.length) invalid('Combined series have equal lengths.');
+  return [
+    for (var i = 0; i < a.length; i++)
+      () {
+        final x = a[i].value, y = b[i].value;
+        final double? v = x == null || y == null
+            ? null
+            : switch (op) {
+                'ratio' => y == 0 ? null : x / y,
+                'difference' => x - y,
+                'sum' => x + y,
+                _ => invalid('Unknown combination $op.'),
+              };
+        return (
+          date: a[i].date,
+          status: v == null ? 'unknown' : 'value',
+          value: v,
+        );
+      }(),
+  ];
+}

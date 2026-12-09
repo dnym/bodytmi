@@ -119,6 +119,7 @@ Future<Map<String, Object?>> executePlanning(
         return ok({
           'policy': seriesCatalogPolicy,
           'count': entries.length,
+          'derived': derivedSeriesForms,
           'series': [
             for (final (spec, coverage) in entries)
               {...spec.toJson(), 'coverage': coverage.toJson()},

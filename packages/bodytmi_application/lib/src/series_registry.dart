@@ -10,6 +10,14 @@ const seriesCatalogPolicy = 'bodytmi-series-catalog/1';
 const seriesDataPolicy = 'bodytmi-series-data/1';
 
 /// Sources a series name can start with, in catalog order.
+/// The derived-series forms, listed by `series list`.
+const derivedSeriesForms = [
+  'ratio(A,B)',
+  'difference(A,B)',
+  'sum(A,B)',
+  'latest(A,days)',
+];
+
 const seriesSources = [
   'measure',
   'food',
@@ -48,13 +56,17 @@ final class SeriesSpec {
   const SeriesSpec({
     required this.name,
     required this.source,
-    required this.metric,
+    this.metric,
+    this.formula,
     required this.unit,
     required this.aggregation,
     required this.description,
   });
   final String name, source, unit, aggregation, description;
-  final Map<String, Object?> metric;
+  final Map<String, Object?>? metric;
+
+  /// For a derived series: {op, of: [series names], days?}.
+  final Map<String, Object?>? formula;
 
   Map<String, Object?> toJson() => {
     'name': name,
@@ -62,7 +74,8 @@ final class SeriesSpec {
     'unit': unit,
     'aggregation': aggregation,
     'description': description,
-    'metric': metric,
+    'metric': ?metric,
+    'formula': ?formula,
   };
 }
 
@@ -334,7 +347,10 @@ final class SeriesRegistry {
   }
 
   /// The series named [name]; a well-formed name needs no data.
-  Future<SeriesSpec> spec(String name) async {
+  Future<SeriesSpec> spec(String name) => _spec(name, 0);
+
+  Future<SeriesSpec> _spec(String name, int depth) async {
+    if (name.contains('(')) return _derived(name, depth);
     final colon = name.indexOf(':');
     if (colon < 1) invalid('A series name is <source>:<id>, e.g. food:energy.');
     final source = name.substring(0, colon);
@@ -389,10 +405,7 @@ final class SeriesRegistry {
     String until,
   ) async {
     final s = await spec(name);
-    final metric = DailyMetric.fromJson(s.metric);
-    final days = await DailyMetricService(
-      repository,
-    ).evaluate(metric, from, until);
+    final days = await _values(s.name, from, until);
     return {
       'policy': seriesDataPolicy,
       'series': s.toJson(),
@@ -412,13 +425,91 @@ final class SeriesRegistry {
     };
   }
 
-  Future<List<DayValue>> _values(
-    String name,
-    String from,
-    String until,
-  ) async => DailyMetricService(
-    repository,
-  ).evaluate(DailyMetric.fromJson((await spec(name)).metric), from, until);
+  Future<List<DayValue>> _values(String name, String from, String until) async {
+    final s = await spec(name);
+    final f = s.formula;
+    if (f == null) {
+      return DailyMetricService(
+        repository,
+      ).evaluate(DailyMetric.fromJson(s.metric), from, until);
+    }
+    final of = [for (final n in f['of']! as List) n as String];
+    if (f['op'] == 'latest') {
+      final days = f['days']! as int;
+      final values = await _values(of.single, addDays(from, -days + 1), until);
+      return carryLatest(values, days).sublist(days - 1);
+    }
+    return combineSeries(
+      f['op']! as String,
+      await _values(of[0], from, until),
+      await _values(of[1], from, until),
+    );
+  }
+
+  /// `ratio(A,B)`, `difference(A,B)`, `sum(A,B)` or `latest(A,days)`, with
+  /// series names (themselves possibly derived, up to 4 levels) as A and B.
+  Future<SeriesSpec> _derived(String name, int depth) async {
+    if (depth >= 4) invalid('Derived series nest at most 4 levels.');
+    final open = name.indexOf('(');
+    if (!name.endsWith(')') || open < 1)
+      invalid('A derived series is op(A,B), e.g. ratio(food:protein,…).');
+    final op = name.substring(0, open);
+    final args = splitSeriesArguments(
+      name.substring(open + 1, name.length - 1),
+    );
+    switch (op) {
+      case 'ratio' || 'difference' || 'sum':
+        if (args.length != 2) invalid('$op takes two series.');
+        final a = await _spec(args[0], depth + 1);
+        final b = await _spec(args[1], depth + 1);
+        if (op != 'ratio' && a.unit != b.unit)
+          invalid(
+            '$op needs series in the same unit, not ${a.unit} and '
+            '${b.unit}.',
+          );
+        final canonical = '$op(${a.name},${b.name})';
+        return SeriesSpec(
+          name: canonical,
+          source: 'derived',
+          formula: {
+            'op': op,
+            'of': [a.name, b.name],
+          },
+          unit: op == 'ratio' ? '${a.unit}/${b.unit}' : a.unit,
+          aggregation: op,
+          description: switch (op) {
+            'ratio' =>
+              '${a.name} divided by ${b.name} on days both are '
+                  'known (a zero divisor leaves the day unknown).',
+            'difference' => '${a.name} minus ${b.name} on days both are known.',
+            _ => '${a.name} plus ${b.name} on days both are known.',
+          },
+        );
+      case 'latest':
+        if (args.length != 2)
+          invalid('latest takes a series and a number of days.');
+        final a = await _spec(args[0], depth + 1);
+        final days = int.tryParse(args[1]);
+        if (days == null || days < 1 || days > 366)
+          invalid('latest takes 1–366 days.');
+        return SeriesSpec(
+          name: 'latest(${a.name},$days)',
+          source: 'derived',
+          formula: {
+            'op': 'latest',
+            'of': [a.name],
+            'days': days,
+          },
+          unit: a.unit,
+          aggregation: 'latest within $days days',
+          description:
+              'The most recent known value of ${a.name} on that day '
+              'or up to ${days - 1} days before.',
+        );
+      default:
+        invalid('A derived series op is ratio, difference, sum or latest.');
+    }
+  }
 
   /// Generic statistic [op] over [name] in [from, until) (policy
   /// bodytmi-series-stats/1). [options] holds the op's own fields; fields

@@ -251,4 +251,109 @@ void seriesStatsTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('derived series', () async {
+    equal(
+      splitSeriesArguments('a:b,latest(c:d;e=f,7)').join('|'),
+      'a:b|latest(c:d;e=f,7)',
+    );
+    rejects(() => splitSeriesArguments('a,(b'));
+    rejects(() => splitSeriesArguments('a,'));
+    final carried = carryLatest(
+      _days('2026-12-01', [80, null, null, null, 81, null]),
+      3,
+    );
+    equal(
+      [for (final d in carried) d.value ?? '-'].join(','),
+      '80.0,80.0,80.0,-,81.0,81.0',
+    );
+    final ratio = combineSeries(
+      'ratio',
+      _days('2026-12-01', [160, 120, null, 90]),
+      _days('2026-12-01', [80, 0, 80, 90]),
+    );
+    equal([for (final d in ratio) d.value ?? '-'].join(','), '2.0,-,-,1.0');
+    equal(
+      combineSeries(
+        'difference',
+        _days('2026-12-01', [5]),
+        _days('2026-12-01', [7]),
+      ).single.value,
+      -2.0,
+    );
+
+    final dir = await Directory.systemTemp.createTemp('bodytmi-derived-');
+    final db = '${dir.path}/db.sqlite';
+    try {
+      await buildDemoProfile(db, now: DateTime(2026, 12, 9, 12));
+      Future<Map<String, Object?>> run(
+        String command,
+        Map<String, Object?> f,
+      ) async =>
+          (await executeCommand(command, {
+                'schemaVersion': 1,
+                'database': db,
+                'from': '2026-11-11',
+                'until': '2026-12-10',
+                ...f,
+              }))['data']!
+              as Map<String, Object?>;
+      const mass = 'measure:body-mass;context=health';
+      final raw = await run('series get', {'name': mass});
+      final carried = await run('series get', {'name': 'latest($mass,7)'});
+      equal((carried['series']! as Map)['unit'], 'kg');
+      check(
+        (carried['daysWithValue']! as int) >= (raw['daysWithValue']! as int),
+        'carried $carried',
+      );
+      final perKg = await run('series get', {
+        'name': 'ratio(measure:steps,latest($mass,7))',
+      });
+      final series = perKg['series']! as Map;
+      equal(series['unit'], 'step/kg');
+      equal(series['source'], 'derived');
+      equal((series['formula']! as Map)['op'], 'ratio');
+      equal(perKg['days'], 29);
+      // A ratio is known only where steps are.
+      final steps = await run('series get', {'name': 'measure:steps'});
+      check(
+        (perKg['daysWithValue']! as int) <= (steps['daysWithValue']! as int),
+        '$perKg',
+      );
+      final change = await run('series stats', {
+        'name': 'difference($mass,latest($mass,7))',
+        'op': 'summary',
+      });
+      equal(((change['result']! as Map)['max']), 0.0);
+      final corr = await run('series stats', {
+        'name': mass,
+        'op': 'correlate',
+        'other': 'latest($mass,3)',
+      });
+      equal((corr['other']! as Map)['name'], 'latest($mass,3)');
+      final list = await executeCommand('series list', {
+        'schemaVersion': 1,
+        'database': db,
+      });
+      equal(((list['data']! as Map)['derived']! as List).first, 'ratio(A,B)');
+      for (final bad in [
+        'sum(measure:steps,$mass)',
+        'ratio(measure:steps)',
+        'latest($mass,0)',
+        'latest($mass,x)',
+        'mean($mass,$mass)',
+        'ratio($mass,$mass',
+        'latest(latest(latest(latest(latest($mass,2),2),2),2),2)',
+      ]) {
+        try {
+          await run('series get', {'name': bad});
+          throw StateError('Expected $bad to be refused.');
+        } on BodyTmiException catch (e) {
+          check(e.code == 'validation', '$bad: ${e.code} ${e.message}');
+        }
+      }
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
 }
