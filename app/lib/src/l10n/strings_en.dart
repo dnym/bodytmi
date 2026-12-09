@@ -2273,6 +2273,18 @@ final class StringsEn extends S {
   @override
   String get openEndedSession => 'Open-ended';
   @override
+  String deleteProgramWithHistoryTitle(String name) =>
+      'Delete $name and its history?';
+  @override
+  String deleteProgramWithHistoryBody(int runs, int sessions) =>
+      'This deletes its $runs ${runs == 1 ? 'run' : 'runs'} and the $sessions ${sessions == 1 ? 'workout' : 'workouts'} logged in them, with their results and progression. The workouts themselves stay. A backup of the profile is saved first.';
+  @override
+  String get archiveBeforeDeleting =>
+      'To delete it with its history, archive it first.';
+  @override
+  String endRunsFirst(int n) =>
+      '${n == 1 ? 'A run of it is' : '$n runs of it are'} still going. End ${n == 1 ? 'it' : 'them'} on the Train tab first.';
+  @override
   String get newMeasure => 'New measure';
   @override
   String get noMeasures => 'No measures of your own yet.';

@@ -435,7 +435,7 @@ Future<Map<String, Object?>> executeStored(
     'program unarchive' => {'programId'},
     'program archived' => <String>{},
     'program usage' => {'programId'},
-    'program delete' => {'programId', 'confirm'},
+    'program delete' => {'programId', 'confirm', 'withHistory'},
     'store start' => {
       'id',
       'templateId',
@@ -2543,10 +2543,13 @@ Future<Map<String, Object?>> executeStored(
           store,
         ).usage(identifier(request, 'programId'));
       case 'program delete':
-        final id = identifier(request, 'programId');
-        final usage = await ProgramArchiveService(store).usage(id);
-        await ProgramArchiveService(store).delete(id, confirm: flag('confirm'));
-        data = {'deleted': usage};
+        data = {
+          'deleted': await ProgramArchiveService(store).delete(
+            identifier(request, 'programId'),
+            confirm: flag('confirm'),
+            withHistory: flag('withHistory'),
+          ),
+        };
       case 'store list':
         final all = await store.revisions();
         all.sort((a, b) {

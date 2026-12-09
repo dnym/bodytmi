@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
+import 'quick_entry.dart' show stamp;
 import 'widgets.dart';
 
 /// A ⋮ menu to archive (or restore) and delete one catalog record of
@@ -132,4 +135,26 @@ Future<String?> removeCatalogRecord(
   );
   if (choice != ArchiveOrDelete.archive || !context.mounted) return null;
   return await archiveCatalogRecord(context, kind, id) ? 'archive' : null;
+}
+
+/// How many `before-delete-*` backups [backupBeforeDelete] keeps.
+const keptDeleteBackups = 3;
+
+/// Saves a native backup of the whole profile to
+/// `recovery/before-delete-<time>` beside it before a delete that takes
+/// history with it, keeping the [keptDeleteBackups] newest.
+Future<void> backupBeforeDelete(ProfileClient profile) async {
+  final dir = Directory('${File(profile.path).parent.path}/recovery');
+  await dir.create(recursive: true);
+  await profile.call<Object?>('backup create', {
+    'destination': '${dir.path}/before-delete-${stamp(DateTime.now())}',
+  });
+  final old = [
+    await for (final e in dir.list())
+      if (e is Directory && e.path.split('/').last.startsWith('before-delete-'))
+        e,
+  ]..sort((a, b) => b.path.compareTo(a.path));
+  for (final e in old.skip(keptDeleteBackups)) {
+    await e.delete(recursive: true);
+  }
 }

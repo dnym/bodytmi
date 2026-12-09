@@ -13,6 +13,7 @@ import 'l10n/strings.dart';
 import 'profile.dart';
 import 'program_editor.dart';
 import 'quick_entry.dart' show ProblemText;
+import 'removal.dart' show backupBeforeDelete;
 import 'session.dart' show parseDecimal;
 import 'widgets.dart';
 import 'workout_editor.dart';
@@ -121,44 +122,74 @@ final class ProgramStartScreen extends StatelessWidget {
         'at': isoInstant(DateTime.now()),
       });
 
-  /// Deletes a program that was never run; one that was is offered
-  /// archiving instead (its runs keep pointing at it).
+  /// Deletes a program that was never run. One that was is archived
+  /// first (offered here); once archived with no run still going it
+  /// deletes with its history, after a backup of the profile.
   static Future<void> _delete(
     BuildContext context,
     Map<String, Object?> p, {
     required bool archived,
   }) async {
     final s = S.of(context);
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
     final name = _programName(p);
     final Map<String, Object?> usage;
     try {
-      usage = await ProfileScope.of(context).call<Map<String, Object?>>(
-        'program usage',
-        {'programId': _programId(p)},
-      );
+      usage = await profile.call<Map<String, Object?>>('program usage', {
+        'programId': _programId(p),
+      });
     } on BodyTmiException catch (e) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(e.message)));
-      }
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
       return;
     }
     if (!context.mounted) return;
     final canDelete = usage['canDelete'] == true;
+    final withHistory = !canDelete && usage['canDeleteWithHistory'] == true;
     final runs = usage['runs'] as int? ?? 0;
+    final active = usage['activeRuns'] as int? ?? 0;
+    final fromBlueprint = (usage['blueprintInstances'] as List?)?.isNotEmpty;
+    if (withHistory) {
+      if (!await confirmDeleteForGood(
+            context,
+            title: s.deleteProgramWithHistoryTitle(name),
+            body: s.deleteProgramWithHistoryBody(
+              runs,
+              usage['sessions'] as int? ?? 0,
+            ),
+          ) ||
+          !context.mounted) {
+        return;
+      }
+      try {
+        await backupBeforeDelete(profile);
+        await profile.write<Object?>('program delete', {
+          'programId': _programId(p),
+          'confirm': true,
+          'withHistory': true,
+        });
+      } on BodyTmiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    final String body;
+    if (canDelete) {
+      body = s.deleteUnusedProgramBody;
+    } else if (fromBlueprint == true) {
+      body = s.programFromBlueprint;
+    } else if (!archived) {
+      body = '${s.programWasRun(runs)} ${s.archiveBeforeDeleting}';
+    } else {
+      body = s.endRunsFirst(active);
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
           canDelete ? s.deleteWorkoutTitle(name) : s.cannotDeleteWorkout(name),
         ),
-        content: Text(
-          canDelete
-              ? s.deleteUnusedProgramBody
-              : runs > 0
-              ? s.programWasRun(runs) + (archived ? '' : ' ${s.archiveInstead}')
-              : s.programFromBlueprint,
-        ),
+        content: Text(body),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

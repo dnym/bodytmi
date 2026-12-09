@@ -332,8 +332,9 @@ const programArchiveKind = 'program-archive';
 }
 
 /// Archiving, restoring and deleting programs. A program that has been
-/// run keeps its revisions (its runs and their sessions point at them):
-/// it can be archived, not deleted.
+/// run is deleted only once archived with every run ended or completed,
+/// and only with its history: its runs, their sessions and everything
+/// recorded with them go too.
 final class ProgramArchiveService {
   const ProgramArchiveService(this.repository);
   final TrainingRepository repository;
@@ -359,18 +360,30 @@ final class ProgramArchiveService {
           for (final i in await repository.blueprintInstances())
             if (i.programRevision != null && i.id == programId) i.id,
         ];
+        final runIds = {for (final r in runs) r.id};
+        final sessions = [
+          for (final b in await repository.sessionPrograms())
+            if (runIds.contains(b.runId)) b.sessionId,
+        ];
+        final activeRuns = runs
+            .where((r) => r.status == 'active' || r.status == 'paused')
+            .length;
+        final archived = (await repository.dietRecords(
+          kind: programArchiveKind,
+        )).any((r) => r.id == programId);
         return {
           'programId': programId,
           'revisions': revisions.length,
           'runs': runs.length,
-          'activeRuns': runs
-              .where((r) => r.status == 'active' || r.status == 'paused')
-              .length,
+          'activeRuns': activeRuns,
+          'sessions': sessions.length,
           'blueprintInstances': blueprints,
-          'archived': (await repository.dietRecords(
-            kind: programArchiveKind,
-          )).any((r) => r.id == programId),
+          'archived': archived,
           'canDelete': runs.isEmpty && blueprints.isEmpty,
+          'canDeleteWithHistory':
+              blueprints.isEmpty &&
+              activeRuns == 0 &&
+              (runs.isEmpty || archived),
         };
       });
 
@@ -393,28 +406,61 @@ final class ProgramArchiveService {
     () => repository.deleteDietRecord(programArchiveKind, programId),
   );
 
-  /// Deletes every revision of a program that has never been run.
-  Future<void> delete(String programId, {required bool confirm}) =>
-      repository.transaction(() async {
-        if (!confirm) invalid('Deleting a program requires confirm:true.');
-        final u = await usage(programId);
-        if (u['canDelete'] != true)
-          throw BodyTmiException(
-            'conflict',
-            (u['runs']! as int) > 0
-                ? 'Program $programId has been run; archive it instead.'
-                : 'Program $programId belongs to a blueprint instance; '
-                      'archive it instead.',
-          );
-        await repository.deleteProgram(programId);
-        await repository.deleteDietRecord(programArchiveKind, programId);
-        try {
-          await StoredTrainingService(repository).exportArchive();
-        } on BodyTmiException catch (e) {
-          throw BodyTmiException(
-            'conflict',
-            'Other records depend on program $programId: ${e.message}',
-          );
-        }
-      });
+  /// Deletes every revision of a program. A program that has been run
+  /// needs [withHistory], an archived program and no active or paused
+  /// run; its runs go with their sessions and everything recorded with
+  /// them. Refused while other records depend on it.
+  Future<Map<String, Object?>> delete(
+    String programId, {
+    required bool confirm,
+    bool withHistory = false,
+  }) => repository.transaction(() async {
+    if (!confirm) invalid('Deleting a program requires confirm:true.');
+    final u = await usage(programId);
+    if ((u['blueprintInstances']! as List).isNotEmpty)
+      throw BodyTmiException(
+        'conflict',
+        'Program $programId belongs to a blueprint instance; delete the '
+            'instance (blueprint delete-instance) or archive the program.',
+      );
+    final runs = u['runs']! as int;
+    if (runs > 0) {
+      if (!withHistory)
+        throw BodyTmiException(
+          'conflict',
+          'Program $programId has $runs runs; archive it to keep them, or '
+              'delete it with its history (withHistory:true).',
+        );
+      if (u['archived'] != true)
+        throw BodyTmiException(
+          'conflict',
+          'Archive program $programId before deleting it with its history.',
+        );
+      if ((u['activeRuns']! as int) > 0)
+        throw BodyTmiException(
+          'conflict',
+          'Program $programId has active or paused runs; end them first.',
+        );
+    }
+    for (final r in await repository.programRuns()) {
+      if (r.program.definition.id == programId)
+        await deleteProgramRun(
+          repository,
+          r.id,
+          confirm: true,
+          withHistory: true,
+        );
+    }
+    await repository.deleteProgram(programId);
+    await repository.deleteDietRecord(programArchiveKind, programId);
+    try {
+      await StoredTrainingService(repository).exportArchive();
+    } on BodyTmiException catch (e) {
+      throw BodyTmiException(
+        'conflict',
+        'Other records depend on program $programId: ${e.message}',
+      );
+    }
+    return u;
+  });
 }

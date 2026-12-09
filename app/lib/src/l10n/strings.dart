@@ -1623,6 +1623,10 @@ abstract class S {
   String get measuresHint;
   String get measuresShortHint;
   String get openEndedSession;
+  String deleteProgramWithHistoryTitle(String name);
+  String deleteProgramWithHistoryBody(int runs, int sessions);
+  String get archiveBeforeDeleting;
+  String endRunsFirst(int n);
   String get newMeasure;
   String get noMeasures;
   String get measureUnit;

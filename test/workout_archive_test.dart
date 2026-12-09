@@ -374,4 +374,82 @@ void workoutArchiveTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test(
+    'a run program deletes with its history once archived and ended',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('bodytmi-del-prog-');
+      final store = await TrainingStore.open('${dir.path}/db.sqlite');
+      try {
+        final training = StoredTrainingService(store);
+        final programs = ProgramService(store);
+        final archive = ProgramArchiveService(store);
+        await training.publish(definition(), 0);
+        await programs.publish(
+          ProgramDefinition.fromJson(example('program-strength')['definition']),
+          0,
+        );
+        var run = await programs.create(
+          'run',
+          'strength',
+          1,
+          instant(2),
+          loop: true,
+        );
+        var s = await programs.start(
+          'run',
+          run.contentVersion,
+          'r1',
+          instant(3),
+        );
+        s = await training.edit('r1', s.contentVersion, (x) {
+          for (final set in x.sets)
+            x = const TrainingService().complete(
+              x,
+              set.id,
+              const {},
+              acceptSuggested: true,
+            );
+          return x.finish(instant(3).add(const Duration(hours: 1)));
+        });
+        await programs.create('other', 'strength', 1, instant(4), loop: true);
+        var u = await archive.usage('strength');
+        equal(u['runs'], 2);
+        equal(u['sessions'], 1);
+        equal(u['activeRuns'], 2);
+        equal(u['canDeleteWithHistory'], false);
+        // Without history, unarchived, or with active runs: refused.
+        await _conflict(() => archive.delete('strength', confirm: true));
+        await _conflict(
+          () => archive.delete('strength', confirm: true, withHistory: true),
+        );
+        await archive.archive('strength', instant(5));
+        await _conflict(
+          () => archive.delete('strength', confirm: true, withHistory: true),
+        );
+        for (final r in await store.programRuns()) {
+          await programs.end(r.id, r.contentVersion, instant(5));
+        }
+        u = await archive.usage('strength');
+        equal(u['canDeleteWithHistory'], true);
+        equal(u['canDelete'], false);
+        final deleted = await archive.delete(
+          'strength',
+          confirm: true,
+          withHistory: true,
+        );
+        equal(deleted['sessions'], 1);
+        equal((await store.programRuns()).length, 0);
+        equal((await store.programRevisions()).length, 0);
+        check(await store.session('r1') == null);
+        equal((await archive.archived()).length, 0);
+        // The workout itself stays: deleting a program does not reach it.
+        check((await store.revisions()).isNotEmpty);
+        await store.archive();
+      } finally {
+        await store.close();
+        await dir.delete(recursive: true);
+      }
+    },
+  );
 }

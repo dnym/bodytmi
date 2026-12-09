@@ -2357,6 +2357,18 @@ final class StringsSv extends S {
   @override
   String get openEndedSession => 'Öppen tid';
   @override
+  String deleteProgramWithHistoryTitle(String name) =>
+      'Ta bort $name och dess historik?';
+  @override
+  String deleteProgramWithHistoryBody(int runs, int sessions) =>
+      'Det här tar bort ${runs == 1 ? 'dess körning' : 'dess $runs körningar'} och ${sessions == 1 ? 'passet' : 'de $sessions pass'} som loggats i ${runs == 1 ? 'den' : 'dem'}, med resultat och progression. Själva passen finns kvar. En säkerhetskopia av profilen sparas först.';
+  @override
+  String get archiveBeforeDeleting =>
+      'Arkivera det först om du vill ta bort det med historiken.';
+  @override
+  String endRunsFirst(int n) =>
+      '${n == 1 ? 'En körning' : '$n körningar'} pågår fortfarande. Avsluta ${n == 1 ? 'den' : 'dem'} under Träning först.';
+  @override
   String get newMeasure => 'Nytt mått';
   @override
   String get noMeasures => 'Inga egna mått ännu.';
