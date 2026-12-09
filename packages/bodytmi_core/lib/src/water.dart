@@ -76,3 +76,47 @@ List<WaterCup> _checked(List<WaterCup> cups) {
   }
   return List.unmodifiable(cups);
 }
+
+const waterReferencePolicy = 'bodytmi-water-reference/1';
+const waterReferenceSource =
+    'NNR 2023, fluid and water balance (adequate intake from EFSA 2010)';
+const _waterReferenceBasis =
+    'Total water from drinks and food moisture, at moderate ambient '
+    'temperature and physical activity (PAL 1.6); 14 years or older. '
+    'Hot weather and exercise raise the need.';
+const _waterAi = {'female': 2000, 'male': 2500};
+
+/// The adequate intake of total water (drinks plus water in food) for
+/// [sex] (`female`/`male`) at [age] in whole years. Without a sex both
+/// values are given as options; without a birth date the adult value is
+/// given and `ageAssumed` says so; children are not modelled.
+Map<String, Object?> waterReference(String? sex, int? age) {
+  final base = {
+    'policy': waterReferencePolicy,
+    'source': waterReferenceSource,
+    'basis': _waterReferenceBasis,
+  };
+  if (age != null && age < 14)
+    return {
+      ...base,
+      'milliliters': null,
+      'reason': 'Children have other values in NNR 2023; not modelled.',
+    };
+  final ml = _waterAi[sex];
+  if (ml == null)
+    return {
+      ...base,
+      'milliliters': null,
+      'options': [
+        for (final e in _waterAi.entries)
+          {'sex': e.key, 'milliliters': e.value},
+      ],
+      'reason': 'Sex is not set in the profile.',
+    };
+  return {
+    ...base,
+    'sex': sex,
+    'milliliters': ml,
+    'ageAssumed': ?(age == null ? true : null),
+  };
+}

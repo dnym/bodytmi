@@ -2310,4 +2310,18 @@ final class StringsSv extends S {
       'Varje kopp behöver ett namn och en volym över 0 och högst 5 000 ml.';
   @override
   String drinkCount(int count) => plural(count, '1 dryck', '$count drycker');
+  @override
+  String waterWithFood(String total, String target) =>
+      '$total av $target med vatten i maten';
+  @override
+  String waterAtLeast(String total) => 'minst $total';
+  @override
+  String waterTargetNoFood(String target) =>
+      'Mål $target inklusive vatten i maten; logga mat för att räkna med det.';
+  @override
+  String waterTargetBySex(String female, String male) =>
+      'Mål $female för kvinnor, $male för män; ange kön under Om dig.';
+  @override
+  String get waterSource =>
+      'Adekvat intag (NNR 2023), vid måttlig temperatur och aktivitet';
 }

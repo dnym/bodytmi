@@ -15,6 +15,9 @@ typedef WaterData = ({
   List<Map<String, Object?>> cups,
   String? totalMilliliters,
   List<Map<String, Object?>> drinks,
+  String? withFoodMilliliters,
+  bool lowerBound,
+  Map<String, Object?> reference,
 });
 
 Future<WaterData> loadWater(ProfileClient p, String date) async {
@@ -25,6 +28,9 @@ Future<WaterData> loadWater(ProfileClient p, String date) async {
     cups: [for (final c in cups['cups']! as List) c as Map<String, Object?>],
     totalMilliliters: day['totalMilliliters'] as String?,
     drinks: [for (final d in day['drinks']! as List) d as Map<String, Object?>],
+    withFoodMilliliters: day['totalWithFoodMilliliters'] as String?,
+    lowerBound: day['totalIsLowerBound'] == true,
+    reference: day['reference']! as Map<String, Object?>,
   );
 }
 
@@ -137,6 +143,51 @@ final class _WaterBodyState extends State<_WaterBody> {
     );
   }
 
+  /// Progress toward the adequate intake of total water (drinks and water
+  /// in food), or why it cannot be shown.
+  List<Widget> _target(Fmt f, WaterData data) {
+    final s = f.s;
+    final ref = data.reference;
+    final target = ref['milliliters'] as int?;
+    if (target == null) {
+      final options = ref['options'] as List?;
+      if (options == null) return const [];
+      String of(String sex) => waterTotal(
+        f,
+        '${options.cast<Map>().firstWhere((o) => o['sex'] == sex)['milliliters']}',
+      );
+      return [
+        const SizedBox(height: 6),
+        Muted(s.waterTargetBySex(of('female'), of('male'))),
+      ];
+    }
+    final targetText = waterTotal(f, '$target');
+    final total = data.withFoodMilliliters;
+    if (total == null) {
+      return [
+        const SizedBox(height: 6),
+        Muted(s.waterTargetNoFood(targetText)),
+      ];
+    }
+    final totalText = waterTotal(f, total);
+    return [
+      const SizedBox(height: 8),
+      LinearProgressIndicator(
+        value: (double.parse(total) / target).clamp(0, 1).toDouble(),
+        minHeight: 6,
+        borderRadius: BorderRadius.circular(3),
+      ),
+      const SizedBox(height: 4),
+      Muted(
+        s.waterWithFood(
+          data.lowerBound ? s.waterAtLeast(totalText) : totalText,
+          targetText,
+        ),
+      ),
+      Muted(s.waterSource),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final f = Fmt.of(context);
@@ -167,6 +218,7 @@ final class _WaterBodyState extends State<_WaterBody> {
             )
           else
             EmptyNote(s.noWaterYet),
+          ..._target(f, data),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

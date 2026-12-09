@@ -50,6 +50,8 @@ void main() {
       await waitFor(tester, find.text('750 ml'));
       expect(find.text('2 drinks'), findsOneWidget);
       expect(await day(), containsPair('totalMilliliters', '750'));
+      // The demo profile is male: the target is 2.5 l of total water.
+      expect(find.textContaining('2.5 l'), findsWidgets);
 
       // A long press undoes the last drink only.
       await tester.longPress(find.byKey(const ValueKey('cup-Glass')));

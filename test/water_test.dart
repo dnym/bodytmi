@@ -8,6 +8,14 @@ import 'cli_test.dart';
 import 'support.dart';
 
 void waterTests() {
+  test('water reference values (NNR 2023)', () {
+    equal(waterReference('female', 30)['milliliters'], 2000);
+    equal(waterReference('male', 14)['milliliters'], 2500);
+    equal(waterReference('male', 13)['milliliters'], null);
+    equal(waterReference('female', null)['ageAssumed'], true);
+    equal(waterReference(null, 40)['milliliters'], null);
+  });
+
   test('water cups validate', () {
     final r = WaterCupsRevision.publish(
       parseWaterCups([
@@ -114,6 +122,49 @@ void waterTests() {
       });
       day = await ok('water day', {'date': '2026-12-09'});
       equal(day['totalMilliliters'], '250');
+
+      // Without a profile sex both adequate intakes are offered; nothing in
+      // the diary leaves food water (and the total with food) unknown.
+      var reference = day['reference']! as Map;
+      equal(reference['milliliters'], null);
+      equal((reference['options']! as List).length, 2);
+      equal((day['food']! as Map)['status'], 'unavailable');
+      equal(day['totalWithFoodMilliliters'], null);
+
+      // A food with declared water adds to the total.
+      await ok('food publish', {
+        'food': {
+          'id': 'cucumber',
+          'name': 'Cucumber',
+          'kind': 'base',
+          'basis': '100g',
+          'nutrients': {
+            'energy': {'value': '12', 'unit': 'kcal'},
+            'water': {'value': '96', 'unit': 'g'},
+          },
+        },
+        'expectedRevision': 0,
+      });
+      await ok('diary add', {
+        'entry': {
+          'id': 'snack',
+          'at': '2026-12-09T15:00:00+01:00',
+          'food': {'id': 'cucumber'},
+          'amount': {'value': '200', 'unit': 'g'},
+        },
+      });
+      await ok('profile set', {
+        'profile': {'sex': 'male', 'birthDate': '1980-01-01'},
+        'expectedRevision': 0,
+      });
+      day = await ok('water day', {'date': '2026-12-09'});
+      equal((day['food']! as Map)['milliliters'], '192');
+      equal(day['totalWithFoodMilliliters'], '442');
+      // The day is not marked complete, so more may have been eaten.
+      equal(day['totalIsLowerBound'], true);
+      reference = day['reference']! as Map;
+      equal(reference['milliliters'], 2500);
+      equal(reference['sex'], 'male');
 
       equal(
         (await run('water drink', {

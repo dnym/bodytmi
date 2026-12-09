@@ -2226,4 +2226,18 @@ final class StringsEn extends S {
       'Each cup needs a name and a volume above 0 and at most 5,000 ml.';
   @override
   String drinkCount(int count) => plural(count, '1 drink', '$count drinks');
+  @override
+  String waterWithFood(String total, String target) =>
+      '$total of $target with water in food';
+  @override
+  String waterAtLeast(String total) => 'at least $total';
+  @override
+  String waterTargetNoFood(String target) =>
+      'Target $target including water in food; log food to count it.';
+  @override
+  String waterTargetBySex(String female, String male) =>
+      'Target $female for women, $male for men; set sex in About you.';
+  @override
+  String get waterSource =>
+      'Adequate intake (NNR 2023), at moderate temperature and activity';
 }

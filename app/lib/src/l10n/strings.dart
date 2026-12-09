@@ -1605,6 +1605,11 @@ abstract class S {
   String get cupsSaved;
   String get cupVolumeHint;
   String drinkCount(int count);
+  String waterWithFood(String total, String target);
+  String waterAtLeast(String total);
+  String waterTargetNoFood(String target);
+  String waterTargetBySex(String female, String male);
+  String get waterSource;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
