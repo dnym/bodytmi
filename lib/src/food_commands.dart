@@ -33,7 +33,6 @@ const foodCommandNames = [
   'diary update',
   'diary delete',
   'diary show',
-  'diary water',
   'diary repeat',
   'diary mark',
   'diary day',
@@ -172,7 +171,6 @@ Future<Map<String, Object?>> executeFood(
     'diary update' => {'id', 'expectedVersion', 'entry'},
     'diary delete' => {'id', 'expectedVersion', 'confirm'},
     'diary show' => {'id'},
-    'diary water' => {'id', 'at', 'amount', 'meal'},
     'diary repeat' => {'from', 'to', 'idPrefix', 'meal', 'toMeal'},
     'food share' => {'foodId', 'revision'},
     'diary mark' => {'date', 'status'},
@@ -507,15 +505,6 @@ Future<Map<String, Object?>> executeFood(
         return ok({'deleted': identifier(request, 'id')});
       case 'diary show':
         return ok((await diary.entry(identifier(request, 'id'))).toJson());
-      case 'diary water':
-        return ok(
-          (await diary.water(
-            id: identifier(request, 'id'),
-            at: requiredString(request, 'at'),
-            amount: Quantity.fromJson(request['amount']),
-            meal: request['meal'] as String?,
-          )).toJson(),
-        );
       case 'diary repeat':
         return ok([
           for (final e in await diary.repeat(

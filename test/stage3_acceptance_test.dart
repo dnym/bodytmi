@@ -424,11 +424,13 @@ void stage3AcceptanceTests() {
         'withoutPlan': 0,
       });
 
-      // Water, repeat, edits and deletion.
-      await ok('diary water', {
-        'id': 'water-1',
-        'at': '${day2}T10:00:00+02:00',
-        'amount': _q('5', 'dl'),
+      // Repeat, edits and deletion.
+      await ok('diary add', {
+        'entry': {
+          'id': 'water-1',
+          'at': '${day2}T10:00:00+02:00',
+          'quick': {'energy': _q('0', 'kcal')},
+        },
       });
       final copies = await ok('diary repeat', {
         'from': day1,

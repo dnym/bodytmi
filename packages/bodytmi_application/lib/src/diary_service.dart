@@ -91,30 +91,6 @@ final class DiaryService {
         await repository.deleteDiaryEntry(id);
       });
 
-  /// Logs a volume or mass of water through the profile's `water` food,
-  /// publishing it on first use.
-  Future<DiaryEntry> water({
-    required String id,
-    required String at,
-    required Quantity amount,
-    String? meal,
-  }) => repository.transaction(() async {
-    if (amount.dimension != Dimension.volume &&
-        amount.dimension != Dimension.mass)
-      invalid('Water is logged by volume or mass.');
-    final existing = await repository.foodRevisions(foodId: 'water');
-    if (existing.isEmpty) {
-      await _foods.publish(Food.fromJson(waterFood), 0);
-    }
-    return add({
-      'id': id,
-      'at': at,
-      'meal': ?meal,
-      'food': {'id': 'water'},
-      'amount': amount.toJson(),
-    });
-  });
-
   /// Copies the entries of [fromDate] (one [meal] when given) to [toDate]
   /// at the same local times, pinning the same food revisions. New IDs are
   /// `<idPrefix>-<n>` from 1.
@@ -367,28 +343,3 @@ String _shiftDays(String at, int days) {
   );
 }
 
-/// The water shortcut's food. Its density of 1 g per ml is a declared
-/// approximation, visible on the food like any other declaration.
-const waterFood = <String, Object?>{
-  'id': 'water',
-  'name': 'Water',
-  'labels': {
-    'sv': {'name': 'Vatten'},
-  },
-  'notes': 'Created by the water shortcut. Density 1 g/ml is an approximation.',
-  'source': {'kind': 'other'},
-  'kind': 'base',
-  'basis': '100ml',
-  'nutrients': {
-    'energy': {'value': '0', 'unit': 'kcal'},
-    'protein': {'value': '0', 'unit': 'g'},
-    'carbohydrate': {'value': '0', 'unit': 'g'},
-    'fat': {'value': '0', 'unit': 'g'},
-    'fibre': {'value': '0', 'unit': 'g'},
-    'water': {'value': '100', 'unit': 'g'},
-  },
-  'density': {
-    'mass': {'value': '1', 'unit': 'g'},
-    'volume': {'value': '1', 'unit': 'ml'},
-  },
-};
