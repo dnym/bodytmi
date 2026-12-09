@@ -2187,4 +2187,19 @@ final class StringsEn extends S {
       'Only the link is removed; the file and earlier sessions stay.';
   String get screenStaysOn =>
       'The screen stays on while the timer runs; leaving the app pauses it.';
+
+  // Step goal (body_detail.dart, body.dart).
+  String get stepGoal => 'Daily step goal';
+  String get noStepGoal => 'No step goal set.';
+  String get setStepGoal => 'Set a goal';
+  String get changeStepGoal => 'Change goal';
+  String get noGoal => 'No goal';
+  String get stepGoalFromPlan => 'Set by your diet plan while it runs.';
+  String get stepGoalNote =>
+      'Applies from today; earlier days keep the goal they had.';
+  String stepsToday(String done, String goal) => '$done of $goal today';
+  String stepGoalMet(int met, int days) => 'Goal reached $met of $days days';
+  String get goalLineNote =>
+      'Dashed line: today’s goal; faded bars fell short of their day’s goal.';
+  String get stepGoalReached => 'Goal reached';
 }

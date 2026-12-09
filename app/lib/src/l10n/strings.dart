@@ -1581,6 +1581,19 @@ abstract class S {
   String removeTrackTitle(String name);
   String get removeTrackBody;
   String get screenStaysOn;
+
+  // Step goal (body_detail.dart, body.dart).
+  String get stepGoal;
+  String get noStepGoal;
+  String get setStepGoal;
+  String get changeStepGoal;
+  String get noGoal;
+  String get stepGoalFromPlan;
+  String get stepGoalNote;
+  String stepsToday(String done, String goal);
+  String stepGoalMet(int met, int days);
+  String get goalLineNote;
+  String get stepGoalReached;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

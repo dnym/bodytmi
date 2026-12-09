@@ -2271,4 +2271,19 @@ final class StringsSv extends S {
       'Bara länken tas bort; filen och tidigare pass finns kvar.';
   String get screenStaysOn =>
       'Skärmen hålls tänd medan timern går; lämnar du appen pausas den.';
+
+  // Step goal (body_detail.dart, body.dart).
+  String get stepGoal => 'Dagligt stegmål';
+  String get noStepGoal => 'Inget stegmål satt.';
+  String get setStepGoal => 'Sätt ett mål';
+  String get changeStepGoal => 'Ändra mål';
+  String get noGoal => 'Inget mål';
+  String get stepGoalFromPlan => 'Sätts av din kostplan medan den pågår.';
+  String get stepGoalNote =>
+      'Gäller från i dag; tidigare dagar behåller sitt mål.';
+  String stepsToday(String done, String goal) => '$done av $goal i dag';
+  String stepGoalMet(int met, int days) => 'Målet nått $met av $days dagar';
+  String get goalLineNote =>
+      'Streckad linje: dagens mål; ljusare staplar nådde inte dagens mål.';
+  String get stepGoalReached => 'Målet nått';
 }

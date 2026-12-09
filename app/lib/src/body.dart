@@ -16,7 +16,11 @@ final class _BodyData {
     this.heart,
     this.fatMethod,
     this.fatDays,
+    this.stepGoals,
   );
+
+  /// The step goal in force on each of the last seven days.
+  final Map<String, int?> stepGoals;
   final Map<String, Object?> report;
 
   /// The measured body-fat series charted (the selected source's method,
@@ -71,6 +75,9 @@ final class _BodyScreenState extends State<BodyScreen> {
       if (ob['date'] == null || stat == null || value == null) continue;
       (heart['${ob['date']}'] ??= {})['$stat'] = value;
     }
+    final stepGoals = await stepGoalsOn(p, [
+      for (var i = 6; i >= 0; i--) isoDate(today.subtract(Duration(days: i))),
+    ]);
     final report = await p.call<Map<String, Object?>>('body report', {
       'asOf': asOf,
     });
@@ -102,6 +109,7 @@ final class _BodyScreenState extends State<BodyScreen> {
         for (final d in (fat['trendDays'] as List?) ?? const [])
           d as Map<String, Object?>,
       ],
+      stepGoals,
     );
   }
 
@@ -217,7 +225,7 @@ final class _BodyScreenState extends State<BodyScreen> {
             onOpen: () => openSteps(context, clock: widget.clock),
             child: d.steps.isEmpty
                 ? EmptyNote(s.noStepsYet)
-                : _StepBars(d.steps),
+                : _StepBars(d.steps, d.stepGoals),
           ),
           if (d.heart.isNotEmpty)
             _HeartCard(
@@ -281,8 +289,9 @@ final class _Row extends StatelessWidget {
 }
 
 final class _StepBars extends StatelessWidget {
-  const _StepBars(this.steps);
+  const _StepBars(this.steps, this.goals);
   final List<Map<String, Object?>> steps;
+  final Map<String, int?> goals;
 
   @override
   Widget build(BuildContext context) {
@@ -291,15 +300,35 @@ final class _StepBars extends StatelessWidget {
       for (final s in steps) double.parse(at(s, ['value', 'value'])! as String),
     ];
     final total = values.fold<double>(0, (a, b) => a + b);
+    final dates = [for (final s in steps) '${s['date']}'];
+    final today = goals.keys.isEmpty
+        ? null
+        : (goals.keys.toList()..sort()).last;
+    final goal = today == null ? null : goals[today];
+    final todaySteps = [
+      for (final (i, d) in dates.indexed)
+        if (d == today) values[i],
+    ].fold<double>(0, (a, b) => b > a ? b : a);
+    final judged = [
+      for (final (i, d) in dates.indexed)
+        if (goals[d] != null) values[i] >= goals[d]!,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         BarChart(
           values: values,
+          goals: [for (final d in dates) goals[d]?.toDouble()],
+          goalLine: goal?.toDouble(),
           label: (v) => f.number(v, digits: 0),
           height: 100,
         ),
         const SizedBox(height: 8),
+        if (goal != null)
+          Muted(
+            '${f.s.stepsToday(f.number(todaySteps, digits: 0), f.number(goal, digits: 0))}'
+            '${judged.isEmpty ? '' : ' · ${f.s.stepGoalMet(judged.where((m) => m).length, judged.length)}'}',
+          ),
         Muted(f.s.stepsTotal(f.number(total, digits: 0))),
       ],
     );

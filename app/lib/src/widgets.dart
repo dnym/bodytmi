@@ -352,8 +352,17 @@ final class BarChart extends StatelessWidget {
     required this.values,
     required this.label,
     this.height = 120,
+    this.goals,
+    this.goalLine,
   });
   final List<double?> values;
+
+  /// Each bar's goal (same length as [values]); a bar below its goal is
+  /// drawn faded. Null: no goals.
+  final List<double?>? goals;
+
+  /// A dashed line at this value (the goal in force now).
+  final double? goalLine;
 
   /// Formats a grid value, e.g. `10 000`.
   final String Function(double) label;
@@ -367,6 +376,8 @@ final class BarChart extends StatelessWidget {
       painter: _BarPainter(
         values,
         label,
+        goals,
+        goalLine,
         Theme.of(context).colorScheme.primary,
         AppColors.of(context).chartFaint,
         AppColors.of(context).muted,
@@ -376,14 +387,27 @@ final class BarChart extends StatelessWidget {
 }
 
 final class _BarPainter extends CustomPainter {
-  _BarPainter(this.values, this.label, this.color, this.faint, this.muted);
+  _BarPainter(
+    this.values,
+    this.label,
+    this.goals,
+    this.goalLine,
+    this.color,
+    this.faint,
+    this.muted,
+  );
   final List<double?> values;
+  final List<double?>? goals;
+  final double? goalLine;
   final String Function(double) label;
   final Color color, faint, muted;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final max = values.fold<double>(0, (m, v) => (v ?? 0) > m ? v! : m);
+    final max = [
+      ...values,
+      goalLine,
+    ].fold<double>(0, (m, v) => (v ?? 0) > m ? v! : m);
     final (step, top) = niceAxis(max);
     final lines = [for (var v = 0.0; v <= top + step / 2; v += step) v];
     final painters = [
@@ -417,9 +441,11 @@ final class _BarPainter extends CustomPainter {
     final slot = chartWidth / values.length;
     final gap = values.length > 30 ? 0.5 : (slot * 0.2).clamp(1.0, 6.0);
     final bar = Paint()..color = color;
+    final below = Paint()..color = color.withValues(alpha: 0.4);
     for (var i = 0; i < values.length; i++) {
       final v = values[i];
       if (v == null || v <= 0) continue;
+      final goal = goals == null || i >= goals!.length ? null : goals![i];
       canvas.drawRRect(
         RRect.fromRectAndCorners(
           Rect.fromLTRB(
@@ -431,14 +457,30 @@ final class _BarPainter extends CustomPainter {
           topLeft: const Radius.circular(2),
           topRight: const Radius.circular(2),
         ),
-        bar,
+        goal != null && v < goal ? below : bar,
       );
+    }
+    if (goalLine case final double g when g > 0) {
+      final line = Paint()
+        ..color = muted
+        ..strokeWidth = 1.5;
+      final gy = y(g);
+      for (var x = 0.0; x < chartWidth; x += 8) {
+        canvas.drawLine(
+          Offset(x, gy),
+          Offset((x + 4).clamp(0, chartWidth), gy),
+          line,
+        );
+      }
     }
   }
 
   @override
   bool shouldRepaint(_BarPainter old) =>
-      old.values != values || old.color != color;
+      old.values != values ||
+      old.goals != goals ||
+      old.goalLine != goalLine ||
+      old.color != color;
 }
 
 /// Asks before deleting something for good; true when confirmed. [action]

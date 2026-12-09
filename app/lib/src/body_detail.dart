@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:bodytmi_core/bodytmi_core.dart' show BodyTmiException;
 
 import 'format.dart';
 import 'l10n/strings.dart';
@@ -88,6 +89,60 @@ double _dayNumber(String date) =>
 
 /// Daily step counts: bars per day (4 weeks) or weekly daily averages,
 /// averages over the days that have a count, and the recent days.
+/// The step goal in force on each of [dates] (the diet plan's day type
+/// while a plan holds steps, else the standalone goal); null for none.
+/// The standalone goal resolves from its dated revisions in one call; only
+/// days a plan covers ask `stepgoal show`.
+Future<Map<String, int?>> stepGoalsOn(
+  ProfileClient p,
+  List<String> dates,
+) async {
+  final revisions = (await p.call<List<Object?>>('stepgoal list'))
+      .cast<Map<String, Object?>>();
+  int? standalone(String date) {
+    Map<String, Object?>? best;
+    for (final r in revisions) {
+      if ('${r['from']}'.compareTo(date) > 0) continue;
+      if (best == null ||
+          '${r['from']}'.compareTo('${best['from']}') > 0 ||
+          (r['from'] == best['from'] &&
+              (r['revision']! as int) > (best['revision']! as int))) {
+        best = r;
+      }
+    }
+    return best?['steps'] as int?;
+  }
+
+  final plans = (await p.call<List<Object?>>('plan list'))
+      .cast<Map<String, Object?>>();
+  bool planned(String date) => plans.any(
+    (plan) =>
+        at(plan, ['companions', 'steps']) == true &&
+        '${plan['startDate']}'.compareTo(date) <= 0 &&
+        (plan['endDate'] == null || '${plan['endDate']}'.compareTo(date) > 0),
+  );
+  return {
+    for (final d in dates)
+      d: planned(d)
+          ? (await p.call<Map<String, Object?>>('stepgoal show', {
+                  'date': d,
+                }))['steps']
+                as int?
+          : standalone(d),
+  };
+}
+
+final class _StepsData {
+  _StepsData(this.byDate, this.goals, this.today);
+  final Map<String, double> byDate;
+
+  /// Goals per day in the daily view; only today in weekly views.
+  final Map<String, int?> goals;
+
+  /// `stepgoal show` for today: steps, source.
+  final Map<String, Object?> today;
+}
+
 final class StepsScreen extends StatefulWidget {
   const StepsScreen({super.key, this.clock});
   final DateTime? clock;
@@ -99,7 +154,17 @@ final class StepsScreen extends StatefulWidget {
 final class _StepsScreenState extends State<StepsScreen> {
   int weeks = 4;
 
-  Future<Map<String, double>> _load(ProfileClient p) async {
+  Future<_StepsData> _load(ProfileClient p) async {
+    final today = _today(widget.clock);
+    final todayGoal = await p.call<Map<String, Object?>>('stepgoal show', {
+      'date': isoDate(today),
+    });
+    final goals = weeks == 4
+        ? await stepGoalsOn(p, [
+            for (var i = 27; i >= 0; i--)
+              isoDate(today.subtract(Duration(days: i))),
+          ])
+        : {isoDate(today): todayGoal['steps'] as int?};
     final byDate = <String, double>{};
     for (final o in await _daily(p, 'steps', _today(widget.clock), weeks)) {
       final date = o['date'] as String?;
@@ -109,19 +174,50 @@ final class _StepsScreenState extends State<StepsScreen> {
       // walking counted twice: the higher count stands.
       if (v > (byDate[date] ?? -1)) byDate[date] = v;
     }
-    return byDate;
+    return _StepsData(byDate, goals, todayGoal);
+  }
+
+  Future<void> _setGoal(BuildContext context, int? current) async {
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final chosen = await showDialog<(int?,)>(
+      context: context,
+      builder: (_) => _StepGoalDialog(current: current),
+    );
+    if (chosen == null) return;
+    try {
+      final revisions = await profile.call<List<Object?>>('stepgoal list');
+      await profile.write('stepgoal set', {
+        'from': isoDate(_today(widget.clock)),
+        'steps': chosen.$1,
+        'expectedRevision': revisions.isEmpty
+            ? 0
+            : (revisions.last! as Map)['revision'],
+      });
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(S.of(context).stepsTitle)),
-    body: ProfileLoader<Map<String, double>>(
+    body: ProfileLoader<_StepsData>(
       key: ValueKey(weeks),
       load: _load,
-      builder: (context, byDate) {
+      builder: (context, data) {
+        final byDate = data.byDate;
         final f = Fmt.of(context);
         final s = f.s;
         final today = _today(widget.clock);
+        final goalNow = data.today['steps'] as int?;
+        final fromPlan = data.today['source'] == 'plan';
+        // Days with a count and a goal, and how many reached it.
+        final judged = [
+          for (final e in data.goals.entries)
+            if (e.value != null && byDate[e.key] != null)
+              byDate[e.key]! >= e.value!,
+        ];
         final days = [
           for (var i = weeks * 7 - 1; i >= 0; i--)
             isoDate(today.subtract(Duration(days: i))),
@@ -153,9 +249,50 @@ final class _StepsScreenState extends State<StepsScreen> {
         final best = byDate.entries.isEmpty
             ? null
             : byDate.entries.reduce((a, b) => a.value >= b.value ? a : b);
+        final todaySteps = byDate[isoDate(today)];
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
+            SectionCard(
+              title: s.stepGoal,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (goalNow == null)
+                    Muted(s.noStepGoal)
+                  else ...[
+                    BigFigure(f.number(goalNow, digits: 0), unit: s.stepsADay),
+                    Muted(
+                      s.stepsToday(
+                        f.number(todaySteps ?? 0, digits: 0),
+                        f.number(goalNow, digits: 0),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    LinearProgressIndicator(
+                      value: ((todaySteps ?? 0) / goalNow).clamp(0, 1),
+                      minHeight: 6,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (fromPlan)
+                    Muted(s.stepGoalFromPlan)
+                  else ...[
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton(
+                        key: const ValueKey('set-step-goal'),
+                        onPressed: () => _setGoal(context, goalNow),
+                        child: Text(
+                          goalNow == null ? s.setStepGoal : s.changeStepGoal,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
             SectionCard(
               title: weeks == 4 ? s.perDay : s.dailyAveragePerWeek,
               child: _WithPeriod(
@@ -177,6 +314,13 @@ final class _StepsScreenState extends State<StepsScreen> {
                           const SizedBox(height: 12),
                           BarChart(
                             values: [for (final (_, v) in bars) v],
+                            goals: weeks == 4
+                                ? [
+                                    for (final (d, _) in bars)
+                                      data.goals[d]?.toDouble(),
+                                  ]
+                                : null,
+                            goalLine: goalNow?.toDouble(),
                             label: (v) => f.number(v, digits: 0),
                             height: 140,
                           ),
@@ -185,6 +329,14 @@ final class _StepsScreenState extends State<StepsScreen> {
                             '${f.shortDateYear(days.first)} – '
                             '${f.shortDateYear(days.last)}',
                           ),
+                          if (goalNow != null) Muted(s.goalLineNote),
+                          if (judged.isNotEmpty)
+                            Muted(
+                              s.stepGoalMet(
+                                judged.where((m) => m).length,
+                                judged.length,
+                              ),
+                            ),
                           if (best != null)
                             Muted(
                               s.mostOn(
@@ -206,6 +358,18 @@ final class _StepsScreenState extends State<StepsScreen> {
                       child: Row(
                         children: [
                           Expanded(child: Text(f.longDate(DateTime.parse(d)))),
+                          if (byDate[d] != null &&
+                              data.goals[d] != null &&
+                              byDate[d]! >= data.goals[d]!)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: Icon(
+                                Icons.check,
+                                size: 16,
+                                semanticLabel: s.stepGoalReached,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
                           Text(
                             byDate[d] == null
                                 ? '–'
@@ -371,4 +535,70 @@ final class _HeartRateScreenState extends State<HeartRateScreen> {
       },
     ),
   );
+}
+
+/// Asks for a daily step goal; returns (steps,) or (null,) to clear it.
+final class _StepGoalDialog extends StatefulWidget {
+  const _StepGoalDialog({this.current});
+  final int? current;
+
+  @override
+  State<_StepGoalDialog> createState() => _StepGoalDialogState();
+}
+
+final class _StepGoalDialogState extends State<_StepGoalDialog> {
+  late final text = TextEditingController(text: '${widget.current ?? 8000}');
+
+  @override
+  void dispose() {
+    text.dispose();
+    super.dispose();
+  }
+
+  int? get _steps {
+    final n = int.tryParse(text.text.replaceAll(RegExp(r'[\s ,.]'), ''));
+    return n != null && n >= 1 && n <= 200000 ? n : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final steps = _steps;
+    return AlertDialog(
+      title: Text(s.stepGoal),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            key: const ValueKey('step-goal-field'),
+            controller: text,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(suffixText: s.stepsADay),
+          ),
+          const SizedBox(height: 8),
+          Muted(s.stepGoalNote),
+        ],
+      ),
+      actions: [
+        if (widget.current != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context, (null,)),
+            child: Text(s.noGoal),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: steps == null
+              ? null
+              : () => Navigator.pop(context, (steps,)),
+          child: Text(s.save),
+        ),
+      ],
+    );
+  }
 }
