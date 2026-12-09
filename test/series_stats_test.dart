@@ -356,4 +356,109 @@ void seriesStatsTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('outliers and change points', () async {
+    final steady = <double?>[10, 11, 10, 12, 11, 10, 11, 12, 10, 11, 30];
+    final o = statsOutliers(_days('2026-12-01', steady), lead: 0);
+    equal(o['tooFewEarlier'], 7);
+    equal(o['judged'], 4);
+    final found = [for (final x in o['outliers']! as List) x as Map];
+    equal(found.length, 1);
+    equal(found.single['date'], '2026-12-11');
+    equal(found.single['median'], 11.0);
+    equal(found.single['mad'], 1.0);
+    check((found.single['robustZ']! as double) > 12, '$found');
+    final flat = statsOutliers(
+      _days('2026-12-01', [5, 5, 5, 5, 5, 5, 5, 9]),
+      lead: 0,
+    );
+    equal(flat['noSpread'], 1);
+    equal((flat['outliers']! as List).length, 0);
+    rejects(
+      () => statsOutliers(_days('2026-12-01', steady), lead: 0, window: 3),
+    );
+
+    final step = <double?>[
+      for (var i = 0; i < 10; i++) 10.0 + i % 2,
+      for (var i = 0; i < 10; i++) 20.0 + i % 2,
+    ];
+    final c = statsChangePoints(_days('2026-12-01', step), minSegment: 5);
+    equal(c['status'], 'computed');
+    final changes = [for (final x in c['changes']! as List) x as Map];
+    equal(changes.length, 1);
+    equal(changes.single['date'], '2026-12-11');
+    equal(changes.single['before'], 10.5);
+    equal(changes.single['after'], 20.5);
+    equal(changes.single['difference'], 10.0);
+    equal(((c['segments']! as List).last as Map)['until'], '2026-12-21');
+    // Two shifts, with an unknown day that does not count.
+    final twice = statsChangePoints(
+      _days('2026-12-01', [
+        for (var i = 0; i < 8; i++) 10.0 + i % 2,
+        null,
+        for (var i = 0; i < 8; i++) 30.0 + i % 2,
+        for (var i = 0; i < 8; i++) 20.0 + i % 2,
+      ]),
+      minSegment: 5,
+    );
+    equal(
+      [for (final x in twice['changes']! as List) (x as Map)['date']].join(','),
+      '2026-12-10,2026-12-18',
+    );
+    equal(
+      statsChangePoints(_days('2026-12-01', step.sublist(0, 9)))['status'],
+      'too-few-values',
+    );
+    equal(
+      statsChangePoints(
+        _days('2026-12-01', [for (var i = 0; i < 20; i++) 4]),
+      )['status'],
+      'no-variation',
+    );
+    final quiet = statsChangePoints(
+      _days('2026-12-01', [for (var i = 0; i < 30; i++) 10.0 + i % 3]),
+    );
+    equal((quiet['changes']! as List).length, 0);
+
+    final dir = await Directory.systemTemp.createTemp('bodytmi-shift-');
+    final db = '${dir.path}/db.sqlite';
+    try {
+      await buildDemoProfile(db, now: DateTime(2026, 12, 9, 12));
+      Future<Map<String, Object?>> stats(Map<String, Object?> f) async =>
+          (await executeCommand('series stats', {
+                'schemaVersion': 1,
+                'database': db,
+                'name': 'measure:body-mass;context=health',
+                'from': '2026-10-15',
+                'until': '2026-12-10',
+                ...f,
+              }))['data']!
+              as Map<String, Object?>;
+      final shifts = await stats({'op': 'changepoints'});
+      check(
+        const {
+          'computed',
+          'too-few-values',
+        }.contains((shifts['result']! as Map)['status']),
+        '$shifts',
+      );
+      final odd = await stats({'op': 'outliers', 'window': 14});
+      check(((odd['result']! as Map)['judged']! as int) > 0, '$odd');
+      for (final bad in [
+        {'op': 'outliers', 'window': 400},
+        {'op': 'outliers', 'threshold': 0},
+        {'op': 'changepoints', 'maxPoints': 0},
+        {'op': 'changepoints', 'window': 7},
+      ]) {
+        try {
+          await stats(bad);
+          throw StateError('Expected $bad to be refused.');
+        } on BodyTmiException catch (e) {
+          check(e.code == 'validation', '$bad: ${e.code} ${e.message}');
+        }
+      }
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
 }

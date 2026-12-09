@@ -519,3 +519,163 @@ List<DayValue> combineSeries(String op, List<DayValue> a, List<DayValue> b) {
       }(),
   ];
 }
+
+double _median(List<double> sorted) => _quantile(sorted, .5);
+
+/// Days far from their recent norm: each known day from [lead] on against
+/// the known values of the [window] days before it (not itself), by the
+/// robust z-score 0.6745 × (value − median) / MAD (Iglewicz and Hoaglin);
+/// |z| above [threshold] (default 3.5) is an outlier. Days with fewer than
+/// [minKnown] earlier values, or no spread (MAD 0), are counted, not
+/// judged. An outlier is unusual, not wrong.
+Map<String, Object?> statsOutliers(
+  List<DayValue> days, {
+  required int lead,
+  int window = 28,
+  int minKnown = 7,
+  double threshold = 3.5,
+}) {
+  if (window < 7 || window > 366) invalid('window is 7–366 days.');
+  if (minKnown < 3 || minKnown > window) invalid('minKnown is 3–window.');
+  if (threshold <= 0) invalid('threshold is positive.');
+  var judged = 0, tooFew = 0, noSpread = 0;
+  final out = <Map<String, Object?>>[];
+  for (var i = lead; i < days.length; i++) {
+    final v = days[i].value;
+    if (v == null) continue;
+    final before = _known(days.sublist(math.max(0, i - window), i))..sort();
+    if (before.length < minKnown) {
+      tooFew++;
+      continue;
+    }
+    final median = _median(before);
+    final mad = _median([for (final x in before) (x - median).abs()]..sort());
+    if (mad == 0) {
+      noSpread++;
+      continue;
+    }
+    judged++;
+    final z = 0.6745 * (v - median) / mad;
+    if (z.abs() > threshold) {
+      out.add({
+        'date': days[i].date,
+        'value': _r(v),
+        'median': _r(median),
+        'mad': _r(mad),
+        'robustZ': _r(z),
+      });
+    }
+  }
+  return {
+    'window': window,
+    'threshold': threshold,
+    'judged': judged,
+    'tooFewEarlier': tooFew,
+    'noSpread': noSpread,
+    'outliers': out,
+  };
+}
+
+/// Shifts in level by binary segmentation of the known values: the split
+/// that most reduces the squared error is kept when the reduction exceeds
+/// [penalty] × σ² (default 3·ln n), σ estimated robustly from day-to-day
+/// differences, and each part is searched again, up to [maxPoints]
+/// changes and segments of at least [minSegment] known values. Reports
+/// each change's first date with the means before and after, and the
+/// segments. Descriptive; a change point is where the level moved, not
+/// why.
+Map<String, Object?> statsChangePoints(
+  List<DayValue> days, {
+  int maxPoints = 3,
+  int minSegment = 7,
+  double? penalty,
+}) {
+  if (maxPoints < 1 || maxPoints > 20) invalid('maxPoints is 1–20.');
+  if (minSegment < 3 || minSegment > 366) invalid('minSegment is 3–366.');
+  if (penalty != null && penalty <= 0) invalid('penalty is positive.');
+  final idx = <int>[], ys = <double>[];
+  for (var i = 0; i < days.length; i++) {
+    if (days[i].value != null) {
+      idx.add(i);
+      ys.add(days[i].value!);
+    }
+  }
+  final n = ys.length;
+  final base = {'known': n, 'maxPoints': maxPoints, 'minSegment': minSegment};
+  if (n < 2 * minSegment) return {...base, 'status': 'too-few-values'};
+  final diffs = [for (var i = 1; i < n; i++) (ys[i] - ys[i - 1]).abs()]..sort();
+  var sigma = _median(diffs) / 0.6745 / math.sqrt2;
+  if (sigma == 0) {
+    final sd = _sd([for (var i = 1; i < n; i++) ys[i] - ys[i - 1]]);
+    sigma = sd == null ? 0 : sd / math.sqrt2;
+  }
+  final beta = penalty ?? 3 * math.log(n);
+  if (sigma == 0)
+    return {...base, 'status': 'no-variation', 'penalty': _r(beta)};
+
+  // Best split of ys[a, b): (position, reduction).
+  (int, double)? best(int a, int b) {
+    if (b - a < 2 * minSegment) return null;
+    final prefix = [0.0];
+    for (var i = a; i < b; i++) {
+      prefix.add(prefix.last + ys[i]);
+    }
+    final total = prefix.last, len = b - a;
+    (int, double)? top;
+    for (var k = minSegment; k <= len - minSegment; k++) {
+      final m1 = prefix[k] / k, m2 = (total - prefix[k]) / (len - k);
+      final gain = k * (len - k) / len * (m1 - m2) * (m1 - m2);
+      if (top == null || gain > top.$2) top = (a + k, gain);
+    }
+    return top;
+  }
+
+  final cuts = <int>[];
+  final queue = [(0, n)];
+  while (cuts.length < maxPoints) {
+    (int, int, int, double)? pick;
+    for (final (a, b) in queue) {
+      final s = best(a, b);
+      if (s != null && (pick == null || s.$2 > pick.$4)) {
+        pick = (a, b, s.$1, s.$2);
+      }
+    }
+    if (pick == null || pick.$4 <= beta * sigma * sigma) break;
+    cuts.add(pick.$3);
+    queue
+      ..remove((pick.$1, pick.$2))
+      ..add((pick.$1, pick.$3))
+      ..add((pick.$3, pick.$2));
+  }
+  cuts.sort();
+  final bounds = [0, ...cuts, n];
+  final segments = <Map<String, Object?>>[];
+  for (var s = 0; s + 1 < bounds.length; s++) {
+    final part = ys.sublist(bounds[s], bounds[s + 1]);
+    segments.add({
+      'from': days[idx[bounds[s]]].date,
+      'until': addDays(days[idx[bounds[s + 1] - 1]].date, 1),
+      'known': part.length,
+      'mean': _r(_mean(part)),
+    });
+  }
+  return {
+    ...base,
+    'status': 'computed',
+    'sigma': _r(sigma),
+    'penalty': _r(beta),
+    'changes': [
+      for (var s = 1; s < segments.length; s++)
+        {
+          'date': segments[s]['from'],
+          'before': segments[s - 1]['mean'],
+          'after': segments[s]['mean'],
+          'difference': _r(
+            (segments[s]['mean']! as double) -
+                (segments[s - 1]['mean']! as double),
+          ),
+        },
+    ],
+    'segments': segments,
+  };
+}

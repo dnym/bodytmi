@@ -606,6 +606,8 @@ final class SeriesRegistry {
       'correlate': {'other', 'lag'},
       'split': {'other', 'lag', 'condition'},
       'distribution': {'buckets', 'width'},
+      'outliers': {'window', 'minKnown', 'threshold'},
+      'changepoints': {'maxPoints', 'minSegment', 'penalty'},
     };
     final fields = allowed[op];
     if (fields == null) invalid('op is one of ${allowed.keys.join(', ')}.');
@@ -727,6 +729,23 @@ final class SeriesRegistry {
         out['result'] = op == 'correlate'
             ? statsCorrelate(await main(), b, lag: lag)
             : statsSplit(await main(), b, condition(), lag: lag);
+      case 'outliers':
+        final window = integer('window', 28, 7, 366);
+        final values = await _values(name, addDays(from, -window), until);
+        out['result'] = statsOutliers(
+          values,
+          lead: window,
+          window: window,
+          minKnown: integer('minKnown', 7, 3, window),
+          threshold: number(options, 'threshold') ?? 3.5,
+        );
+      case 'changepoints':
+        out['result'] = statsChangePoints(
+          await main(),
+          maxPoints: integer('maxPoints', 3, 1, 20),
+          minSegment: integer('minSegment', 7, 3, 366),
+          penalty: number(options, 'penalty'),
+        );
       case 'distribution':
         final width = number(options, 'width');
         final buckets = options['buckets'];
