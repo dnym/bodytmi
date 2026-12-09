@@ -425,6 +425,10 @@ final class SeriesRegistry {
     };
   }
 
+  /// [name]'s value for each date in [from, until).
+  Future<List<DayValue>> values(String name, String from, String until) =>
+      _values(name, from, until);
+
   Future<List<DayValue>> _values(String name, String from, String until) async {
     final s = await spec(name);
     final f = s.formula;

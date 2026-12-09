@@ -126,6 +126,7 @@ import 'practice_test.dart';
 import 'muscle_sets_test.dart';
 import 'series_registry_test.dart';
 import 'series_stats_test.dart';
+import 'period_digest_test.dart';
 import 'water_test.dart';
 import 'stage6_acceptance_test.dart';
 import 'planning_test.dart';
@@ -251,6 +252,7 @@ Future<void> main() async {
   muscleSetsTests();
   seriesRegistryTests();
   seriesStatsTests();
+  periodDigestTests();
   stage6AcceptanceTests();
   planningTests();
   foodTests();

@@ -8,6 +8,7 @@ const planningCommandNames = [
   'series list',
   'series get',
   'series stats',
+  'digest period',
   'goal save',
   'goal show',
   'goal list',
@@ -38,6 +39,7 @@ Future<Map<String, Object?>> executePlanning(
     'metric evaluate' => {'metric', 'from', 'until'},
     'series list' => {'source'},
     'series get' => {'name', 'from', 'until'},
+    'digest period' => {'from', 'until', 'baseline'},
     'series stats' => {
       'name',
       'from',
@@ -131,6 +133,23 @@ Future<Map<String, Object?>> executePlanning(
             requiredString(request, 'name'),
             checkDate(request['from'], 'from'),
             checkDate(request['until'], 'until'),
+          ),
+        );
+      case 'digest period':
+        final baseline = request['baseline'] == null
+            ? null
+            : jsonObject(request['baseline'], 'baseline');
+        if (baseline != null) checkKeys(baseline, {'from', 'until'});
+        return ok(
+          await PeriodDigest(store).digest(
+            checkDate(request['from'], 'from'),
+            checkDate(request['until'], 'until'),
+            baselineFrom: baseline == null
+                ? null
+                : checkDate(baseline['from'], 'baseline from'),
+            baselineUntil: baseline == null
+                ? null
+                : checkDate(baseline['until'], 'baseline until'),
           ),
         );
       case 'series stats':
