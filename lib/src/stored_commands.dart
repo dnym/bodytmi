@@ -60,6 +60,7 @@ const storedCommandNames = [
   'store show',
   'store load-status',
   'store summary',
+  'store muscle-sets',
   'store rounds',
   'store window-clock',
   'store window-review',
@@ -461,6 +462,7 @@ Future<Map<String, Object?>> executeStored(
     'store arrange-status' => {'id'},
     'store assess-objectives' => {'id', 'setId', 'objectives'},
     'store summary' => {'id', 'includeWarmups', 'sumMetrics', 'roles'},
+    'store muscle-sets' => {'from', 'until', 'exerciseDataset'},
     'store rounds' => {'id', 'groupPath'},
     'store window-clock' => {
       'id',
@@ -2679,6 +2681,15 @@ Future<Map<String, Object?>> executeStored(
             'occurrenceId': result.occurrenceId,
           };
         });
+      case 'store muscle-sets':
+        data = await storedMuscleSets(
+          store,
+          dataset: await readExerciseDataset(
+            requiredString(request, 'exerciseDataset'),
+          ),
+          from: parseInstant(request['from'], 'from'),
+          until: parseInstant(request['until'], 'until'),
+        );
       case 'store summary':
         final summarized = await service.session(identifier(request, 'id'));
         final rests = restTotals(

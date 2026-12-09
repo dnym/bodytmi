@@ -1627,6 +1627,15 @@ abstract class S {
   String deleteProgramWithHistoryBody(int runs, int sessions);
   String get archiveBeforeDeleting;
   String get keepWhatWasEaten;
+  String get setsPerMuscle;
+  String get last7Days;
+  String get last4Weeks;
+  String perWeek(String n);
+  String notTrained(String list);
+  String noMusclesKnown(String list);
+  String get muscleSetsNote;
+  String get noMuscleSets;
+  String muscleGroup(String id);
   String get whatWasIt;
   String keepFoodName(String name);
   String get entryNotesStay;

@@ -1,0 +1,136 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'catalog_names.dart';
+import 'exercise_dataset.dart' show exerciseDataset;
+import 'format.dart';
+import 'l10n/strings.dart';
+import 'profile.dart';
+import 'widgets.dart';
+
+/// Working sets per muscle group over the last 7 days or 4 weeks (per
+/// week), from `store muscle-sets`, on the Train tab.
+final class MuscleSetsCard extends StatefulWidget {
+  const MuscleSetsCard({super.key, this.clock});
+
+  /// Fixed "now" for tests.
+  final DateTime? clock;
+
+  @override
+  State<MuscleSetsCard> createState() => _MuscleSetsCardState();
+}
+
+final class _MuscleSetsCardState extends State<MuscleSetsCard> {
+  int weeks = 1;
+
+  Future<(Map<String, Object?>, CatalogNames)> _load(ProfileClient p) async {
+    final until = widget.clock ?? DateTime.now();
+    final data = await p.call<Map<String, Object?>>('store muscle-sets', {
+      'from': isoInstant(until.subtract(Duration(days: 7 * weeks))),
+      'until': isoInstant(until),
+      'exerciseDataset': await exerciseDataset(),
+    });
+    return (data, await CatalogNames.load(p));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return SectionCard(
+      title: s.setsPerMuscle,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<int>(
+            segments: [
+              ButtonSegment(value: 1, label: Text(s.last7Days)),
+              ButtonSegment(value: 4, label: Text(s.last4Weeks)),
+            ],
+            selected: {weeks},
+            showSelectedIcon: false,
+            style: const ButtonStyle(visualDensity: VisualDensity.compact),
+            onSelectionChanged: (v) => setState(() => weeks = v.single),
+          ),
+          const SizedBox(height: 8),
+          ProfileLoader<(Map<String, Object?>, CatalogNames)>(
+            key: ValueKey(weeks),
+            load: _load,
+            builder: (context, loaded) => _body(context, loaded.$1, loaded.$2),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _body(
+    BuildContext context,
+    Map<String, Object?> data,
+    CatalogNames names,
+  ) {
+    final s = S.of(context);
+    final f = Fmt.of(context);
+    if (data['sets'] == 0) return EmptyNote(s.noMuscleSets);
+    final groups = [
+      for (final g in data['groups']! as List) g as Map<String, Object?>,
+    ];
+    double sets(Map<String, Object?> g) => double.parse('${g['sets']}') / weeks;
+    final trained = groups.where((g) => sets(g) > 0).toList();
+    final most = trained.isEmpty ? 1.0 : sets(trained.first);
+    final untrained = [
+      for (final g in groups)
+        if (sets(g) == 0) s.muscleGroup('${g['id']}'),
+    ];
+    final unknown = [
+      for (final u in data['unknown']! as List)
+        names.exercise(context, '${(u as Map)['exerciseId']}'),
+    ];
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final g in trained)
+          Padding(
+            key: ValueKey('muscle-${g['id']}'),
+            padding: const EdgeInsets.symmetric(vertical: 3),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: Text(
+                    s.muscleGroup('${g['id']}'),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: sets(g) / most,
+                      minHeight: 10,
+                      backgroundColor: scheme.surfaceContainerHighest,
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 76,
+                  child: Text(
+                    weeks == 1
+                        ? f.number(sets(g))
+                        : s.perWeek(f.number(sets(g))),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (untrained.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Muted(s.notTrained(untrained.join(', '))),
+        ],
+        if (unknown.isNotEmpty) Muted(s.noMusclesKnown(unknown.join(', '))),
+        const SizedBox(height: 4),
+        Muted(s.muscleSetsNote),
+      ],
+    );
+  }
+}

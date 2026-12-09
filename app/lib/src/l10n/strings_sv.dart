@@ -2368,6 +2368,42 @@ final class StringsSv extends S {
   @override
   String get keepWhatWasEaten => 'Ta bort, behåll det som ätits';
   @override
+  String get setsPerMuscle => 'Set per muskel';
+  @override
+  String get last7Days => 'Senaste 7 dagarna';
+  @override
+  String get last4Weeks => 'Senaste 4 veckorna';
+  @override
+  String perWeek(String n) => '$n / vecka';
+  @override
+  String notTrained(String list) => 'Inte tränat: $list';
+  @override
+  String noMusclesKnown(String list) =>
+      'Inga muskler kända för $list, så de räknas inte.';
+  @override
+  String get muscleSetsNote =>
+      'Genomförda arbetsset i avslutade pass. Ett set räknas helt för grupperna med övningens huvudmuskler och till hälften för övriga muskler. Uppvärmning och importerad historik räknas inte.';
+  @override
+  String get noMuscleSets => 'Inga avslutade pass under perioden.';
+  @override
+  String muscleGroup(String id) => switch (id) {
+    'chest' => 'Bröst',
+    'back' => 'Rygg',
+    'lower_back' => 'Ländrygg',
+    'shoulders' => 'Axlar',
+    'biceps' => 'Biceps',
+    'triceps' => 'Triceps',
+    'forearms' => 'Underarmar',
+    'abs' => 'Bål',
+    'glutes' => 'Säte',
+    'quads' => 'Lårets framsida',
+    'hamstrings' => 'Lårets baksida',
+    'adductors' => 'Lårets insida',
+    'calves' => 'Vader',
+    'neck' => 'Nacke',
+    _ => prettyId(id),
+  };
+  @override
   String get whatWasIt => 'Vad var det? (valfritt)';
   @override
   String keepFoodName(String name) => 'Behåll namnet ”$name”';

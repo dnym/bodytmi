@@ -2284,6 +2284,42 @@ final class StringsEn extends S {
   @override
   String get keepWhatWasEaten => 'Delete, keep what was eaten';
   @override
+  String get setsPerMuscle => 'Sets per muscle';
+  @override
+  String get last7Days => 'Last 7 days';
+  @override
+  String get last4Weeks => 'Last 4 weeks';
+  @override
+  String perWeek(String n) => '$n / week';
+  @override
+  String notTrained(String list) => 'Not trained: $list';
+  @override
+  String noMusclesKnown(String list) =>
+      'No muscles known for $list, so not counted.';
+  @override
+  String get muscleSetsNote =>
+      'Completed working sets of finished workouts. A set counts fully for the groups of its exercise\'s main muscles and half for its other muscles. Warm-ups and imported history don\'t count.';
+  @override
+  String get noMuscleSets => 'No finished workouts in this period.';
+  @override
+  String muscleGroup(String id) => switch (id) {
+    'chest' => 'Chest',
+    'back' => 'Back',
+    'lower_back' => 'Lower back',
+    'shoulders' => 'Shoulders',
+    'biceps' => 'Biceps',
+    'triceps' => 'Triceps',
+    'forearms' => 'Forearms',
+    'abs' => 'Core',
+    'glutes' => 'Glutes',
+    'quads' => 'Quadriceps',
+    'hamstrings' => 'Hamstrings',
+    'adductors' => 'Adductors',
+    'calves' => 'Calves',
+    'neck' => 'Neck',
+    _ => prettyId(id),
+  };
+  @override
   String get whatWasIt => 'What was it? (optional)';
   @override
   String keepFoodName(String name) => 'Keep the name “$name”';

@@ -6,6 +6,7 @@ import 'format.dart';
 import 'gym_start.dart';
 import 'help.dart';
 import 'history.dart';
+import 'muscle_sets.dart';
 import 'imported_session.dart';
 import 'l10n/strings.dart';
 import 'program_start.dart';
@@ -286,6 +287,7 @@ final class TrainScreen extends StatelessWidget {
               ],
             ),
           const ProgressCard(),
+          const MuscleSetsCard(),
           SectionCard(
             title: s.history,
             child: data.history.isEmpty

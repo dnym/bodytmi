@@ -246,6 +246,39 @@ Future<void> buildDemoProfile(String database, {DateTime? now}) async {
     'restBetweenSeconds': 120,
     'child': {'id': '$id-set', 'type': 'effort', 'slot': slotId},
   };
+  // Muscles as OpenExerciseDB lists them for these lifts (ids 73, 723,
+  // 81, 615; the Romanian deadlift after its conventional one, 184).
+  for (final (id, primary, secondary) in [
+    ('bench-press', ['pectoralis_major'], ['delt_anterior', 'triceps_brachii']),
+    (
+      'lat-pulldown',
+      ['latissimus_dorsi', 'teres_major'],
+      ['biceps_brachii', 'rhomboids', 'traps_lower'],
+    ),
+    (
+      'one-arm-row',
+      ['latissimus_dorsi', 'rhomboids'],
+      ['biceps_brachii', 'brachialis', 'delt_posterior', 'traps_middle'],
+    ),
+    (
+      'back-squat',
+      ['gluteus_maximus', 'quadriceps'],
+      ['erector_spinae', 'hamstring_complex'],
+    ),
+    (
+      'romanian-deadlift',
+      ['hamstring_complex', 'gluteus_maximus'],
+      ['erector_spinae', 'forearms'],
+    ),
+  ]) {
+    await run('exercise publish', {
+      'expectedRevision': 0,
+      'exercise': {
+        'id': id,
+        'muscles': {'primary': primary, 'secondary': secondary},
+      },
+    });
+  }
   await run('store publish', {
     'expectedRevision': 0,
     'definition': {
