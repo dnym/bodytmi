@@ -1635,6 +1635,14 @@ abstract class S {
   String noMusclesKnown(String list);
   String get muscleSetsNote;
   String get noMuscleSets;
+  String get musclesTitle;
+  String get musclesHint;
+  String get mainMuscle;
+  String get alsoWorks;
+  String get musclesNotSet;
+  String get chooseMainMuscle;
+  String get musclesSaved;
+  String setMusclesFor(String name);
   String muscleGroup(String id);
   String get whatWasIt;
   String keepFoodName(String name);

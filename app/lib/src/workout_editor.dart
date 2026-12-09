@@ -9,6 +9,7 @@ import 'exercise_dataset.dart';
 import 'effort.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'muscle_sets.dart' show editExerciseMuscles;
 import 'profile.dart';
 import 'removal.dart';
 import 'quick_entry.dart';
@@ -539,6 +540,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
       for (final e in custom.entries) {
         if (!used.contains(e.key)) continue;
         if (d.exercises.containsKey(e.key)) continue;
+        // Setting its muscles may already have published it.
+        try {
+          await profile.call<Object?>('exercise show', {'exerciseId': e.key});
+          continue;
+        } on BodyTmiException catch (x) {
+          if (x.code != 'not_found') rethrow;
+        }
         await profile.write('exercise publish', {
           'exercise': {'id': e.key, 'name': e.value},
           'expectedRevision': 0,
@@ -1165,6 +1173,45 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
 
   String? _justAdopted;
 
+  /// Muscles saved here, newer than the editor's loaded catalog.
+  final _muscles = <String, Map<String, Object?>?>{};
+
+  String _musclesSummary(S s, String id) {
+    final m = _muscles.containsKey(id)
+        ? _muscles[id]
+        : widget.data.exercises[id]?['muscles'] as Map<String, Object?>?;
+    final primary = [
+      for (final x in (m?['primary'] as List?) ?? const []) '$x',
+    ];
+    if (primary.isEmpty) return s.musclesNotSet;
+    final secondary = [
+      for (final x in (m?['secondary'] as List?) ?? const []) '$x',
+    ];
+    String names(List<String> ids) => ids.map(s.muscleGroup).join(', ');
+    return [
+      '${s.mainMuscle}: ${names(primary)}',
+      if (secondary.isNotEmpty) '${s.alsoWorks}: ${names(secondary)}',
+    ].join(' · ');
+  }
+
+  Future<void> _editMuscles(String id) async {
+    final profile = ProfileScope.of(context);
+    await editExerciseMuscles(context, id, name: _name(id));
+    try {
+      final shown = await profile.call<Map<String, Object?>>('exercise show', {
+        'exerciseId': id,
+      });
+      if (mounted) {
+        setState(
+          () => _muscles[id] =
+              (shown['exercise']! as Map)['muscles'] as Map<String, Object?>?,
+        );
+      }
+    } on BodyTmiException {
+      // Not saved.
+    }
+  }
+
   String _optionsSummary(S s) {
     final parts = [
       if (extra['categories'] case final Map c)
@@ -1319,7 +1366,16 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           onTap: _pickExercise,
         ),
         if (_libraryId case final id?)
-          ExerciseInfo(key: ValueKey(id), datasetId: id),
+          ExerciseInfo(key: ValueKey(id), datasetId: id)
+        else if (exercise case final id?)
+          ListTile(
+            key: const ValueKey('exercise-muscles'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.musclesTitle),
+            subtitle: Text(_musclesSummary(s, id)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _editMuscles(id),
+          ),
         if (impls.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),

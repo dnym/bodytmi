@@ -2386,6 +2386,23 @@ final class StringsSv extends S {
   @override
   String get noMuscleSets => 'Inga avslutade pass under perioden.';
   @override
+  String get musclesTitle => 'Muskler';
+  @override
+  String get musclesHint =>
+      'Tryck en gång på en muskelgrupp för en huvudmuskel, två gånger för en som också arbetar, en tredje gång för att ta bort den.';
+  @override
+  String get mainMuscle => 'Huvud';
+  @override
+  String get alsoWorks => 'Arbetar också';
+  @override
+  String get musclesNotSet => 'Inte angivna: räknas inte i set per muskel';
+  @override
+  String get chooseMainMuscle => 'Välj minst en huvudmuskelgrupp.';
+  @override
+  String get musclesSaved => 'Muskler sparade';
+  @override
+  String setMusclesFor(String name) => 'Ange muskler: $name';
+  @override
   String muscleGroup(String id) => switch (id) {
     'chest' => 'Bröst',
     'back' => 'Rygg',

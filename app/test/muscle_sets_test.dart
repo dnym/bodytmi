@@ -55,4 +55,83 @@ void main() {
       await tester.runAsync(() => dir.delete(recursive: true));
     }
   });
+
+  testWidgets('set muscles for an exercise that has none', (tester) async {
+    exerciseDataset = () async => '../data/exercises/openexercisedb.json.gz';
+    late Directory dir;
+    late ProfileClient profile;
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-muscle-edit-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: DateTime.now());
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+      // Bench press loses its muscles.
+      await profile.write('exercise publish', {
+        'exercise': {'id': 'bench-press'},
+        'expectedRevision': 1,
+      });
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 4000));
+      await tester.pumpWidget(BodyTmiApp(profile: profile));
+      await settle();
+      await tester.tap(find.text('Train'));
+      await waitFor(tester, find.text('SETS PER MUSCLE'));
+      await tester.tap(find.text('Last 4 weeks'));
+      await waitFor(
+        tester,
+        find.byKey(const ValueKey('set-muscles-bench-press')),
+      );
+      expect(find.byKey(const ValueKey('muscle-chest')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('set-muscles-bench-press')));
+      await waitFor(tester, find.byKey(const ValueKey('muscle-group-chest')));
+      await settle();
+      // Save without a main muscle is refused.
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(
+        find.text('Choose at least one main muscle group.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('muscle-group-chest')));
+      await tester.tap(find.byKey(const ValueKey('muscle-group-triceps')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('muscle-group-triceps')));
+      await tester.pump();
+      expect(find.text('Triceps · Also works'), findsOneWidget);
+      await tester.tap(find.text('Save'));
+      await waitFor(tester, find.byKey(const ValueKey('muscle-chest')));
+      final shown = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('exercise show', {
+          'exerciseId': 'bench-press',
+        }),
+      );
+      expect((shown['exercise']! as Map)['muscles'], {
+        'primary': ['chest'],
+        'secondary': ['triceps'],
+      });
+      expect(
+        find.byKey(const ValueKey('set-muscles-bench-press')),
+        findsNothing,
+      );
+    } finally {
+      await tester.runAsync(() async {
+        await tester.pumpWidget(const SizedBox());
+      });
+      await pumped(tester, profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
 }

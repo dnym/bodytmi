@@ -2302,6 +2302,23 @@ final class StringsEn extends S {
   @override
   String get noMuscleSets => 'No finished workouts in this period.';
   @override
+  String get musclesTitle => 'Muscles';
+  @override
+  String get musclesHint =>
+      'Tap a muscle group once for a main muscle, twice for one that also works, a third time to clear it.';
+  @override
+  String get mainMuscle => 'Main';
+  @override
+  String get alsoWorks => 'Also works';
+  @override
+  String get musclesNotSet => 'Not set: not counted in sets per muscle';
+  @override
+  String get chooseMainMuscle => 'Choose at least one main muscle group.';
+  @override
+  String get musclesSaved => 'Muscles saved';
+  @override
+  String setMusclesFor(String name) => 'Set muscles: $name';
+  @override
   String muscleGroup(String id) => switch (id) {
     'chest' => 'Chest',
     'back' => 'Back',
