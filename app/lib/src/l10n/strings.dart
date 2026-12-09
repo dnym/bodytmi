@@ -1619,6 +1619,24 @@ abstract class S {
   String get sweatInconsistent;
   String get logTrainingWeighIn;
   String get trainingWeighInSaved;
+  String get measuresTitle;
+  String get measuresHint;
+  String get measuresShortHint;
+  String get newMeasure;
+  String get noMeasures;
+  String get measureUnit;
+  String get noUnit;
+  String get addValue;
+  String get valueLabel;
+  String get yes;
+  String get no;
+  String get noValuesYet;
+  String get valueSaved;
+  String get measureCreated;
+  String get measureNeedsName;
+  String get valueNotNumber;
+  String get valueMissing;
+  String measureKind(String kind);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

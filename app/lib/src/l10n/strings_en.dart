@@ -2263,4 +2263,46 @@ final class StringsEn extends S {
   String get logTrainingWeighIn => 'Log training weigh-in';
   @override
   String get trainingWeighInSaved => 'Training weigh-in saved';
+  @override
+  String get measuresTitle => 'Your measures';
+  @override
+  String get measuresHint =>
+      'Track anything the other areas do not cover, such as resting pulse, blood glucose or a daily rating.';
+  @override
+  String get measuresShortHint => 'pulse, glucose, anything';
+  @override
+  String get newMeasure => 'New measure';
+  @override
+  String get noMeasures => 'No measures of your own yet.';
+  @override
+  String get measureUnit => 'Unit';
+  @override
+  String get noUnit => 'No unit (a plain number)';
+  @override
+  String get addValue => 'Add value';
+  @override
+  String get valueLabel => 'Value';
+  @override
+  String get yes => 'Yes';
+  @override
+  String get no => 'No';
+  @override
+  String get noValuesYet => 'Nothing recorded yet.';
+  @override
+  String get valueSaved => 'Saved';
+  @override
+  String get measureCreated => 'Measure created';
+  @override
+  String get measureNeedsName => 'Give the measure a name.';
+  @override
+  String get valueNotNumber => 'Enter a number.';
+  @override
+  String get valueMissing => 'Enter a value.';
+  @override
+  String measureKind(String kind) => switch (kind) {
+    'quantity' => 'Number',
+    'rating' => 'Rating 0–10',
+    'boolean' => 'Yes or no',
+    _ => 'Note',
+  };
 }

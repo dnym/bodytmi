@@ -19,6 +19,7 @@ import 'profile.dart';
 import 'profile_facts.dart';
 import 'sleep.dart';
 import 'csv_import.dart';
+import 'measures.dart';
 import 'widgets.dart';
 
 /// The More tab: the other areas, the lock choice and profile tools.
@@ -67,6 +68,12 @@ final class MoreScreen extends StatelessWidget {
               s.areaDietPlan,
               s.areaDietPlanHint,
               () => openDietPlan(context),
+            ),
+            (
+              Icons.straighten,
+              s.measuresTitle,
+              s.measuresShortHint,
+              () => openMeasures(context),
             ),
           ],
         ),

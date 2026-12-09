@@ -2347,4 +2347,46 @@ final class StringsSv extends S {
   String get logTrainingWeighIn => 'Logga träningsvägning';
   @override
   String get trainingWeighInSaved => 'Träningsvägning sparad';
+  @override
+  String get measuresTitle => 'Egna mått';
+  @override
+  String get measuresHint =>
+      'Följ sådant som de andra delarna inte täcker, till exempel vilopuls, blodsocker eller ett dagligt betyg.';
+  @override
+  String get measuresShortHint => 'puls, blodsocker, allt möjligt';
+  @override
+  String get newMeasure => 'Nytt mått';
+  @override
+  String get noMeasures => 'Inga egna mått ännu.';
+  @override
+  String get measureUnit => 'Enhet';
+  @override
+  String get noUnit => 'Ingen enhet (ett tal)';
+  @override
+  String get addValue => 'Lägg till värde';
+  @override
+  String get valueLabel => 'Värde';
+  @override
+  String get yes => 'Ja';
+  @override
+  String get no => 'Nej';
+  @override
+  String get noValuesYet => 'Inget registrerat ännu.';
+  @override
+  String get valueSaved => 'Sparat';
+  @override
+  String get measureCreated => 'Måttet skapat';
+  @override
+  String get measureNeedsName => 'Ge måttet ett namn.';
+  @override
+  String get valueNotNumber => 'Ange ett tal.';
+  @override
+  String get valueMissing => 'Ange ett värde.';
+  @override
+  String measureKind(String kind) => switch (kind) {
+    'quantity' => 'Tal',
+    'rating' => 'Betyg 0–10',
+    'boolean' => 'Ja eller nej',
+    _ => 'Anteckning',
+  };
 }
