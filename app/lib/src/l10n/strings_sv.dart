@@ -2185,7 +2185,7 @@ final class StringsSv extends S {
   String get deleteFoodUnusedBody =>
       'Det finns inte i dagboken och används inte i något recept, så det tas bort för gott.';
   String foodLoggedBody(int n) =>
-      'Det finns i $n ${n == 1 ? 'dagbokspost' : 'dagboksposter'}. Arkivera det för att dölja det och behålla dagboken, eller ta bort det för gott tillsammans med ${n == 1 ? 'den posten' : 'de posterna'}.';
+      'Det finns i $n ${n == 1 ? 'dagbokspost' : 'dagboksposter'}. Arkivera det för att dölja det och behålla dagboken, ta bort det men behåll det som ätits (${n == 1 ? 'posten blir en snabbregistrering' : 'posterna blir snabbregistreringar'} med dess namn, så ditt tidigare intag förblir detsamma), eller ta bort det för gott tillsammans med ${n == 1 ? 'den posten' : 'de posterna'}. En säkerhetskopia av profilen sparas först.';
   String get deleteWithEntries => 'Ta bort med poster';
   String foodInRecipes(String names) =>
       'Det används i $names och kan bara arkiveras. Ta först bort det ur de recepten om du vill ta bort det.';
@@ -2365,6 +2365,10 @@ final class StringsSv extends S {
   @override
   String get archiveBeforeDeleting =>
       'Arkivera det först om du vill ta bort det med historiken.';
+  @override
+  String get keepWhatWasEaten => 'Ta bort, behåll det som ätits';
+  @override
+  String get whatWasIt => 'Vad var det? (valfritt)';
   @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'En körning' : '$n körningar'} pågår fortfarande. Avsluta ${n == 1 ? 'den' : 'dem'} under Träning först.';

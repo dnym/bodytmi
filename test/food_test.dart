@@ -648,6 +648,65 @@ void foodTests() {
         await archive.delete('milk', confirm: true, withHistory: true);
         check(await store.diaryEntry('e1') == null);
         jsonEqual(await archive.archivedIds(), <String>[]);
+        // Or keep what was eaten: named quick entries with its nutrients.
+        await foods.publish(
+          _base('bread', {
+            'energy': _q('250', 'kcal'),
+            'protein': _q('9', 'g'),
+            'salt': _q('1', 'g'),
+          }),
+          0,
+        );
+        await diary.add({
+          'id': 'e2',
+          'at': '2026-11-17T12:00:00+01:00',
+          'meal': 'lunch',
+          'food': {'id': 'bread'},
+          'amount': _q('80', 'g'),
+        });
+        equal(
+          await code(
+            () => archive.delete(
+              'bread',
+              confirm: true,
+              withHistory: true,
+              keepEaten: true,
+            ),
+          ),
+          'validation',
+        );
+        final kept = await archive.delete(
+          'bread',
+          confirm: true,
+          keepEaten: true,
+        );
+        equal(kept['keptAsQuickEntries'], 1);
+        equal(await code(() => foods.revision('bread')), 'not_found');
+        final quick = (await store.diaryEntry('e2'))!;
+        check(quick.food == null);
+        equal(quick.name, 'bread, 80 g');
+        equal(quick.version, 2);
+        equal(quick.meal, 'lunch');
+        jsonEqual(
+          {
+            for (final e in quick.quick.entries)
+              e.key: '${e.value.enteredValue} ${e.value.enteredUnit.name}',
+          },
+          {'energy': '200 kcal', 'protein': '7.2 g', 'salt': '0.8 g'},
+        );
+        final day = await diary.day('2026-11-17');
+        final row = (day['entries']! as List).single as Map;
+        equal(row['foodName'], 'bread, 80 g');
+        // A food entry cannot carry a name.
+        rejects(
+          () => DiaryEntry.fromJson({
+            'id': 'x',
+            'at': '2026-11-17T12:00:00+01:00',
+            'food': {'id': 'oats', 'revision': 1},
+            'amount': _q('10', 'g'),
+            'name': 'x',
+          }),
+        );
         await StoredTrainingService(store).exportArchive();
       } finally {
         await store.close();

@@ -1626,6 +1626,8 @@ abstract class S {
   String deleteProgramWithHistoryTitle(String name);
   String deleteProgramWithHistoryBody(int runs, int sessions);
   String get archiveBeforeDeleting;
+  String get keepWhatWasEaten;
+  String get whatWasIt;
   String endRunsFirst(int n);
   String get newMeasure;
   String get noMeasures;

@@ -2102,7 +2102,7 @@ final class StringsEn extends S {
   String get deleteFoodUnusedBody =>
       'It is not logged in the diary or used in a recipe, so it is removed for good.';
   String foodLoggedBody(int n) =>
-      'It is logged in $n diary ${n == 1 ? 'entry' : 'entries'}. Archive it to hide it and keep the diary, or delete it for good together with ${n == 1 ? 'that entry' : 'those entries'}.';
+      'It is logged in $n diary ${n == 1 ? 'entry' : 'entries'}. Archive it to hide it and keep the diary, delete it but keep what was eaten (the ${n == 1 ? 'entry becomes a quick entry' : 'entries become quick entries'} named after it, so your past intake stays the same), or delete it for good together with ${n == 1 ? 'that entry' : 'those entries'}. A backup of the profile is saved first.';
   String get deleteWithEntries => 'Delete with entries';
   String foodInRecipes(String names) =>
       'It is used in $names, so it can only be archived. To delete it, take it out of those recipes first.';
@@ -2281,6 +2281,10 @@ final class StringsEn extends S {
   @override
   String get archiveBeforeDeleting =>
       'To delete it with its history, archive it first.';
+  @override
+  String get keepWhatWasEaten => 'Delete, keep what was eaten';
+  @override
+  String get whatWasIt => 'What was it? (optional)';
   @override
   String endRunsFirst(int n) =>
       '${n == 1 ? 'A run of it is' : '$n runs of it are'} still going. End ${n == 1 ? 'it' : 'them'} on the Train tab first.';

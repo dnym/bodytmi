@@ -63,6 +63,7 @@ const _quickNutrients = [
 
 final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
   final amount = TextEditingController();
+  final name = TextEditingController();
   final quick = {
     for (final (id, _) in _quickNutrients) id: TextEditingController(),
   };
@@ -104,6 +105,7 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
       final entered = (a['entered'] ?? a) as Map;
       amount.text = shown(entered['value']);
     }
+    name.text = '${widget.entry['name'] ?? ''}';
     final q = widget.entry['quick'];
     if (q is Map) {
       for (final MapEntry(:key, :value) in quick.entries) {
@@ -116,6 +118,7 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
   @override
   void dispose() {
     amount.dispose();
+    name.dispose();
     for (final c in quick.values) {
       c.dispose();
     }
@@ -141,7 +144,13 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
           ? {'value': value, 'unit': _unit}
           : {'portion': portion, 'count': value};
     } else {
-      final nutrients = <String, Object?>{};
+      // Nutrients the sheet does not show (salt, vitamins...) stay.
+      final nutrients = <String, Object?>{
+        for (final MapEntry(:key, :value)
+            in ((widget.entry['quick'] as Map?) ?? const {}).entries)
+          if (!_quickNutrients.any((n) => n.$1 == key)) '$key': value,
+      };
+      if (name.text.trim() case final n when n.isNotEmpty) entry['name'] = n;
       for (final (id, unit) in _quickNutrients) {
         final text = quick[id]!.text.trim();
         if (text.isEmpty) continue;
@@ -255,6 +264,18 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
               ],
             ),
         ] else ...[
+          TextField(
+            key: const ValueKey('quick-name'),
+            controller: name,
+            maxLength: 200,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              labelText: s.whatWasIt,
+              border: const OutlineInputBorder(),
+              counterText: '',
+            ),
+          ),
+          const SizedBox(height: 8),
           DecimalField(
             controller: quick['energy']!,
             label: s.energy,

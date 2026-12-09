@@ -1,5 +1,6 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 
+import 'food_service.dart';
 import 'training_repository.dart';
 
 /// Diet-record kind marking a food as archived: hidden from food lists and
@@ -74,14 +75,20 @@ final class FoodArchiveService {
       });
 
   /// Deletes every revision of the food. Diary entries logging it need
-  /// [withHistory], which deletes those entries too. A food that a recipe
-  /// uses cannot be deleted; archive it, or change the recipe first.
+  /// [withHistory], which deletes those entries too, or [keepEaten], which
+  /// turns each into a quick entry named after the food with the
+  /// nutrients it gave (those known for all of it), so past intake stays.
+  /// A food that a recipe uses cannot be deleted; archive it, or change
+  /// the recipe first.
   Future<Map<String, Object?>> delete(
     String foodId, {
     required bool confirm,
     bool withHistory = false,
+    bool keepEaten = false,
   }) => repository.transaction(() async {
     if (!confirm) invalid('Deleting a food requires confirm:true.');
+    if (withHistory && keepEaten)
+      invalid('Choose one of withHistory and keepEaten.');
     final u = await usage(foodId);
     final recipes = u['recipes']! as List;
     if (recipes.isNotEmpty)
@@ -90,14 +97,21 @@ final class FoodArchiveService {
         'Food $foodId is used by ${recipes.join(', ')}; archive it instead.',
       );
     final entries = u['diaryEntries']! as int;
-    if (entries > 0 && !withHistory)
+    if (entries > 0 && !withHistory && !keepEaten)
       throw BodyTmiException(
         'conflict',
-        'Food $foodId is logged in $entries diary entries; archive it, or '
-            'delete it with those entries (withHistory:true).',
+        'Food $foodId is logged in $entries diary entries; archive it, '
+            'delete it with those entries (withHistory:true), or keep what '
+            'was eaten as quick entries (keepEaten:true).',
       );
+    final math = FoodMath(await FoodService(repository).lookup());
     for (final e in await repository.diaryEntries()) {
-      if (e.food?.id == foodId) await repository.deleteDiaryEntry(e.id);
+      if (e.food?.id != foodId) continue;
+      if (withHistory) {
+        await repository.deleteDiaryEntry(e.id);
+      } else {
+        await repository.saveDiaryEntry(eatenEntry(e, math));
+      }
     }
     await repository.deleteFood(foodId);
     await repository.deleteDietRecord(foodArchiveKind, foodId);
@@ -109,6 +123,44 @@ final class FoodArchiveService {
         'Other records depend on food $foodId: ${e.message}',
       );
     }
-    return u;
+    return {...u, if (keepEaten) 'keptAsQuickEntries': entries};
+  });
+}
+
+/// [entry] (logging a food) as a quick entry of what it gave: named after
+/// the food (and amount, when a mass or volume), declaring each nutrient
+/// known for all of it in its display unit to three decimals; salt or
+/// sodium derived from the other is left to be derived again. The id,
+/// time, date, meal, notes and import origin stay; the version goes up.
+DiaryEntry eatenEntry(DiaryEntry entry, FoodMath math) {
+  final food = math.lookup(entry.food!).food;
+  final n = entry.nutrition(math);
+  final quick = <String, Object?>{
+    for (final id in n.values.keys)
+      if (n.status(id) == 'known' && (n.derived[id] ?? 0) < n.items)
+        id: {
+          'value': n.display(id)!.round(fractionDigits: 3).toString(),
+          'unit': nutrient(id).unit.name,
+        },
+  };
+  if (quick.isEmpty)
+    throw BodyTmiException(
+      'conflict',
+      'Diary entry ${entry.id} has no nutrient known for all of it; '
+          'delete it, or the food with its entries.',
+    );
+  final name = switch (entry.amount!) {
+    QuantityAmount(:final quantity) =>
+      '${food.name}, ${quantity.enteredValue} ${quantity.enteredUnit.name}',
+    _ => food.name,
+  };
+  final json = {...entry.toJson()}
+    ..remove('food')
+    ..remove('amount');
+  return DiaryEntry.fromJson({
+    ...json,
+    'version': entry.version + 1,
+    'quick': quick,
+    'name': name.length > 200 ? name.substring(0, 200) : name,
   });
 }

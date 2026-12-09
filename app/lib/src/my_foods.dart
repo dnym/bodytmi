@@ -17,6 +17,7 @@ import 'label_photo.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
+import 'removal.dart' show backupBeforeDelete;
 import 'widgets.dart';
 
 /// Opens My foods & recipes (from the Food tab).
@@ -212,19 +213,54 @@ final class MyFoodsScreen extends StatelessWidget {
       }
       return;
     }
-    final choice = await askArchiveOrDelete(
-      context,
-      title: s.deleteFoodTitle(name),
-      body: s.foodLoggedBody(entries),
-      deleteLabel: s.deleteWithEntries,
-      canArchive: !archived,
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(s.deleteFoodTitle(name)),
+        content: Text(s.foodLoggedBody(entries)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.cancel),
+          ),
+          if (!archived)
+            TextButton(
+              onPressed: () => Navigator.pop(context, 'archive'),
+              child: Text(s.archiveWorkout),
+            ),
+          FilledButton.tonal(
+            key: const ValueKey('keep-eaten'),
+            onPressed: () => Navigator.pop(context, 'keep'),
+            child: Text(s.keepWhatWasEaten),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.error,
+              foregroundColor: Theme.of(context).colorScheme.onError,
+            ),
+            onPressed: () => Navigator.pop(context, 'delete'),
+            child: Text(s.deleteWithEntries),
+          ),
+        ],
+      ),
     );
     if (!context.mounted || choice == null) return;
-    if (choice == ArchiveOrDelete.archive) return archive();
+    if (choice == 'archive') return archive();
+    final profile = ProfileScope.of(context);
+    try {
+      await backupBeforeDelete(profile);
+    } on BodyTmiException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!context.mounted) return;
     await _write(context, 'food delete', {
       'foodId': f['id'],
       'confirm': true,
-      'withHistory': true,
+      if (choice == 'keep') 'keepEaten': true else 'withHistory': true,
     });
   }
 

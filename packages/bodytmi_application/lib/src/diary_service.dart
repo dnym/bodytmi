@@ -161,7 +161,10 @@ final class DiaryService {
       total += n;
       rows.add({
         'entry': e.toJson(),
-        if (e.food != null) 'foodName': math.lookup(e.food!).food.name,
+        if (e.food != null)
+          'foodName': math.lookup(e.food!).food.name
+        else if (e.name != null)
+          'foodName': e.name,
         'nutrition': n.toJson(ids: nutrients, all: all),
       });
     }

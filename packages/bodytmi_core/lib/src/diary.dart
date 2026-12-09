@@ -49,7 +49,7 @@ String formatDayStart(int minutes) =>
     '${(minutes % 60).toString().padLeft(2, '0')}';
 
 /// One diary entry: a pinned food revision and amount, or a quick entry of
-/// nutrients without a food. Entries are edited in place (content version)
+/// nutrients without a food, optionally named (what was eaten). Entries are edited in place (content version)
 /// without an audit trail.
 final class DiaryEntry {
   DiaryEntry._({
@@ -62,6 +62,7 @@ final class DiaryEntry {
     required this.food,
     required this.amount,
     required this.quick,
+    required this.name,
     required this.origin,
   });
 
@@ -82,6 +83,7 @@ final class DiaryEntry {
       'food',
       'amount',
       'quick',
+      'name',
       'import',
     });
     final at = j['at'];
@@ -107,6 +109,13 @@ final class DiaryEntry {
       invalid('A diary entry has exactly one of food and quick.');
     if (hasFood != j.containsKey('amount'))
       invalid('A food entry has an amount; a quick entry has none.');
+    final name = j['name'];
+    if (name != null &&
+        (hasFood ||
+            name is! String ||
+            name.trim().isEmpty ||
+            name.length > 200))
+      invalid('Only a quick entry has a name, of at most 200 characters.');
     Map<String, Quantity> quick = const {};
     if (!hasFood) {
       final q = jsonObject(j['quick'], 'quick');
@@ -130,6 +139,7 @@ final class DiaryEntry {
       food: hasFood ? foodRefFromJson(j['food'], 'food') : null,
       amount: hasFood ? FoodAmount.fromJson(j['amount'], 'amount') : null,
       quick: Map.unmodifiable(quick),
+      name: name as String?,
       origin: j['import'] == null ? null : importOriginFromJson(j['import']),
     );
   }
@@ -143,6 +153,9 @@ final class DiaryEntry {
   final FoodRef? food;
   final FoodAmount? amount;
   final Map<String, Quantity> quick;
+
+  /// What a quick entry was, when given.
+  final String? name;
 
   /// Set when a `bodytmi-diary-import/1` document wrote this entry.
   final ImportOrigin? origin;
@@ -161,6 +174,7 @@ final class DiaryEntry {
       'amount': amount!.toJson(),
     } else
       'quick': {for (final e in quick.entries) e.key: e.value.toJson()},
+    if (name != null) 'name': name,
     if (origin != null) 'import': importOriginToJson(origin!),
   };
 

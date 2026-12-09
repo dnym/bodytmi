@@ -446,6 +446,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
     for (final id in ['energy', 'protein', 'carbohydrate', 'fat'])
       id: TextEditingController(),
   };
+  final name = TextEditingController();
   late DateTime? day = widget.day;
   late DateTime at = day == null ? widget.now : onDay(day!, widget.now);
   late String meal = mealFor(widget.now);
@@ -456,6 +457,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
     for (final c in fields.values) {
       c.dispose();
     }
+    name.dispose();
     super.dispose();
   }
 
@@ -494,6 +496,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
               if (day != null) 'date': isoDate(day!),
               'meal': meal,
               'quick': quick,
+              if (name.text.trim() case final n when n.isNotEmpty) 'name': n,
             },
           }),
         );
@@ -524,6 +527,18 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
           ],
         ),
         Muted(s.macroHint),
+        const SizedBox(height: 8),
+        TextField(
+          key: const ValueKey('quick-name'),
+          controller: name,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: InputDecoration(
+            labelText: s.whatWasIt,
+            border: const OutlineInputBorder(),
+            counterText: '',
+          ),
+        ),
         const SizedBox(height: 8),
         MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
         DayRow(
