@@ -5,6 +5,8 @@ import 'package:bodytmi_storage/bodytmi_storage.dart';
 /// Goals, routines, today, trials and saved reviews (stage 6).
 const planningCommandNames = [
   'metric evaluate',
+  'series list',
+  'series get',
   'goal save',
   'goal show',
   'goal list',
@@ -33,6 +35,8 @@ Future<Map<String, Object?>> executePlanning(
 ) async {
   final fields = switch (command) {
     'metric evaluate' => {'metric', 'from', 'until'},
+    'series list' => {'source'},
+    'series get' => {'name', 'from', 'until'},
     'goal save' => {'goal', 'expectedVersion'},
     'goal show' || 'trial show' || 'trial report' => {'id'},
     'goal list' ||
@@ -86,6 +90,29 @@ Future<Map<String, Object?>> executePlanning(
               },
           ],
         });
+      case 'series list':
+        final source = request['source'];
+        if (source != null && source is! String)
+          invalid('source is a string when given.');
+        final entries = await SeriesRegistry(
+          store,
+        ).catalog(source: source as String?);
+        return ok({
+          'policy': seriesCatalogPolicy,
+          'count': entries.length,
+          'series': [
+            for (final (spec, coverage) in entries)
+              {...spec.toJson(), 'coverage': coverage.toJson()},
+          ],
+        });
+      case 'series get':
+        return ok(
+          await SeriesRegistry(store).series(
+            requiredString(request, 'name'),
+            checkDate(request['from'], 'from'),
+            checkDate(request['until'], 'until'),
+          ),
+        );
       case 'goal save':
         return ok(
           (await planning.saveGoal(
