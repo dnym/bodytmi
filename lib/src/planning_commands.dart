@@ -8,6 +8,7 @@ const planningCommandNames = [
   'series list',
   'series get',
   'series stats',
+  'inventory show',
   'digest period',
   'digest day',
   'digest changes',
@@ -41,6 +42,7 @@ Future<Map<String, Object?>> executePlanning(
     'metric evaluate' => {'metric', 'from', 'until'},
     'series list' => {'source'},
     'series get' => {'name', 'from', 'until'},
+    'inventory show' => {'date'},
     'digest period' => {'from', 'until', 'baseline'},
     'digest day' => {'date', 'usualDays'},
     'digest changes' => {'from', 'until', 'baseline', 'minKnown', 'limit'},
@@ -154,6 +156,14 @@ Future<Map<String, Object?>> executePlanning(
             baselineUntil: baseline == null
                 ? null
                 : checkDate(baseline['until'], 'baseline until'),
+          ),
+        );
+      case 'inventory show':
+        return ok(
+          await Inventory(store).show(
+            date: request['date'] == null
+                ? null
+                : checkDate(request['date'], 'date'),
           ),
         );
       case 'digest day':
