@@ -1,0 +1,334 @@
+import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'format.dart';
+import 'l10n/strings.dart';
+import 'profile.dart';
+import 'quick_entry.dart';
+import 'session.dart' show parseDecimal;
+import 'widgets.dart';
+
+/// The user's cups and one day's drinks, read through `water cups` and
+/// `water day`.
+typedef WaterData = ({
+  int revision,
+  List<Map<String, Object?>> cups,
+  String? totalMilliliters,
+  List<Map<String, Object?>> drinks,
+});
+
+Future<WaterData> loadWater(ProfileClient p, String date) async {
+  final cups = await p.call<Map<String, Object?>>('water cups', {});
+  final day = await p.call<Map<String, Object?>>('water day', {'date': date});
+  return (
+    revision: cups['revision']! as int,
+    cups: [for (final c in cups['cups']! as List) c as Map<String, Object?>],
+    totalMilliliters: day['totalMilliliters'] as String?,
+    drinks: [for (final d in day['drinks']! as List) d as Map<String, Object?>],
+  );
+}
+
+/// A volume as entered (`250 ml`, `3 dl`).
+String enteredVolume(Fmt f, Object? volume) {
+  final entered = (volume as Map)['entered'] as Map? ?? volume;
+  return '${f.number(entered['value'], digits: 2)} ${entered['unit']}';
+}
+
+/// Millilitres as `750 ml`, or litres from one litre up (`1.25 l`).
+String waterTotal(Fmt f, String milliliters) {
+  final ml = double.parse(milliliters);
+  return ml >= 1000
+      ? '${f.number(ml / 1000, digits: 2)} l'
+      : '${f.number(ml, digits: 0)} ml';
+}
+
+/// Water for one day: the day's total and a button per cup. A tap logs
+/// that cup; a long press removes the day's last drink. Shown on Today and
+/// on the Food tab (for the day shown there).
+final class WaterCard extends StatelessWidget {
+  const WaterCard({super.key, required this.day, this.clock});
+
+  /// The local day the drinks belong to.
+  final DateTime day;
+
+  /// Now, for tests; drinks on today are logged at this time, drinks on an
+  /// earlier day at noon.
+  final DateTime? clock;
+
+  @override
+  Widget build(BuildContext context) => ProfileLoader<WaterData>(
+    load: (p) => loadWater(p, isoDate(day)),
+    builder: (context, data) => _WaterBody(day: day, clock: clock, data: data),
+  );
+}
+
+final class _WaterBody extends StatefulWidget {
+  const _WaterBody({
+    required this.day,
+    required this.clock,
+    required this.data,
+  });
+  final DateTime day;
+  final DateTime? clock;
+  final WaterData data;
+
+  @override
+  State<_WaterBody> createState() => _WaterBodyState();
+}
+
+final class _WaterBodyState extends State<_WaterBody> {
+  bool busy = false;
+
+  DateTime get _at {
+    final now = widget.clock ?? DateTime.now();
+    final d = widget.day;
+    return now.year == d.year && now.month == d.month && now.day == d.day
+        ? now
+        : DateTime(d.year, d.month, d.day, 12);
+  }
+
+  Future<void> _run(
+    Future<void> Function(ProfileClient p) action,
+    String done,
+  ) async {
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => busy = true);
+    try {
+      await action(profile);
+      messenger.showSnackBar(
+        SnackBar(content: Text(done), duration: const Duration(seconds: 2)),
+      );
+    } on BodyTmiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void _drink(Map<String, Object?> cup) {
+    final f = Fmt.of(context);
+    final at = _at;
+    _run(
+      (p) => p.write('water drink', {
+        'id': 'water-${stamp(at)}-${DateTime.now().microsecondsSinceEpoch}',
+        'at': isoInstant(at),
+        'volume': cup['volume'],
+      }),
+      f.s.waterLogged('${cup['name']} ${enteredVolume(f, cup['volume'])}'),
+    );
+  }
+
+  void _undo() {
+    final s = S.of(context);
+    final last = widget.data.drinks.lastOrNull;
+    if (last == null) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(s.noDrinkToUndo)));
+      return;
+    }
+    _run(
+      (p) => p.write('observation delete', {
+        'id': last['id'],
+        'expectedVersion': last['contentVersion'],
+        'confirm': true,
+      }),
+      s.waterUndone,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Fmt.of(context);
+    final s = f.s;
+    final data = widget.data;
+    return SectionCard(
+      title: s.water,
+      trailing: IconButton(
+        key: const ValueKey('edit-cups'),
+        tooltip: s.editCups,
+        visualDensity: VisualDensity.compact,
+        onPressed: () => showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          builder: (_) => CupsSheet(revision: data.revision, cups: data.cups),
+        ),
+        icon: const Icon(Icons.edit_outlined),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (data.totalMilliliters case final total?)
+            Row(
+              children: [
+                Expanded(child: BigFigure(waterTotal(f, total))),
+                Muted(s.drinkCount(data.drinks.length)),
+              ],
+            )
+          else
+            EmptyNote(s.noWaterYet),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final cup in data.cups)
+                FilledButton.tonalIcon(
+                  key: ValueKey('cup-${cup['name']}'),
+                  onPressed: busy ? null : () => _drink(cup),
+                  onLongPress: busy ? null : _undo,
+                  icon: const Icon(Icons.local_drink_outlined, size: 18),
+                  label: Text(
+                    '${cup['name']} · ${enteredVolume(f, cup['volume'])}',
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Muted(s.waterUndoHint),
+        ],
+      ),
+    );
+  }
+}
+
+/// Edits the cup buttons: names and volumes in ml, in button order.
+final class CupsSheet extends StatefulWidget {
+  const CupsSheet({super.key, required this.revision, required this.cups});
+  final int revision;
+  final List<Map<String, Object?>> cups;
+
+  @override
+  State<CupsSheet> createState() => _CupsSheetState();
+}
+
+final class _CupsSheetState extends State<CupsSheet> {
+  late final rows = [
+    for (final c in widget.cups)
+      (
+        name: TextEditingController(text: '${c['name']}'),
+        ml: TextEditingController(text: _ml(c['volume'])),
+      ),
+  ];
+  String? problem;
+  bool busy = false;
+
+  static String _ml(Object? volume) {
+    final litres = double.parse('${(volume as Map)['value']}');
+    final ml = litres * 1000;
+    return ml == ml.roundToDouble() ? '${ml.round()}' : '$ml';
+  }
+
+  @override
+  void dispose() {
+    for (final r in rows) {
+      r.name.dispose();
+      r.ml.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final f = Fmt.of(context);
+    final s = f.s;
+    final cups = <Map<String, Object?>>[];
+    for (final r in rows) {
+      final name = r.name.text.trim();
+      final ml = parseDecimal(f.locale, r.ml.text.trim());
+      if (name.isEmpty || ml == null) {
+        setState(() => problem = s.cupVolumeHint);
+        return;
+      }
+      cups.add({
+        'name': name,
+        'volume': {'value': ml, 'unit': 'ml'},
+      });
+    }
+    final profile = ProfileScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => busy = true);
+    try {
+      await profile.write('water set-cups', {
+        'cups': cups,
+        'expectedRevision': widget.revision,
+      });
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(content: Text(s.cupsSaved)));
+    } on BodyTmiException catch (e) {
+      setState(() {
+        busy = false;
+        problem = e.message;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.editCups,
+      action: s.save,
+      onAction: busy ? null : _save,
+      children: [
+        for (final (i, r) in rows.indexed)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: TextField(
+                    key: ValueKey('cup-name-$i'),
+                    controller: r.name,
+                    decoration: InputDecoration(
+                      labelText: s.name,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                flex: 2,
+                child: DecimalField(
+                  key: ValueKey('cup-ml-$i'),
+                  controller: r.ml,
+                  label: 'ml',
+                  suffix: 'ml',
+                ),
+              ),
+              IconButton(
+                tooltip: s.remove,
+                onPressed: rows.length == 1
+                    ? null
+                    : () => setState(() => rows.removeAt(i)),
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+            ],
+          ),
+        if (rows.length < 12)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('add-cup'),
+              onPressed: () => setState(
+                () => rows.add((
+                  name: TextEditingController(),
+                  ml: TextEditingController(),
+                )),
+              ),
+              icon: const Icon(Icons.add),
+              label: Text(s.addCup),
+            ),
+          ),
+        if (problem != null)
+          Text(
+            problem!,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+      ],
+    );
+  }
+}

@@ -456,6 +456,24 @@ const _builtIns = <Map<String, Object?>>[
     'summaries': ['mean', 'sum', 'min', 'max', 'last', 'count'],
     'resolution': {'policy': 'latest'},
   },
+  {
+    'id': 'water-intake',
+    'name': 'Water intake',
+    'notes':
+        'Water drunk, one observation per drink; a day\'s intake is the sum. '
+        'A day without entries is unknown, not zero.',
+    'labels': {
+      'sv': {
+        'name': 'Vattenintag',
+        'aliases': ['Vatten'],
+      },
+    },
+    'kind': 'quantity',
+    'dimension': 'volume',
+    'unit': 'ml',
+    'summaries': ['sum', 'mean', 'min', 'max', 'last', 'count'],
+    'resolution': {'policy': 'latest'},
+  },
   // Journal (stage 5). Self-ratings on plain 0–10 scales, not validated
   // questionnaires (those need wording and licence checked per instrument).
   {

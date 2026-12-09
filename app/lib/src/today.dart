@@ -8,6 +8,7 @@ import 'practice.dart' show openPractices;
 import 'profile.dart';
 import 'theme.dart';
 import 'train.dart' show openRunSession;
+import 'water.dart';
 import 'widgets.dart';
 
 /// Everything the Today screen shows, read through the JSON commands.
@@ -309,6 +310,7 @@ final class _TodayScreenState extends State<TodayScreen> {
               ),
         child: FoodSummary(diary: d.diary, energy: energy),
       ),
+      WaterCard(day: d.now, clock: widget.clock),
       SectionCard(
         title: s.nextWorkout,
         onOpen: tab(1),

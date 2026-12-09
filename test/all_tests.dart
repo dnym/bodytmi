@@ -123,6 +123,7 @@ import 'stage4_acceptance_test.dart';
 import 'sleep_test.dart';
 import 'stage5_acceptance_test.dart';
 import 'practice_test.dart';
+import 'water_test.dart';
 import 'stage6_acceptance_test.dart';
 import 'planning_test.dart';
 import 'food_test.dart';
@@ -243,6 +244,7 @@ Future<void> main() async {
   sleepTests();
   stage5AcceptanceTests();
   practiceTests();
+  waterTests();
   stage6AcceptanceTests();
   planningTests();
   foodTests();

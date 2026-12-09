@@ -40,6 +40,7 @@ export 'src/progression_preset.dart';
 export 'src/blueprint.dart';
 export 'src/catalog_import.dart';
 export 'src/measure.dart';
+export 'src/water.dart';
 export 'src/observation.dart';
 export 'src/observation_import.dart';
 export 'src/csv_import.dart';

@@ -2286,4 +2286,28 @@ final class StringsSv extends S {
   String get goalLineNote =>
       'Streckad linje: dagens mål; ljusare staplar nådde inte dagens mål.';
   String get stepGoalReached => 'Målet nått';
+  @override
+  String get water => 'Vatten';
+  @override
+  String get noWaterYet => 'Inget vatten loggat ännu';
+  @override
+  String get waterUndoHint =>
+      'Tryck på en kopp för att logga den; håll inne för att ångra senaste.';
+  @override
+  String waterLogged(String cup) => 'Loggade $cup';
+  @override
+  String get waterUndone => 'Tog bort senaste drycken';
+  @override
+  String get noDrinkToUndo => 'Inget att ångra den här dagen';
+  @override
+  String get editCups => 'Ändra koppar';
+  @override
+  String get addCup => 'Lägg till kopp';
+  @override
+  String get cupsSaved => 'Kopparna sparade';
+  @override
+  String get cupVolumeHint =>
+      'Varje kopp behöver ett namn och en volym över 0 och högst 5 000 ml.';
+  @override
+  String drinkCount(int count) => plural(count, '1 dryck', '$count drycker');
 }

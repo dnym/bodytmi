@@ -1594,6 +1594,17 @@ abstract class S {
   String stepGoalMet(int met, int days);
   String get goalLineNote;
   String get stepGoalReached;
+  String get water;
+  String get noWaterYet;
+  String get waterUndoHint;
+  String waterLogged(String cup);
+  String get waterUndone;
+  String get noDrinkToUndo;
+  String get editCups;
+  String get addCup;
+  String get cupsSaved;
+  String get cupVolumeHint;
+  String drinkCount(int count);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -10,6 +10,7 @@ import 'sleep_service.dart';
 import 'plan_service.dart';
 import 'review_service.dart';
 import 'training_max_service.dart';
+import 'water_service.dart';
 import 'workout_archive_service.dart';
 
 /// Record kinds of the energy and diet domain and how each is decoded.
@@ -60,6 +61,7 @@ final Map<String, _Decoder> _decoders = {
   sleepScheduleKind: (s) =>
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,
+  waterCupsKind: decodeWaterCups,
   workoutArchiveKind: decodeWorkoutArchive,
   foodArchiveKind: decodeFoodArchive,
   for (final kind in removableCatalogKinds)

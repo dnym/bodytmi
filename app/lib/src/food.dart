@@ -8,6 +8,7 @@ import 'my_foods.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show MealChips, stamp;
 import 'today.dart' show FoodSummary;
+import 'water.dart';
 import 'widgets.dart';
 
 /// A meal copied in the Food tab, kept while the app runs, to paste into
@@ -235,6 +236,11 @@ final class _FoodScreenState extends State<FoodScreen> {
                           'energy',
                         ]) as Map<String, Object?>?,
                       ),
+                    ),
+                    WaterCard(
+                      key: ValueKey('water-${isoDate(_day)}'),
+                      day: _day,
+                      clock: widget.clock,
                     ),
                     if (copiedMeal.value case final copied?)
                       Card(

@@ -34,6 +34,10 @@ const dailyCommandNames = [
   'activity import-validate',
   'activity import-preview',
   'activity import-apply',
+  'water cups',
+  'water set-cups',
+  'water drink',
+  'water day',
 ];
 
 Future<Map<String, Object?>> executeDaily(
@@ -91,6 +95,10 @@ Future<Map<String, Object?>> executeDaily(
     'activity import-validate' => {'document'},
     'activity import-preview' => {'document'},
     'activity import-apply' => {'document', 'onChanged', 'confirm'},
+    'water cups' => <String>{},
+    'water set-cups' => {'cups', 'expectedRevision'},
+    'water drink' => {'id', 'at', 'volume'},
+    'water day' => {'date'},
     _ => invalid('Unknown command.'),
   };
   checkKeys(request, {
@@ -369,6 +377,28 @@ Future<Map<String, Object?>> executeDaily(
             onChanged: (request['onChanged'] ?? 'reject') as String,
             confirm: request['confirm'] == true,
           ),
+        );
+      case 'water cups':
+        return ok(await WaterService(store).cups());
+      case 'water set-cups':
+        return ok(
+          (await WaterService(store).setCups(
+            parseWaterCups(request['cups']),
+            integer('expectedRevision', min: 0),
+          )).toJson(),
+        );
+      case 'water drink':
+        parseInstant(request['at'], 'at');
+        return ok(
+          (await WaterService(store).drink(
+            id: identifier(request, 'id'),
+            at: requiredString(request, 'at'),
+            volume: Quantity.fromJson(request['volume']),
+          )).toJson(),
+        );
+      case 'water day':
+        return ok(
+          await WaterService(store).day(checkDate(request['date'], 'date')),
         );
     }
     invalid('Unknown command.');

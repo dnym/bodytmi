@@ -2202,4 +2202,28 @@ final class StringsEn extends S {
   String get goalLineNote =>
       'Dashed line: today’s goal; faded bars fell short of their day’s goal.';
   String get stepGoalReached => 'Goal reached';
+  @override
+  String get water => 'Water';
+  @override
+  String get noWaterYet => 'No water logged yet';
+  @override
+  String get waterUndoHint =>
+      'Tap a cup to log it; long press to undo the last drink.';
+  @override
+  String waterLogged(String cup) => 'Logged $cup';
+  @override
+  String get waterUndone => 'Removed the last drink';
+  @override
+  String get noDrinkToUndo => 'Nothing to undo on this day';
+  @override
+  String get editCups => 'Edit cups';
+  @override
+  String get addCup => 'Add cup';
+  @override
+  String get cupsSaved => 'Cups saved';
+  @override
+  String get cupVolumeHint =>
+      'Each cup needs a name and a volume above 0 and at most 5,000 ml.';
+  @override
+  String drinkCount(int count) => plural(count, '1 drink', '$count drinks');
 }

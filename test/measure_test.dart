@@ -113,6 +113,7 @@ void measureTests() {
       'circumference',
       'skinfold',
       'steps',
+      'water-intake',
       'symptom',
       'pain',
       'illness',
@@ -130,6 +131,8 @@ void measureTests() {
     check(byId('steps').summaries.contains('sum'));
     equal(byId('steps').dimension, Dimension.steps);
     check(!byId('body-mass').summaries.contains('sum'), 'mass never sums');
+    check(byId('water-intake').summaries.contains('sum'));
+    equal(byId('water-intake').dimension, Dimension.volume);
   });
 
   test('CLI measure validate and builtins', () async {
