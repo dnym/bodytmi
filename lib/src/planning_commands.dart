@@ -9,6 +9,8 @@ const planningCommandNames = [
   'series get',
   'series stats',
   'digest period',
+  'digest day',
+  'digest changes',
   'goal save',
   'goal show',
   'goal list',
@@ -40,6 +42,8 @@ Future<Map<String, Object?>> executePlanning(
     'series list' => {'source'},
     'series get' => {'name', 'from', 'until'},
     'digest period' => {'from', 'until', 'baseline'},
+    'digest day' => {'date', 'usualDays'},
+    'digest changes' => {'from', 'until', 'baseline', 'minKnown', 'limit'},
     'series stats' => {
       'name',
       'from',
@@ -150,6 +154,34 @@ Future<Map<String, Object?>> executePlanning(
             baselineUntil: baseline == null
                 ? null
                 : checkDate(baseline['until'], 'baseline until'),
+          ),
+        );
+      case 'digest day':
+        return ok(
+          await PeriodDigest(store).day(
+            checkDate(request['date'], 'date'),
+            usualDays: request.containsKey('usualDays')
+                ? integer('usualDays')
+                : 28,
+          ),
+        );
+      case 'digest changes':
+        final baseline = request['baseline'] == null
+            ? null
+            : jsonObject(request['baseline'], 'baseline');
+        if (baseline != null) checkKeys(baseline, {'from', 'until'});
+        return ok(
+          await PeriodDigest(store).changes(
+            checkDate(request['from'], 'from'),
+            checkDate(request['until'], 'until'),
+            baselineFrom: baseline == null
+                ? null
+                : checkDate(baseline['from'], 'baseline from'),
+            baselineUntil: baseline == null
+                ? null
+                : checkDate(baseline['until'], 'baseline until'),
+            minKnown: request.containsKey('minKnown') ? integer('minKnown') : 3,
+            limit: request.containsKey('limit') ? integer('limit') : 10,
           ),
         );
       case 'series stats':
