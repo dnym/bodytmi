@@ -342,4 +342,3 @@ String _shiftDays(String at, int days) {
     offset,
   );
 }
-
