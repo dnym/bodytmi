@@ -1642,6 +1642,8 @@ abstract class S {
   String get musclesNotSet;
   String get chooseMainMuscle;
   String get musclesSaved;
+  String get fluidLossOverLimit;
+  String get fluidLossWithinLimit;
   String setMusclesFor(String name);
   String muscleGroup(String id);
   String get whatWasIt;

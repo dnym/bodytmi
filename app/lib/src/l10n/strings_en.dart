@@ -2317,6 +2317,12 @@ final class StringsEn extends S {
   @override
   String get musclesSaved => 'Muscles saved';
   @override
+  String get fluidLossOverLimit =>
+      'You lost more than 2 % of your body mass. The American College of Sports Medicine advises drinking during exercise to prevent losses above 2 %, and replacing the deficit afterwards.';
+  @override
+  String get fluidLossWithinLimit =>
+      'Within the American College of Sports Medicine aim of losing no more than 2 % of body mass during exercise.';
+  @override
   String setMusclesFor(String name) => 'Set muscles: $name';
   @override
   String muscleGroup(String id) => switch (id) {

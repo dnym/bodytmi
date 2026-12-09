@@ -446,7 +446,16 @@ final class SweatRateCard extends StatelessWidget {
                 f.clock(at(rate, ['after', 'observedAt'])),
               ),
             ),
-            if (rate['consistent'] == false) Muted(s.sweatInconsistent),
+            if (rate['consistent'] == false)
+              Muted(s.sweatInconsistent)
+            else if (at(rate, ['guidance', 'exceeded']) == true)
+              Text(
+                s.fluidLossOverLimit,
+                key: const ValueKey('fluid-loss-over'),
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              )
+            else
+              Muted(s.fluidLossWithinLimit),
             Muted(s.sweatEstimateNote),
             button,
           ],

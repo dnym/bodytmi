@@ -231,6 +231,20 @@ void waterTests() {
     equal(r['massChangePercent'], '-1');
     equal(r['minutes'], '90');
     equal(r['consistent'], true);
+    equal((r['guidance']! as Map)['exceeded'], false);
+    equal((r['guidance']! as Map)['limitPercent'], '2');
+    // 2.5 % lost exceeds the 2 % aim; exactly 2 % does not.
+    Map<String, Object?> lost(String after) =>
+        estimateSweatRate(
+              before: Quantity('80', 'kg'),
+              after: Quantity(after, 'kg'),
+              beforeAt: DateTime.utc(2026, 12, 9, 16),
+              afterAt: DateTime.utc(2026, 12, 9, 18),
+              fluid: Quantity('0', 'ml'),
+            )['guidance']!
+            as Map<String, Object?>;
+    equal(lost('78')['exceeded'], true);
+    equal(lost('78.4')['exceeded'], false);
     final odd = estimateSweatRate(
       before: Quantity('80', 'kg'),
       after: Quantity('81', 'kg'),

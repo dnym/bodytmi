@@ -69,6 +69,9 @@ void main() {
       );
       await waitFor(tester, find.textContaining('per hour'));
       expect(find.textContaining('−1 kg'), findsOneWidget);
+      // 1.25 % lost: within the ACSM 2 % aim.
+      expect(find.textContaining('no more than 2 %'), findsOneWidget);
+      expect(find.byKey(const ValueKey('fluid-loss-over')), findsNothing);
 
       await tester.pageBack();
       await settle();

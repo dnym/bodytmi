@@ -124,11 +124,25 @@ Map<String, Object?> waterReference(String? sex, int? age) {
 
 const sweatRatePolicy = 'bodytmi-sweat-rate/1';
 
+/// ACSM: "The goal of drinking during exercise is to prevent excessive
+/// (>2% body weight loss from water deficit) dehydration" (abstract,
+/// checked 2026-12-09 via Europe PMC).
+const fluidLossLimitPercent = 2;
+const fluidLossGuidance = {
+  'limitPercent': '$fluidLossLimitPercent',
+  'source':
+      'American College of Sports Medicine position stand: Exercise and '
+      'fluid replacement (Sawka et al., Med Sci Sports Exerc 2007;'
+      '39(2):377-390, doi:10.1249/mss.0b013e31802ca597)',
+};
+
 /// Sweat loss between two weigh-ins: the drop in body mass plus fluid drunk
 /// minus urine passed, 1 kg counted as 1 l, per hour of the time between
 /// the weigh-ins. Respiratory and metabolic mass losses are ignored, so it
 /// is an estimate. The body-mass change is also given as a percentage of
-/// the first weigh-in (negative is a loss).
+/// the first weigh-in (negative is a loss), and compared with the ACSM
+/// position stand's aim for drinking during exercise: to prevent a body
+/// mass loss from water deficit of more than 2 % ([fluidLossGuidance]).
 Map<String, Object?> estimateSweatRate({
   required Quantity before,
   required Quantity after,
@@ -174,6 +188,14 @@ Map<String, Object?> estimateSweatRate({
     // More drunk than lost plus a mass gain gives a negative "loss": the
     // inputs do not add up (a missed drink, or urine not entered).
     'consistent': litres.compareTo(Fraction.zero) >= 0,
+    'guidance': {
+      ...fluidLossGuidance,
+      'exceeded':
+          (drop * Fraction.integer(100) / b).compareTo(
+            Fraction.integer(fluidLossLimitPercent),
+          ) >
+          0,
+    },
     'assumptions': [
       '1 kg of body-mass change counts as 1 l of sweat.',
       'Respiratory and metabolic mass losses are ignored.',
