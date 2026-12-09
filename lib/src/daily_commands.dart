@@ -58,6 +58,7 @@ Future<Map<String, Object?>> executeDaily(
       'before',
       'trackId',
       'durationSeconds',
+      'openEnded',
     },
     'practice box-breathing' => {
       'id',
@@ -238,6 +239,11 @@ Future<Map<String, Object?>> executeDaily(
               ? null
               : identifier(request, 'trackId'),
           durationSeconds: optionalInt('durationSeconds'),
+          openEnded: switch (request['openEnded']) {
+            null => false,
+            final bool b => b,
+            _ => invalid('openEnded is a boolean.'),
+          },
         );
         return ok({
           ...started.session.toJson(),

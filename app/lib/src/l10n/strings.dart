@@ -1622,6 +1622,7 @@ abstract class S {
   String get measuresTitle;
   String get measuresHint;
   String get measuresShortHint;
+  String get openEndedSession;
   String get newMeasure;
   String get noMeasures;
   String get measureUnit;

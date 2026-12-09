@@ -161,6 +161,12 @@ final class _MeditationCard extends StatelessWidget {
                     child: Text(presetLabel(p)),
                   ),
                 ),
+              FilledButton.tonalIcon(
+                key: const ValueKey('open-ended'),
+                onPressed: () => _start(context, openEnded: true),
+                icon: const Icon(Icons.all_inclusive, size: 18),
+                label: Text(s.openEndedSession),
+              ),
               OutlinedButton(
                 key: const ValueKey('add-preset'),
                 onPressed: () => _addPreset(context),
@@ -256,11 +262,13 @@ final class _MeditationCard extends StatelessWidget {
     BuildContext context, {
     int? durationSeconds,
     String? trackId,
+    bool openEnded = false,
   }) => _PracticeCard._startFor(
     context,
     revision,
     durationSeconds: durationSeconds,
     trackId: trackId,
+    openEnded: openEnded,
     autoStart: true,
   );
 

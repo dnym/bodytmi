@@ -186,6 +186,24 @@ void main() {
       await realTime(300);
       expect((await sessions()).last['status'], 'confirmed');
 
+      // Open-ended: the clock counts up until ended, so no end gong.
+      audio.calls.clear();
+      await realTime(600);
+      await tester.tap(find.byKey(const ValueKey('open-ended')));
+      await waitFor(tester, find.text('End now'));
+      await realTime(1500);
+      s = (await sessions()).last;
+      expect(s['openEnded'], isTrue);
+      expect(s['durationSeconds'], isNull);
+      expect(audio.calls, contains('play bell bell.ogg 0'));
+      await tester.tap(find.text('End now'));
+      await waitFor(tester, find.text('Done'));
+      expect(audio.calls.where((c) => c.contains('gong')), isEmpty);
+      await tester.tap(find.textContaining('Save '));
+      await waitFor(tester, find.text('25:32'));
+      await realTime(300);
+      expect((await sessions()).last['status'], 'confirmed');
+
       // A guided track plays with the clock and pauses with it; no bells.
       audio.calls.clear();
       await realTime(600);

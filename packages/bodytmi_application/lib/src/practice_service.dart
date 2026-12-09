@@ -102,7 +102,10 @@ final class PracticeService {
     Object? before,
     String? trackId,
     int? durationSeconds,
+    bool openEnded = false,
   }) => repository.transaction(() async {
+    if (openEnded && durationSeconds != null)
+      invalid('An open-ended session has no durationSeconds.');
     if (id.length > 80) invalid('A practice session id is at most 80.');
     final p = await this.revision(practiceId, revision);
     final ratings = p.practice.checkRatings(before, 'before');
@@ -122,6 +125,7 @@ final class PracticeService {
       if (ratings.isNotEmpty) 'before': ratings,
       'trackId': ?trackId,
       'durationSeconds': ?durationSeconds,
+      if (openEnded) 'openEnded': true,
     });
     final existing = (await sessions()).where((s) => s.id == id).firstOrNull;
     if (existing != null) {
@@ -153,6 +157,7 @@ final class PracticeService {
         p.practice.sessionSeconds(
           durationSeconds: durationSeconds,
           trackId: trackId,
+          openEnded: openEnded,
         ),
       ),
       at: parseInstant(at, 'at'),

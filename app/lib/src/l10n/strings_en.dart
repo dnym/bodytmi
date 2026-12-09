@@ -2271,6 +2271,8 @@ final class StringsEn extends S {
   @override
   String get measuresShortHint => 'pulse, glucose, anything';
   @override
+  String get openEndedSession => 'Open-ended';
+  @override
   String get newMeasure => 'New measure';
   @override
   String get noMeasures => 'No measures of your own yet.';

@@ -149,7 +149,12 @@ final class PracticeDefinition {
 
   /// The planned seconds of a session: an explicit choice, else the chosen
   /// track's length, else the practice's own duration (none: open-ended).
-  int? sessionSeconds({int? durationSeconds, String? trackId}) {
+  int? sessionSeconds({
+    int? durationSeconds,
+    String? trackId,
+    bool openEnded = false,
+  }) {
+    if (openEnded) return null;
     if (durationSeconds != null) return durationSeconds;
     if (trackId != null) {
       final track =
@@ -270,8 +275,13 @@ final class PracticeSession {
       'notes',
       'trackId',
       'durationSeconds',
+      'openEnded',
     });
     if (j['schemaVersion'] != 1) invalid('Invalid practice session.');
+    if (j.containsKey('openEnded') && j['openEnded'] != true)
+      invalid('openEnded is true when given.');
+    if (j['openEnded'] == true && j['durationSeconds'] != null)
+      invalid('An open-ended session has no duration.');
     final planned = j['durationSeconds'];
     if (planned != null && (planned is! int || planned < 1 || planned > 86400))
       invalid('A session duration is 1–86400 seconds.');
@@ -324,6 +334,10 @@ final class PracticeSession {
 
   /// The duration chosen at start, when it differs from the practice's.
   int? get durationSeconds => json['durationSeconds'] as int?;
+
+  /// Chosen at start: no planned time, even when the practice or the
+  /// track has one; the clock runs until it is ended.
+  bool get openEnded => json['openEnded'] == true;
   Map<String, Object?> toJson() => json;
 }
 
@@ -371,6 +385,7 @@ void validatePractices(
       p.practice.sessionSeconds(
         durationSeconds: s.durationSeconds,
         trackId: s.trackId,
+        openEnded: s.openEnded,
       ),
     );
     if (jsonEncode(plan.toJson()) != jsonEncode(clock.plan.toJson()))

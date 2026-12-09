@@ -426,6 +426,7 @@ final class _PracticeCard extends StatelessWidget {
     Map<String, Object?> revision, {
     int? durationSeconds,
     String? trackId,
+    bool openEnded = false,
     bool autoStart = false,
   }) async {
     final practice = revision['practice']! as Map<String, Object?>;
@@ -452,6 +453,7 @@ final class _PracticeCard extends StatelessWidget {
           'at': isoInstant(at),
           if (before != null && before.isNotEmpty) 'before': before,
           'durationSeconds': ?durationSeconds,
+          if (openEnded) 'openEnded': true,
           'trackId': ?trackId,
         },
       );

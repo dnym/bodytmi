@@ -2355,6 +2355,8 @@ final class StringsSv extends S {
   @override
   String get measuresShortHint => 'puls, blodsocker, allt möjligt';
   @override
+  String get openEndedSession => 'Öppen tid';
+  @override
   String get newMeasure => 'Nytt mått';
   @override
   String get noMeasures => 'Inga egna mått ännu.';

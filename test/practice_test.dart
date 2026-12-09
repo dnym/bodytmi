@@ -337,6 +337,37 @@ void practiceTests() {
         ((s['clock']! as Map)['plan'] as Map)['effortMilliseconds'],
         1532000,
       );
+      await ok('practice abandon', {
+        'id': 'm2',
+        'expectedVersion': 1,
+        'confirm': true,
+      });
+      // Open-ended even though the track has a length; never together
+      // with a duration.
+      final both = await invoke(
+        ['practice', 'start'],
+        jsonEncode({
+          'schemaVersion': 1,
+          'database': db,
+          'id': 'm3',
+          'practiceId': 'meditation',
+          'at': '2026-12-09T09:00:00+01:00',
+          'durationSeconds': 300,
+          'openEnded': true,
+        }),
+      );
+      equal(both.code, 2);
+      s = await ok('practice start', {
+        'id': 'm3',
+        'practiceId': 'meditation',
+        'at': '2026-12-09T09:00:00+01:00',
+        'trackId': 'scan',
+        'openEnded': true,
+      });
+      equal(s['openEnded'], true);
+      final plan = (s['clock']! as Map)['plan'] as Map;
+      equal(plan['openEnded'], true);
+      equal(plan['effortMilliseconds'], null);
       // The profile still validates as a whole.
       await ok('archive export', {'destination': '${dir.path}/export.json'});
       final validated = await invoke([
