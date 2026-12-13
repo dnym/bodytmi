@@ -57,10 +57,18 @@ final class PracticesScreen extends StatelessWidget {
       'from': isoDate(today.subtract(const Duration(days: 13))),
       'until': isoDate(today.add(const Duration(days: 1))),
     });
-    return _PracticesData(
-      practices.cast<Map<String, Object?>>(),
-      sessions.cast<Map<String, Object?>>().reversed.toList(),
-    );
+    // A session left in progress holds the profile's only clock however
+    // long ago it started, so it is always shown.
+    final open = await p.call<List<Object?>>('practice sessions', {
+      'status': 'active',
+    });
+    final recent = sessions.cast<Map<String, Object?>>().reversed.toList();
+    final listed = {for (final s in recent) s['id']};
+    return _PracticesData(practices.cast<Map<String, Object?>>(), [
+      for (final s in open.cast<Map<String, Object?>>())
+        if (!listed.contains(s['id'])) s,
+      ...recent,
+    ]);
   }
 
   @override

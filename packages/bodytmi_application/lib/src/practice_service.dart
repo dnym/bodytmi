@@ -141,12 +141,12 @@ final class PracticeService {
         clock: await TimingService(repository).show(existing.clockId!),
       );
     }
-    if ((await repository.activeTimingActivities()).isNotEmpty ||
-        (await repository.windowCheckpoints()).any((c) => c.reserved) ||
-        (await repository.repeatCheckpoints()).any((c) => c.reserved))
-      throw const BodyTmiException(
+    final holder = await _clockHolder();
+    if (holder != null)
+      throw BodyTmiException(
         'conflict',
-        'Another clock is active; stop or discard it first.',
+        'Another clock is active ($holder); finish, stop or discard it '
+            'first.',
       );
     final clock = TimingActivity.create(
       id: clockIdOf(id),
@@ -167,6 +167,33 @@ final class PracticeService {
     await _save(next);
     return (session: next, clock: clock);
   });
+
+  /// What holds the profile's single clock, described for a person: a
+  /// practice session, a workout's set or rest timer, or a reserved timed
+  /// block. Null when the clock is free.
+  Future<String?> _clockHolder() async {
+    for (final t in await repository.activeTimingActivities()) {
+      if (t.sessionId.startsWith('practice:')) {
+        final id = t.sessionId.substring('practice:'.length);
+        final s = (await sessions()).where((s) => s.id == id).firstOrNull;
+        return 'practice session $id'
+            '${s == null ? '' : ' of ${s.practiceId}, started ${s.date}'}';
+      }
+      final session = await repository.session(t.sessionId);
+      return '${t.status} ${t.plan.restOnly ? 'rest' : 'set'} timer of '
+          'workout session ${t.sessionId}'
+          '${session == null ? '' : ' (${session.definition.name})'}';
+    }
+    for (final c in await repository.windowCheckpoints()) {
+      if (c.reserved) return 'timed block of workout session ${c.sessionId}';
+    }
+    for (final c in await repository.repeatCheckpoints()) {
+      if (c.reserved)
+        return 'AMRAP block ${c.id}'
+            '${c.sessionId == null ? '' : ' of workout session ${c.sessionId}'}';
+    }
+    return null;
+  }
 
   /// Ends the practice clock before (or at) its target; it then awaits
   /// confirmation. Open-ended practices always end this way.

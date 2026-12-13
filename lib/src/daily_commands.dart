@@ -82,7 +82,7 @@ Future<Map<String, Object?>> executeDaily(
       'notes',
     },
     'practice session' => {'id'},
-    'practice sessions' => {'from', 'until'},
+    'practice sessions' => {'from', 'until', 'status'},
     'practice usage' || 'practice unarchive' => {'practiceId'},
     'practice archive' => {'practiceId', 'at'},
     'practice archived' => <String>{},
@@ -334,7 +334,8 @@ Future<Map<String, Object?>> executeDaily(
         return ok([
           for (final s in await practices.sessions())
             if ((from == null || s.date.compareTo(from) >= 0) &&
-                (until == null || s.date.compareTo(until) < 0))
+                (until == null || s.date.compareTo(until) < 0) &&
+                (request['status'] == null || s.status == request['status']))
               s.toJson(),
         ]);
       case 'activity record':
