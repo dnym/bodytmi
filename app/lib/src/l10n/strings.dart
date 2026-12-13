@@ -1669,6 +1669,28 @@ abstract class S {
   String get valueNotNumber;
   String get valueMissing;
   String measureKind(String kind);
+
+  // Clear data.
+  String get clearData;
+  String get clearDataHint;
+  String get clearDataNote;
+  String get clearOnlyBefore;
+  String get clearEverything;
+  String clearBefore(String date);
+  String get clearLogged;
+  String get clearSetUp;
+  String get clearSetUpNote;
+  String clearArea(String area);
+  String clearAreaHint(String area);
+  String clearItems(int n);
+  String get clearKeepEaten;
+  String get clearReview;
+  String get clearReviewTitle;
+  String clearReviewBody(int n);
+  String clearCannot(String reason);
+  String clearKept(String kind, int n);
+  String clearDone(int n);
+  String get clearNothing;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

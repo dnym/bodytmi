@@ -2411,4 +2411,88 @@ final class StringsEn extends S {
     'boolean' => 'Yes or no',
     _ => 'Note',
   };
+
+  // Clear data.
+  String get clearData => 'Clear data';
+  String get clearDataHint => 'delete whole areas for good';
+  String get clearDataNote =>
+      'Deletes everything in the areas you tick, for good. A backup of the '
+      'whole profile is saved on this phone first. About you and your '
+      'settings are never cleared.';
+  String get clearOnlyBefore => 'Only what is dated before';
+  String get clearEverything => 'Everything';
+  String clearBefore(String date) => 'Before $date';
+  String get clearLogged => 'Logged';
+  String get clearSetUp => 'Set up';
+  String get clearSetUpNote =>
+      'Always cleared whole, whatever the date. What you set up can only '
+      'go once what was logged with it is cleared too.';
+  String clearArea(String area) => switch (area) {
+    'body' => 'Body measurements',
+    'steps' => 'Steps',
+    'water' => 'Water',
+    'journal' => 'Journal',
+    'measures' => 'Values of your own measures',
+    'food-diary' => 'Food diary',
+    'sleep' => 'Sleep',
+    'activities' => 'Activities',
+    'practice-sessions' => 'Practice sessions',
+    'workouts' => 'Logged workouts',
+    'imported-workouts' => 'Imported workouts',
+    'foods' => 'My foods and recipes',
+    'training-setup' => 'Workouts and programs',
+    'gyms' => 'Gyms and equipment',
+    'goals' => 'Goals, routines, trials and reviews',
+    'practices' => 'Practices',
+    'diet-plans' => 'Diet plans',
+    'measure-definitions' => 'Your own measures',
+    _ => area,
+  };
+  String clearAreaHint(String area) => switch (area) {
+    'body' => 'Weight, body fat, circumferences and skinfolds. Height stays.',
+    'journal' => 'Mood, energy, symptoms, pain and illness.',
+    'measures' => 'Including imported ones such as heart rate.',
+    'food-diary' => 'Logged food and complete-day marks.',
+    'workouts' =>
+      'With their program runs and progression; start the program again '
+          'afterwards. A run that continues after the date is kept whole.',
+    'foods' => 'Needs the food diary cleared, or what was eaten kept.',
+    'training-setup' =>
+      'Also exercises and progression rules. Needs every logged workout '
+          'cleared.',
+    'gyms' => 'Needs logged workouts that used them cleared.',
+    'goals' => 'With the routine check-offs.',
+    'practices' => 'Needs practice sessions and routines cleared.',
+    'diet-plans' => 'Plans, cycles and day types.',
+    'measure-definitions' => 'Needs their values cleared.',
+    _ => '',
+  };
+  String clearItems(int n) =>
+      n == 0 ? 'Nothing to delete' : plural(n, '1 item', '$n items');
+  String get clearKeepEaten => 'Keep logged food as quick entries';
+  String get clearReview => 'Review and delete…';
+  String get clearReviewTitle => 'Delete for good?';
+  String clearReviewBody(int n) =>
+      '${plural(n, '1 item', '$n items')} will be deleted. A backup is saved '
+      'on this phone first.';
+  String clearCannot(String reason) => 'Cannot be cleared: $reason';
+  String clearKept(String kind, int n) => switch (kind) {
+    'run' => plural(
+      n,
+      '1 workout kept: its program run continues after the date.',
+      '$n workouts kept: their program run continues after the date.',
+    ),
+    'equipment' => plural(
+      n,
+      '1 kind of equipment kept: your workouts name it.',
+      '$n kinds of equipment kept: your workouts name them.',
+    ),
+    _ => plural(
+      n,
+      '1 logged entry kept as a quick entry.',
+      '$n logged entries kept as quick entries.',
+    ),
+  };
+  String clearDone(int n) => plural(n, 'Deleted 1 item.', 'Deleted $n items.');
+  String get clearNothing => 'Nothing here can be cleared.';
 }

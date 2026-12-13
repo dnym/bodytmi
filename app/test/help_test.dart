@@ -83,7 +83,7 @@ void main() {
     await tester.runAsync(() async => profile = await ProfileClient.open(path));
     appLanguage.value = AppLanguage.swedish;
     try {
-      await tester.binding.setSurfaceSize(const Size(360, 2600));
+      await tester.binding.setSurfaceSize(const Size(360, 2800));
       await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
       await settle(tester);
       await tester.tap(find.text('Träning').last);

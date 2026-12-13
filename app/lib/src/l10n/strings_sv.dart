@@ -2495,4 +2495,89 @@ final class StringsSv extends S {
     'boolean' => 'Ja eller nej',
     _ => 'Anteckning',
   };
+
+  // Clear data.
+  String get clearData => 'Rensa data';
+  String get clearDataHint => 'radera hela områden för gott';
+  String get clearDataNote =>
+      'Raderar allt i de områden du kryssar i, för gott. En '
+      'säkerhetskopia av hela profilen sparas på telefonen först. Om dig '
+      'och dina inställningar rensas aldrig.';
+  String get clearOnlyBefore => 'Bara det som är daterat före';
+  String get clearEverything => 'Allt';
+  String clearBefore(String date) => 'Före $date';
+  String get clearLogged => 'Loggat';
+  String get clearSetUp => 'Upplagt';
+  String get clearSetUpNote =>
+      'Rensas alltid helt, oavsett datum. Det du har lagt upp kan bara tas '
+      'bort när det som loggats med det också rensas.';
+  String clearArea(String area) => switch (area) {
+    'body' => 'Kroppsmått',
+    'steps' => 'Steg',
+    'water' => 'Vatten',
+    'journal' => 'Dagbok',
+    'measures' => 'Värden för dina egna mått',
+    'food-diary' => 'Matdagbok',
+    'sleep' => 'Sömn',
+    'activities' => 'Aktiviteter',
+    'practice-sessions' => 'Övningspass',
+    'workouts' => 'Loggade pass',
+    'imported-workouts' => 'Importerade pass',
+    'foods' => 'Mina livsmedel och recept',
+    'training-setup' => 'Pass och program',
+    'gyms' => 'Gym och utrustning',
+    'goals' => 'Mål, rutiner, försök och utvärderingar',
+    'practices' => 'Övningar',
+    'diet-plans' => 'Kostplaner',
+    'measure-definitions' => 'Dina egna mått',
+    _ => area,
+  };
+  String clearAreaHint(String area) => switch (area) {
+    'body' => 'Vikt, kroppsfett, omkrets och hudveck. Längden finns kvar.',
+    'journal' => 'Humör, energi, symtom, smärta och sjukdom.',
+    'measures' => 'Även importerade, till exempel puls.',
+    'food-diary' => 'Loggad mat och markeringar för hela dagar.',
+    'workouts' =>
+      'Med programkörningar och progression; starta programmet igen '
+          'efteråt. En körning som fortsätter efter datumet behålls hel.',
+    'foods' => 'Kräver att matdagboken rensas, eller att det ätna behålls.',
+    'training-setup' =>
+      'Även övningar och progressionsregler. Kräver att alla loggade pass '
+          'rensas.',
+    'gyms' => 'Kräver att loggade pass som använt dem rensas.',
+    'goals' => 'Med avbockade rutiner.',
+    'practices' => 'Kräver att övningspass och rutiner rensas.',
+    'diet-plans' => 'Planer, cykler och dagtyper.',
+    'measure-definitions' => 'Kräver att deras värden rensas.',
+    _ => '',
+  };
+  String clearItems(int n) =>
+      n == 0 ? 'Inget att radera' : plural(n, '1 post', '$n poster');
+  String get clearKeepEaten => 'Behåll loggad mat som snabbregistreringar';
+  String get clearReview => 'Granska och radera…';
+  String get clearReviewTitle => 'Radera för gott?';
+  String clearReviewBody(int n) =>
+      '${plural(n, '1 post', '$n poster')} raderas. En säkerhetskopia '
+      'sparas på telefonen först.';
+  String clearCannot(String reason) => 'Kan inte rensas: $reason';
+  String clearKept(String kind, int n) => switch (kind) {
+    'run' => plural(
+      n,
+      '1 pass behålls: programkörningen fortsätter efter datumet.',
+      '$n pass behålls: programkörningen fortsätter efter datumet.',
+    ),
+    'equipment' => plural(
+      n,
+      '1 sorts utrustning behålls: dina pass anger den.',
+      '$n sorters utrustning behålls: dina pass anger dem.',
+    ),
+    _ => plural(
+      n,
+      '1 loggad post behålls som snabbregistrering.',
+      '$n loggade poster behålls som snabbregistreringar.',
+    ),
+  };
+  String clearDone(int n) =>
+      plural(n, 'Raderade 1 post.', 'Raderade $n poster.');
+  String get clearNothing => 'Här finns inget att rensa.';
 }

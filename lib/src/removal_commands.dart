@@ -15,6 +15,9 @@ final removalCommandNames = [
       'delete',
     ])
       '$kind $action',
+  'clear areas',
+  'clear preview',
+  'clear apply',
 ];
 
 Future<Map<String, Object?>> executeRemoval(
@@ -22,6 +25,7 @@ Future<Map<String, Object?>> executeRemoval(
   Map<String, Object?> request,
 ) async {
   final [kind, action] = command.split(' ');
+  if (kind == 'clear') return _clear(action, request);
   checkKeys(request, {
     'schemaVersion',
     'database',
@@ -53,6 +57,57 @@ Future<Map<String, Object?>> executeRemoval(
       ),
     };
     return {'schemaVersion': 1, 'data': data};
+  } finally {
+    await store.close();
+  }
+}
+
+/// Mass delete by area: `clear areas|preview|apply`.
+Future<Map<String, Object?>> _clear(
+  String action,
+  Map<String, Object?> request,
+) async {
+  checkKeys(request, {
+    'schemaVersion',
+    'database',
+    'before',
+    if (action != 'areas') ...{'areas', 'keepEaten'},
+    if (action == 'apply') 'confirm',
+  });
+  final before = request['before'] == null
+      ? null
+      : checkDate(request['before'], 'before');
+  final areas = action == 'areas'
+      ? const <String>[]
+      : [
+          for (final a in jsonList(request, 'areas'))
+            a is String ? a : invalid('areas lists area names.'),
+        ];
+  final keepEaten = switch (request['keepEaten']) {
+    null => false,
+    final bool b => b,
+    _ => invalid('keepEaten is a boolean.'),
+  };
+  final store = await TrainingStore.open(requiredString(request, 'database'));
+  try {
+    final service = ClearService(store);
+    return {
+      'schemaVersion': 1,
+      'data': switch (action) {
+        'areas' => await service.areas(before: before),
+        'preview' => await service.preview(
+          areas,
+          before: before,
+          keepEaten: keepEaten,
+        ),
+        _ => await service.apply(
+          areas,
+          before: before,
+          keepEaten: keepEaten,
+          confirm: request['confirm'] == true,
+        ),
+      },
+    };
   } finally {
     await store.close();
   }

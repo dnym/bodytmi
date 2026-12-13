@@ -223,6 +223,18 @@ abstract interface class TrainingRepository {
   /// link or blueprint).
   Future<int> catalogRevisionCount(String kind, String id);
 
+  /// Identifiers of every stored record of a catalog [kind] (also
+  /// `blueprint-instance`), sorted.
+  Future<List<String>> catalogRecordIds(String kind);
+
+  /// Deletes one reconciliation receipt; callers check what anchors on it.
+  Future<void> deleteProgressionReconciliation(String id);
+
+  /// Deletes a measure's observations (deletion markers included) with
+  /// local dates before [untilDate], or all of them; its series policies
+  /// stay. Callers check what else refers to them.
+  Future<void> deleteObservations(String measureId, {String? untilDate});
+
   /// Deletes every revision of one catalog record; callers check use.
   Future<void> deleteCatalogRecord(String kind, String id);
 

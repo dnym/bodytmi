@@ -1153,6 +1153,34 @@ final class TrainingStore implements TrainingRepository {
   }
 
   @override
+  Future<List<String>> catalogRecordIds(String kind) async {
+    final (table, column) = _catalogTable(kind);
+    final rows = await _db
+        .customSelect('SELECT DISTINCT $column AS id FROM $table ORDER BY id')
+        .get();
+    return [for (final row in rows) row.read<String>('id')];
+  }
+
+  @override
+  Future<void> deleteProgressionReconciliation(String id) async {
+    await _db.customStatement(
+      'DELETE FROM progression_reconciliations WHERE id = ?',
+      [id],
+    );
+    _cache.clear();
+  }
+
+  @override
+  Future<void> deleteObservations(String measureId, {String? untilDate}) async {
+    await _db.customStatement(
+      'DELETE FROM observations WHERE measure_id = ?'
+      '${untilDate == null ? '' : ' AND local_date < ?'}',
+      [measureId, ?untilDate],
+    );
+    _cache.clear();
+  }
+
+  @override
   Future<void> deleteMeasureHistory(String measureId) async {
     await _db.customStatement('DELETE FROM observations WHERE measure_id = ?', [
       measureId,

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'about.dart';
 import 'backup.dart';
+import 'clear_data.dart';
 import 'diet_plan.dart';
 import 'goals.dart';
 import 'health_connect.dart';
@@ -106,6 +107,12 @@ final class MoreScreen extends StatelessWidget {
                   s.importCsv,
                   s.importCsvHint,
                   () => openCsvImport(context),
+                ),
+                (
+                  Icons.delete_sweep_outlined,
+                  s.clearData,
+                  s.clearDataHint,
+                  () => openClearData(context),
                 ),
               ])
                 ListTile(
