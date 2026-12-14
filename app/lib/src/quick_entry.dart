@@ -69,6 +69,11 @@ String stamp(DateTime t) =>
     '${_two(t.hour)}${_two(t.minute)}${_two(t.second)}';
 String _two(int v) => v.toString().padLeft(2, '0');
 
+/// A record id for an entry at [t]. Entry times are chosen to the minute, so
+/// the stamp alone would make two entries at the same time collide.
+String entryId(String prefix, DateTime t) =>
+    '$prefix-${stamp(t)}-${DateTime.now().microsecondsSinceEpoch}';
+
 /// Runs [write]; on success closes the sheet and confirms, otherwise shows
 /// the command's message and keeps the input.
 Future<void> saveAndClose(
@@ -491,7 +496,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
           s.addedToDiary,
           (p) => p.write('diary add', {
             'entry': {
-              'id': 'food-${stamp(at)}',
+              'id': entryId('food', at),
               'at': isoInstant(at),
               if (day != null) 'date': isoDate(day!),
               'meal': meal,
@@ -874,7 +879,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
       }
       await profile.write('diary add', {
         'entry': {
-          'id': 'food-${stamp(time)}',
+          'id': entryId('food', time),
           'at': isoInstant(time),
           if (day != null) 'date': isoDate(day!),
           'meal': meal,

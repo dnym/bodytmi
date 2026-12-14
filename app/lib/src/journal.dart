@@ -227,7 +227,7 @@ final class _RightNowState extends State<_RightNow> {
         if (value == null) continue;
         await profile.write('observation record', {
           'observation': {
-            'id': 'journal-$key-${stamp(at)}',
+            'id': entryId('journal-$key', at),
             'measure': key,
             'observedAt': isoInstant(at),
             'value': value,

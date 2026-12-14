@@ -93,6 +93,30 @@ void main() {
     }
   });
 
+  testWidgets('two entries at the same minute are both saved', (tester) async {
+    await start(tester);
+    try {
+      for (final kcal in ['300', '150']) {
+        await tester.tap(find.byTooltip('Quick add'));
+        await settle(tester);
+        await tester.tap(find.text('Quick kcal'));
+        await settle(tester);
+        await tester.enterText(find.widgetWithText(TextField, 'Energy'), kcal);
+        await tester.tap(find.text('Add'));
+        await waitFor(tester, find.text('Added to the diary'));
+        await settle(tester);
+      }
+      final day = await tester.runAsync(
+        () => profile.call<Map<String, Object?>>('diary day', {
+          'date': '2026-11-18',
+        }),
+      );
+      expect(day!['entries'], hasLength(2));
+    } finally {
+      await finish(tester);
+    }
+  });
+
   testWidgets('food from the dataset is adopted and logged', (tester) async {
     await start(tester, demo: true);
     try {
