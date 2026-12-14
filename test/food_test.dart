@@ -524,6 +524,55 @@ void foodTests() {
     equal(row('saturated-fat', 'energyBelow')['relation'], 'unknown');
   });
 
+  test('diary meals are configurable and keep the day start', () async {
+    rejects(() => parseDiaryMeals([]));
+    rejects(
+      () => parseDiaryMeals([
+        {'id': 'a'},
+        {'id': 'a'},
+      ]),
+    );
+    rejects(
+      () => parseDiaryMeals([
+        {'id': 'a', 'time': '24:00'},
+      ]),
+    );
+    final dir = await Directory.systemTemp.createTemp('bodytmi-meals-');
+    final store = await TrainingStore.open('${dir.path}/db.sqlite');
+    try {
+      final diary = DiaryService(store);
+      equal(await diary.settings(), null);
+      await diary.setDayStart(300, 0);
+      final meals = parseDiaryMeals([
+        {'id': 'pre-breakfast', 'name': 'Pre-breakfast', 'time': '06:15'},
+        {'id': 'breakfast', 'time': '08:00'},
+        {'id': 'snack'},
+      ]);
+      try {
+        await diary.setMeals(meals, 0);
+        throw StateError('stale revision accepted');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'conflict');
+      }
+      final saved = await diary.setMeals(meals, 1);
+      equal(saved.dayStart, 300);
+      equal(
+        jsonEncode(saved.toJson()['meals']),
+        jsonEncode([
+          {'id': 'pre-breakfast', 'name': 'Pre-breakfast', 'time': '06:15'},
+          {'id': 'breakfast', 'time': '08:00'},
+          {'id': 'snack'},
+        ]),
+      );
+      // The day start keeps the meals; the archive still validates.
+      equal((await diary.setDayStart(240, 2)).meals!.length, 3);
+      await StoredTrainingService(store).exportArchive();
+    } finally {
+      await store.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('stored foods and diary entries validate in archives', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-food-');
     try {

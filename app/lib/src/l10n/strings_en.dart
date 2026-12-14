@@ -2495,4 +2495,13 @@ final class StringsEn extends S {
   };
   String clearDone(int n) => plural(n, 'Deleted 1 item.', 'Deleted $n items.');
   String get clearNothing => 'Nothing here can be cleared.';
+  String get editMeals => 'Edit meals';
+  String get mealsSaved => 'Meals saved';
+  String get addMeal => 'Add meal';
+  String get usualTime => 'Usual time';
+  String get noUsualTime => 'No usual time';
+  String get clearTime => 'Clear time';
+  String get mealNameHint => 'Give every meal a name.';
+  String get mealsHint =>
+      'Choosing a meal sets the time to its usual time, or to the time of what is already logged for that meal.';
 }

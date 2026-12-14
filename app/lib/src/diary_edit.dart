@@ -297,7 +297,20 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
           ),
         ],
         const SizedBox(height: 8),
-        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        MealChips(
+          value: meal,
+          onChanged: (m) async {
+            setState(() => meal = m);
+            final t = await timeForMeal(
+              ProfileScope.of(context),
+              m,
+              time,
+              '${widget.entry['date'] ?? isoDate(time)}',
+              exceptId: '${widget.entry['id']}',
+            );
+            if (mounted && meal == m) setState(() => time = t);
+          },
+        ),
         TimeRow(
           label: s.time,
           value: time,

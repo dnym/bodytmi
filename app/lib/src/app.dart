@@ -72,7 +72,10 @@ final class _HomeShellState extends State<HomeShell> {
     // preview) once the app is unlocked and showing.
     listenForSharedFiles();
     sharedFileArrived.addListener(_takeSharedFile);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _takeSharedFile());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _takeSharedFile();
+      if (mounted) loadMeals(ProfileScope.of(context));
+    });
   }
 
   Future<void> _takeSharedFile() async {

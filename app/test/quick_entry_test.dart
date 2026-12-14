@@ -117,6 +117,82 @@ void main() {
     }
   });
 
+  testWidgets('own meals; choosing a meal sets its usual time', (tester) async {
+    await start(tester);
+    try {
+      Future<void> openQuick() async {
+        await tester.tap(find.byTooltip('Quick add'));
+        await settle(tester);
+        await tester.tap(find.text('Quick kcal'));
+        await settle(tester);
+      }
+
+      await openQuick();
+      expect(find.text('09:30'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit meals'));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('add-meal')));
+      await settle(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('meal-name-4')),
+        'Pre-breakfast',
+      );
+      await tester.tap(find.text('Save'));
+      await waitFor(tester, find.text('Meals saved'));
+      await settle(tester);
+      expect(find.widgetWithText(ChoiceChip, 'Pre-breakfast'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Lunch'));
+      await waitFor(tester, find.text('12:00'));
+      await tester.enterText(find.widgetWithText(TextField, 'Energy'), '500');
+      await tester.tap(find.text('Add'));
+      await waitFor(tester, find.text('Added to the diary'));
+      await settle(tester);
+
+      // Give the new meal a usual time; what is logged for a meal wins.
+      await tester.runAsync(() async {
+        final now = await profile.call<Map<String, Object?>>('diary settings');
+        await profile.write('diary set-meals', {
+          'meals': [
+            for (final m in now['meals']! as List)
+              {
+                ...m as Map<String, Object?>,
+                if (m['id'] == 'pre-breakfast') 'time': '06:15',
+                if (m['id'] == 'lunch') 'time': '13:00',
+              },
+          ],
+          'expectedRevision': now['revision'],
+        });
+      });
+      await openQuick();
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Pre-breakfast'));
+      await waitFor(tester, find.text('06:15'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Lunch'));
+      await waitFor(tester, find.text('12:00'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Pre-breakfast'));
+      await waitFor(tester, find.text('06:15'));
+      await tester.enterText(find.widgetWithText(TextField, 'Energy'), '120');
+      await tester.tap(find.text('Add'));
+      await waitFor(tester, find.text('Added to the diary'));
+      await settle(tester);
+
+      final day = await tester.runAsync(
+        () => profile.call<Map<String, Object?>>('diary day', {
+          'date': '2026-11-18',
+        }),
+      );
+      final entries = [
+        for (final e in day!['entries']! as List) (e as Map)['entry'] as Map,
+      ];
+      expect(
+        {for (final e in entries) e['meal']: '${e['at']}'.substring(11, 16)},
+        {'lunch': '12:00', 'pre-breakfast': '06:15'},
+      );
+    } finally {
+      await finish(tester);
+    }
+  });
+
   testWidgets('food from the dataset is adopted and logged', (tester) async {
     await start(tester, demo: true);
     try {

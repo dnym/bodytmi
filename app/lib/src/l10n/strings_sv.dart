@@ -2580,4 +2580,13 @@ final class StringsSv extends S {
   String clearDone(int n) =>
       plural(n, 'Raderade 1 post.', 'Raderade $n poster.');
   String get clearNothing => 'Här finns inget att rensa.';
+  String get editMeals => 'Ändra måltider';
+  String get mealsSaved => 'Måltiderna sparades';
+  String get addMeal => 'Lägg till måltid';
+  String get usualTime => 'Vanlig tid';
+  String get noUsualTime => 'Ingen vanlig tid';
+  String get clearTime => 'Ta bort tiden';
+  String get mealNameHint => 'Ge varje måltid ett namn.';
+  String get mealsHint =>
+      'När du väljer en måltid sätts tiden till dess vanliga tid, eller till tiden för det som redan är loggat för måltiden.';
 }

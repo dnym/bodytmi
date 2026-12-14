@@ -9,11 +9,14 @@ import 'package:path_provider/path_provider.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'label_photo.dart' show foodFromLabelPhoto;
+import 'meals.dart';
 import 'my_foods.dart' show lookUpBarcode;
 import 'profile.dart';
 import 'session.dart' show parseDecimal;
 import 'sleep.dart' show SleepSheet;
 import 'widgets.dart';
+
+export 'meals.dart';
 
 /// Opens the quick-add menu (design A's "+" on Today).
 Future<void> showQuickAdd(BuildContext context, {DateTime? clock}) {
@@ -407,36 +410,6 @@ Future<void> showQuickEnergy(
   builder: (_) => _QuickEnergy(now: clock ?? DateTime.now(), day: day),
 );
 
-/// A meal label suggested from the time of day; always editable.
-String mealFor(DateTime t) {
-  final m = t.hour * 60 + t.minute;
-  if (m >= 4 * 60 && m < 10 * 60 + 30) return 'breakfast';
-  if (m >= 11 * 60 && m < 14 * 60 + 30) return 'lunch';
-  if (m >= 17 * 60 && m < 21 * 60) return 'dinner';
-  return 'snack';
-}
-
-const _meals = ['breakfast', 'lunch', 'dinner', 'snack'];
-
-final class MealChips extends StatelessWidget {
-  const MealChips({super.key, required this.value, required this.onChanged});
-  final String value;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    children: [
-      for (final m in _meals)
-        ChoiceChip(
-          label: Text(S.of(context).meal(m)),
-          selected: value == m,
-          onSelected: (_) => onChanged(m),
-        ),
-    ],
-  );
-}
-
 final class _QuickEnergy extends StatefulWidget {
   const _QuickEnergy({required this.now, this.day});
   final DateTime now;
@@ -456,6 +429,18 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
   late DateTime at = day == null ? widget.now : onDay(day!, widget.now);
   late String meal = mealFor(widget.now);
   String? problem;
+
+  /// Choosing a meal moves the time to that meal's (see [timeForMeal]).
+  Future<void> _chooseMeal(String m) async {
+    setState(() => meal = m);
+    final t = await timeForMeal(
+      ProfileScope.of(context),
+      m,
+      at,
+      isoDate(day ?? widget.now),
+    );
+    if (mounted && meal == m) setState(() => at = t);
+  }
 
   @override
   void dispose() {
@@ -545,7 +530,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
           ),
         ),
         const SizedBox(height: 8),
-        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        MealChips(value: meal, onChanged: _chooseMeal),
         DayRow(
           value: day,
           today: widget.now,
@@ -845,6 +830,18 @@ final class _FoodAmountState extends State<_FoodAmount> {
   String? problem;
   bool busy = false;
 
+  /// Choosing a meal moves the time to that meal's (see [timeForMeal]).
+  Future<void> _chooseMeal(String m) async {
+    setState(() => meal = m);
+    final t = await timeForMeal(
+      ProfileScope.of(context),
+      m,
+      time,
+      isoDate(day ?? widget.now),
+    );
+    if (mounted && meal == m) setState(() => time = t);
+  }
+
   String get _unit => widget.food['basis'] == '100ml' ? 'ml' : 'g';
 
   List<Map<String, Object?>> get _portions =>
@@ -933,7 +930,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
             ],
           ),
         const SizedBox(height: 8),
-        MealChips(value: meal, onChanged: (m) => setState(() => meal = m)),
+        MealChips(value: meal, onChanged: _chooseMeal),
         DayRow(
           value: day,
           today: widget.now,

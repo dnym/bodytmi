@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'goals.dart' show openGoals;
 import 'l10n/strings.dart';
+import 'meals.dart' show mealName;
 import 'sleep.dart' show openSleep;
 import 'practice.dart' show openPractices;
 import 'profile.dart';
@@ -441,7 +442,7 @@ final class _TodayScreenState extends State<TodayScreen> {
       events.add(
         TimelineEvent(
           time,
-          '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
+          '${meal.isEmpty ? s.tabFood : mealName(s, meal)} · '
           '${f.number(kcal, digits: 0)} kcal',
           value.map((e) => e['foodName'] ?? s.quickEntry).join(', '),
           onOpen: tab(2),

@@ -1691,6 +1691,14 @@ abstract class S {
   String clearKept(String kind, int n);
   String clearDone(int n);
   String get clearNothing;
+  String get editMeals;
+  String get mealsSaved;
+  String get addMeal;
+  String get usualTime;
+  String get noUsualTime;
+  String get clearTime;
+  String get mealNameHint;
+  String get mealsHint;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

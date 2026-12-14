@@ -213,27 +213,91 @@ String diaryDayStatus(DiaryDayMark? mark, int entries) {
   return entries == 0 ? 'unlogged' : 'partial';
 }
 
-/// Diary settings: when a diary day starts.
+/// A meal the diary offers: the label entries carry ([id]), an optional
+/// display name (built-in ids are named by the presentation layer) and an
+/// optional usual time of day, minutes after midnight.
+final class DiaryMeal {
+  const DiaryMeal(this.id, {this.name, this.time});
+  factory DiaryMeal.fromJson(Object? input) {
+    final j = jsonObject(input, 'meal');
+    checkKeys(j, {'id', 'name', 'time'});
+    final id = j['id'];
+    if (id is! String || id.trim().isEmpty || id.length > 64)
+      invalid('A meal id is nonempty text of at most 64 characters.');
+    final name = j['name'];
+    if (name != null &&
+        (name is! String || name.trim().isEmpty || name.length > 64))
+      invalid('A meal name is nonempty text of at most 64 characters.');
+    final time = j['time'];
+    int? minutes;
+    if (time != null) {
+      if (time is! String || !RegExp(r'^\d{2}:\d{2}$').hasMatch(time))
+        invalid('A meal time is HH:MM.');
+      final h = int.parse(time.substring(0, 2));
+      final m = int.parse(time.substring(3));
+      if (h > 23 || m > 59) invalid('A meal time is from 00:00 to 23:59.');
+      minutes = h * 60 + m;
+    }
+    return DiaryMeal(id, name: name as String?, time: minutes);
+  }
+  final String id;
+  final String? name;
+  final int? time;
+  Map<String, Object?> toJson() => {
+    'id': id,
+    if (name != null) 'name': name,
+    if (time != null) 'time': formatDayStart(time!),
+  };
+}
+
+/// The meals offered until the owner chooses their own.
+const defaultDiaryMeals = [
+  DiaryMeal('breakfast', time: 450),
+  DiaryMeal('lunch', time: 720),
+  DiaryMeal('dinner', time: 1080),
+  DiaryMeal('snack'),
+];
+
+/// 1–16 meals with distinct ids, in display order.
+List<DiaryMeal> parseDiaryMeals(Object? input) {
+  if (input is! List || input.isEmpty || input.length > 16)
+    invalid('meals is a list of 1 to 16 meals.');
+  final meals = [for (final m in input) DiaryMeal.fromJson(m)];
+  if ({for (final m in meals) m.id}.length != meals.length)
+    invalid('Meal ids are distinct.');
+  return List.unmodifiable(meals);
+}
+
+/// Diary settings: when a diary day starts and which meals are offered
+/// (null: [defaultDiaryMeals]). Meals only guide entry; an entry's meal
+/// label stays free text.
 final class DiarySettingsRevision {
-  DiarySettingsRevision._(this.number, this.dayStart);
+  DiarySettingsRevision._(this.number, this.dayStart, this.meals);
   factory DiarySettingsRevision.publish(
     int dayStart, {
+    List<DiaryMeal>? meals,
     DiarySettingsRevision? previous,
-  }) => DiarySettingsRevision._((previous?.number ?? 0) + 1, dayStart);
+  }) => DiarySettingsRevision._((previous?.number ?? 0) + 1, dayStart, meals);
   factory DiarySettingsRevision.fromJson(Object? input) {
     final j = jsonObject(input, 'diary settings');
-    checkKeys(j, {'schemaVersion', 'revision', 'dayStart'});
+    checkKeys(j, {'schemaVersion', 'revision', 'dayStart', 'meals'});
     final n = j['revision'];
     if (j['schemaVersion'] != 1 || n is! int || n < 1)
       invalid('Invalid diary settings revision.');
-    return DiarySettingsRevision._(n, parseDayStart(j['dayStart']));
+    return DiarySettingsRevision._(
+      n,
+      parseDayStart(j['dayStart']),
+      j['meals'] == null ? null : parseDiaryMeals(j['meals']),
+    );
   }
   final int number;
   final int dayStart;
+  final List<DiaryMeal>? meals;
   Map<String, Object?> toJson() => {
     'schemaVersion': 1,
     'revision': number,
     'dayStart': formatDayStart(dayStart),
+    if (meals != null) 'meals': [for (final m in meals!) m.toJson()],
   };
 }
 

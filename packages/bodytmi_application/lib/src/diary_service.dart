@@ -28,15 +28,45 @@ final class DiaryService {
   Future<DiarySettingsRevision> setDayStart(
     int dayStart,
     int expectedRevision,
+  ) => _publish(
+    expectedRevision,
+    (before) => DiarySettingsRevision.publish(
+      dayStart,
+      meals: before?.meals,
+      previous: before,
+    ),
+  );
+
+  /// Replaces the meals the diary offers. Logged entries keep their labels.
+  Future<DiarySettingsRevision> setMeals(
+    List<DiaryMeal> meals,
+    int expectedRevision,
+  ) => _publish(
+    expectedRevision,
+    (before) => DiarySettingsRevision.publish(
+      before?.dayStart ?? defaultDiaryDayStart,
+      meals: meals,
+      previous: before,
+    ),
+  );
+
+  Future<DiarySettingsRevision> _publish(
+    int expectedRevision,
+    DiarySettingsRevision Function(DiarySettingsRevision? before) next,
   ) => repository.transaction(() async {
     final before = await settings();
     if ((before?.number ?? 0) != expectedRevision)
       throw const BodyTmiException('conflict', 'Diary settings changed.');
-    final next = DiarySettingsRevision.publish(dayStart, previous: before);
+    final revision = next(before);
     await repository.saveDietRecord(
-      DietRecord(diarySettingsKind, 'diary', next.number, next.toJson()),
+      DietRecord(
+        diarySettingsKind,
+        'diary',
+        revision.number,
+        revision.toJson(),
+      ),
     );
-    return next;
+    return revision;
   });
 
   /// Pins the latest revision when the entry names a food without one.

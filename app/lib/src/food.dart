@@ -6,7 +6,7 @@ import 'format.dart';
 import 'l10n/strings.dart';
 import 'my_foods.dart';
 import 'profile.dart';
-import 'quick_entry.dart' show MealChips, stamp;
+import 'quick_entry.dart' show MealChips, mealName, mealPlan, stamp;
 import 'today.dart' show FoodSummary;
 import 'water.dart';
 import 'widgets.dart';
@@ -38,17 +38,19 @@ final class _FoodScreenState extends State<FoodScreen> {
     super.initState();
     widget.dayOffset.addListener(_changed);
     copiedMeal.addListener(_changed);
+    mealPlan.addListener(_changed);
   }
 
   @override
   void dispose() {
     widget.dayOffset.removeListener(_changed);
     copiedMeal.removeListener(_changed);
+    mealPlan.removeListener(_changed);
     super.dispose();
   }
 
   String _copiedLabel(Fmt f, CopiedMeal c) =>
-      '${f.s.meal(c.meal)}, ${f.shortDate(c.date)} (${f.s.items(c.count)})';
+      '${mealName(f.s, c.meal)}, ${f.shortDate(c.date)} (${f.s.items(c.count)})';
 
   /// Copy this meal, or paste the copied one into it.
   Future<void> _mealMenu(String meal, int count) async {
@@ -66,14 +68,14 @@ final class _FoodScreenState extends State<FoodScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.copy),
-              title: Text(s.copyMeal(s.meal(meal))),
+              title: Text(s.copyMeal(mealName(s, meal))),
               subtitle: Text(s.items(count)),
               onTap: () => Navigator.pop(sheet, 'copy'),
             ),
             if (canPaste)
               ListTile(
                 leading: const Icon(Icons.content_paste),
-                title: Text(s.pasteIntoMeal(s.meal(meal))),
+                title: Text(s.pasteIntoMeal(mealName(s, meal))),
                 subtitle: Text(_copiedLabel(f, copied)),
                 onTap: () => Navigator.pop(sheet, 'paste'),
               ),
@@ -133,7 +135,7 @@ final class _FoodScreenState extends State<FoodScreen> {
         'idPrefix': 'food-${stamp(DateTime.now())}',
       });
       messenger.showSnackBar(
-        SnackBar(content: Text(s.pasted(added.length, s.meal(meal)))),
+        SnackBar(content: Text(s.pasted(added.length, mealName(s, meal)))),
       );
     } on BodyTmiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -269,7 +271,7 @@ final class _FoodScreenState extends State<FoodScreen> {
                             : () => _mealMenu(meal, entries.length),
                         child: SectionCard(
                           title:
-                              '${meal.isEmpty ? s.tabFood : s.meal(meal)} · '
+                              '${meal.isEmpty ? s.tabFood : mealName(s, meal)} · '
                               '${f.clock(at(entries.first, ['entry', 'at']))}',
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -280,7 +282,7 @@ final class _FoodScreenState extends State<FoodScreen> {
                               if (meal.isNotEmpty)
                                 IconButton(
                                   tooltip: s.copyOrPaste(
-                                    s.meal(meal).toLowerCase(),
+                                    mealName(s, meal).toLowerCase(),
                                   ),
                                   visualDensity: VisualDensity.compact,
                                   onPressed: () =>

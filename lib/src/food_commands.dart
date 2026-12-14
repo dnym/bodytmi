@@ -40,6 +40,7 @@ const foodCommandNames = [
   'diary adherence',
   'diary settings',
   'diary set-day-start',
+  'diary set-meals',
   'energy calibrate',
   'diary reference',
   'food import-validate',
@@ -185,6 +186,7 @@ Future<Map<String, Object?>> executeFood(
     'diary adherence' => {'from', 'until', 'tolerancePercent'},
     'diary settings' => <String>{},
     'diary set-day-start' => {'dayStart', 'expectedRevision'},
+    'diary set-meals' => {'meals', 'expectedRevision'},
     'diary reference' => {'from', 'until', 'context'},
     'energy calibrate' => {'from', 'until', 'context', 'minimumDays'},
     'food import-validate' ||
@@ -594,8 +596,16 @@ Future<Map<String, Object?>> executeFood(
         final s = await diary.settings();
         return ok({
           'dayStart': formatDayStart(s?.dayStart ?? defaultDiaryDayStart),
+          'meals': [for (final m in s?.meals ?? defaultDiaryMeals) m.toJson()],
           'revision': s?.number ?? 0,
         });
+      case 'diary set-meals':
+        return ok(
+          (await diary.setMeals(
+            parseDiaryMeals(request['meals']),
+            integer('expectedRevision', min: 0),
+          )).toJson(),
+        );
       case 'diary set-day-start':
         return ok(
           (await diary.setDayStart(
