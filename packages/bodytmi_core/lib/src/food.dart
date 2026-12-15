@@ -560,6 +560,46 @@ final class Nutrition {
     derived: derived,
   );
 
+  /// Grams of water this amount of a dry starchy food (pasta, rice, grains,
+  /// pulses) takes up when boiled, or null when it does not look like one:
+  /// a single base food of known mass with under 15 % water and at least
+  /// 50 % starch (carbohydrate less sugars). Assumes it ends at 65 % water,
+  /// about what cooked pasta and rice hold; porridge holds more. A
+  /// suggestion for the person logging it, never added by itself.
+  Fraction? get cookingWater {
+    final mass = grams;
+    final water = values['water'];
+    final carbohydrate = values['carbohydrate'];
+    if (items != 1 ||
+        mass == null ||
+        mass.isZero ||
+        water == null ||
+        carbohydrate == null) {
+      return null;
+    }
+    final kg = mass / Fraction.integer(1000);
+    final starch = carbohydrate - (values['sugars'] ?? Fraction.zero);
+    if ((water * Fraction.integer(100) - kg * Fraction.integer(15)).numerator >=
+        BigInt.zero) {
+      return null;
+    }
+    if ((starch * Fraction.integer(2) - kg).numerator.isNegative) return null;
+    final cooked = (kg - water) / Fraction.parse('0.35');
+    return (cooked - kg) * Fraction.integer(1000);
+  }
+
+  /// `cookingWater` as JSON for a command response, when it applies.
+  Map<String, Object?> get cookingWaterJson => {
+    if (cookingWater case final g?)
+      'cookingWater': {
+        'value': g.round(fractionDigits: 3).toString(),
+        'unit': 'g',
+        'note':
+            'If this dry food is boiled, about this much water is absorbed '
+            '(cooked to 65 % water). A suggestion; nothing is added.',
+      },
+  };
+
   /// Value in the nutrient's display unit.
   Fraction? display(String id) {
     final v = values[id];

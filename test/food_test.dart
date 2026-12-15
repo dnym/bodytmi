@@ -404,6 +404,34 @@ void foodTests() {
     }).nutrition(math);
     equal(quick.status('water'), 'unavailable');
 
+    // Dry and starchy: boiled to 65 % water, 86.51 g of solids make
+    // 86.51 / 0.35 g of cooked pasta.
+    equal(
+      pasta.cookingWater,
+      Fraction.parse('86.51') / Fraction.parse('0.35') - Fraction.integer(100),
+    );
+    check(pasta.cookingWaterJson.containsKey('cookingWater'));
+    // Not for oil, sugar (dry, no starch), bread (too moist) or recipes.
+    equal(oil.cookingWater, null);
+    equal(
+      of({
+        'fat': _q('0', 'g'),
+        'carbohydrate': _q('100', 'g'),
+        'sugars': _q('100', 'g'),
+        'protein': _q('0', 'g'),
+      }).cookingWater,
+      null,
+    );
+    equal(
+      of({
+        'fat': _q('3', 'g'),
+        'carbohydrate': _q('45', 'g'),
+        'protein': _q('9', 'g'),
+      }).cookingWater,
+      null,
+    );
+    check(beer.cookingWaterJson.isEmpty);
+
     // A cooked batch: the mass gained in the pot is absorbed water.
     final dry = FoodRevision.publish(_base('pasta', pastaLabel));
     store[foodRefKey(dry.ref)] = dry;
@@ -426,6 +454,7 @@ void foodTests() {
     // Boiled dry: water lost, never below zero.
     final burnt = math.whole(FoodRevision.publish(pot('burnt', '50')));
     equal(burnt.display('water'), Fraction.zero);
+    equal(cooked.cookingWater, null);
   });
 
   test('Open Food Facts products map exactly or are refused', () {

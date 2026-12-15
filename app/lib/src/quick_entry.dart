@@ -755,6 +755,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
     final profile = ProfileScope.of(context);
     final Map<String, Object?> food;
     Map<String, Object?>? per100;
+    Object? cookingWater;
     if (choice.id != null) {
       food =
           (await profile.call<Map<String, Object?>>('food show', {
@@ -768,6 +769,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
       );
       food = shown['food']! as Map<String, Object?>;
       per100 = (shown['per100g'] ?? shown['per100ml']) as Map<String, Object?>?;
+      cookingWater = at(shown, ['cookingWater', 'value']);
     }
     if (!mounted) return;
     final saved = await showModalBottomSheet<bool>(
@@ -777,6 +779,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
         choice: choice,
         food: food,
         per100: per100,
+        cookingWaterPer100: double.tryParse('$cookingWater'),
         now: widget.now,
         day: widget.day,
         dataset: widget.dataset,
@@ -810,10 +813,15 @@ final class _FoodAmount extends StatefulWidget {
     required this.choice,
     required this.food,
     this.per100,
+    this.cookingWaterPer100,
     required this.now,
     this.day,
     required this.dataset,
   });
+
+  /// A database food's `cookingWater` grams per 100 g, when it is a dry
+  /// starchy food.
+  final double? cookingWaterPer100;
   final FoodChoice choice;
   final Map<String, Object?> food;
 
@@ -839,6 +847,11 @@ final class _FoodAmountState extends State<_FoodAmount> {
   /// Energy and macros per one gram or millilitre ('' key) or per one of a
   /// portion (its id), for the live preview.
   final _rates = <String, Map<String, double>>{};
+
+  /// Grams of water absorbed in boiling, per one of the same amounts, for
+  /// dry starchy foods; [cooked] is the person's choice to add it.
+  final _absorbs = <String, double>{};
+  bool cooked = false;
 
   /// The diary day the entry goes to (totals and goals), once loaded.
   Map<String, Object?>? _diary;
@@ -868,6 +881,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
     if (widget.choice.id == null) {
       if (portion == null && widget.per100 != null) {
         _rates[key] = _perOne(widget.per100, 100);
+        if (widget.cookingWaterPer100 case final w?) _absorbs[key] = w / 100;
       }
       return;
     }
@@ -881,7 +895,14 @@ final class _FoodAmountState extends State<_FoodAmount> {
             'nutrients': previewNutrients,
           });
       if (mounted) {
-        setState(() => _rates[key] = _perOne(n, portion == null ? 100 : 1));
+        final divisor = portion == null ? 100.0 : 1.0;
+        setState(() {
+          _rates[key] = _perOne(n, divisor);
+          if (double.tryParse('${at(n, ['cookingWater', 'value'])}')
+              case final w?) {
+            _absorbs[key] = w / divisor;
+          }
+        });
       }
     } on BodyTmiException {
       // No preview for this amount; logging still works.
@@ -929,9 +950,22 @@ final class _FoodAmountState extends State<_FoodAmount> {
     super.dispose();
   }
 
+  /// Water the typed amount would absorb, to the nearest 10 g, or null when
+  /// the food is not a dry starchy one or no amount is typed.
+  int? get _cookingWater {
+    final per = _absorbs[portion ?? ''];
+    final typed = double.tryParse(
+      parseDecimal(Fmt.of(context).locale, amount.text.trim()) ?? '',
+    );
+    if (per == null || typed == null || typed <= 0) return null;
+    final grams = (per * typed / 10).round() * 10;
+    return grams < 10 ? null : grams;
+  }
+
   Future<void> _add() async {
     final value = parseDecimal(Fmt.of(context).locale, amount.text.trim());
     final s = S.of(context);
+    final water = cooked ? _cookingWater : null;
     if (value == null) {
       setState(() => problem = s.enterAmount);
       return;
@@ -962,6 +996,31 @@ final class _FoodAmountState extends State<_FoodAmount> {
               : {'portion': portion, 'count': value},
         },
       });
+      if (water != null) {
+        // The absorbed water is its own entry: visible and deletable. Water
+        // has none of the other label nutrients, so they stay fully known.
+        await profile.write('diary add', {
+          'entry': {
+            'id': entryId('cooking-water', time),
+            'at': isoInstant(time),
+            if (day != null) 'date': isoDate(day!),
+            'meal': meal,
+            'name': s.cookingWaterName(widget.choice.name),
+            'quick': {
+              'energy': {'value': '0', 'unit': 'kcal'},
+              for (final id in const [
+                'fat',
+                'carbohydrate',
+                'fibre',
+                'protein',
+                'salt',
+              ])
+                id: {'value': '0', 'unit': 'g'},
+              'water': {'value': '$water', 'unit': 'g'},
+            },
+          },
+        });
+      }
       if (mounted) Navigator.pop(context, true);
       messenger.showSnackBar(
         SnackBar(content: Text(s.foodAdded(widget.choice.name))),
@@ -1026,6 +1085,16 @@ final class _FoodAmountState extends State<_FoodAmount> {
                 : '× ${_portions.firstWhere((p) => p['id'] == portion, orElse: () => {'id': portion})['name'] ?? portion}',
             whole: portion == null,
             onFill: (text) => amount.text = text,
+          ),
+        if (_cookingWater case final grams?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilterChip(
+              key: const ValueKey('cooked-in-water'),
+              label: Text(s.cookedInWater(grams)),
+              selected: cooked,
+              onSelected: (v) => setState(() => cooked = v),
+            ),
           ),
         const SizedBox(height: 8),
         MealChips(value: meal, onChanged: _chooseMeal),

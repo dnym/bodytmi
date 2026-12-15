@@ -2605,4 +2605,9 @@ final class StringsSv extends S {
   @override
   String get waterIncludesEstimates =>
       'Vattnet i vissa livsmedel är uppskattat från näringsdeklarationen.';
+  @override
+  String cookedInWater(int grams) =>
+      'Kokt i vatten: lägg till cirka $grams g vatten';
+  @override
+  String cookingWaterName(String food) => 'Kokvatten ($food)';
 }

@@ -1708,6 +1708,10 @@ abstract class S {
   // Water estimated from a label (my_foods.dart, water.dart).
   String get waterFieldHelp;
   String get waterIncludesEstimates;
+
+  // Water absorbed in cooking (quick_entry.dart).
+  String cookedInWater(int grams);
+  String cookingWaterName(String food);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

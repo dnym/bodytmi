@@ -221,6 +221,73 @@ void main() {
       await finish(tester);
     }
   });
+  testWidgets('a dry starchy food offers its cooking water', (tester) async {
+    await start(tester, demo: true);
+    try {
+      await tester.runAsync(
+        () => profile.write('food publish', {
+          'food': {
+            'id': 'dry-pasta',
+            'name': 'Dry pasta',
+            'kind': 'base',
+            'basis': '100g',
+            'nutrients': {
+              'energy': {'value': '352', 'unit': 'kcal'},
+              'fat': {'value': '1.5', 'unit': 'g'},
+              'carbohydrate': {'value': '70', 'unit': 'g'},
+              'sugars': {'value': '3', 'unit': 'g'},
+              'fibre': {'value': '3', 'unit': 'g'},
+              'protein': {'value': '12', 'unit': 'g'},
+              'salt': {'value': '0.01', 'unit': 'g'},
+            },
+          },
+          'expectedRevision': 0,
+        }),
+      );
+      Future<Map<String, Object?>> water() async =>
+          (await tester.runAsync(
+                () => profile.call<Map<String, Object?>>('water day', {
+                  'date': '2026-11-18',
+                }),
+              ))!['food']!
+              as Map<String, Object?>;
+      final before = double.parse('${(await water())['milliliters'] ?? 0}');
+
+      await tester.tap(find.text('Food'));
+      await settle(tester);
+      await tester.tap(find.text('Log food'));
+      await settle(tester);
+      // Egg is moist: no suggestion.
+      await tester.tap(find.text('Egg'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100');
+      await settle(tester, rounds: 5);
+      expect(find.byKey(const ValueKey('cooked-in-water')), findsNothing);
+      await tester.tapAt(const Offset(10, 10));
+      await settle(tester);
+
+      await tester.tap(find.text('Dry pasta'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '100');
+      await settle(tester, rounds: 5);
+      // 86.51 g of solids cooked to 65 % water absorb 147 g: about 150 g.
+      expect(
+        find.text('Boiled in water: add about 150 g water'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('cooked-in-water')));
+      await settle(tester, rounds: 3);
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Dry pasta logged'));
+      await settle(tester);
+      expect(find.text('Cooking water (Dry pasta)'), findsOneWidget);
+      // 13.49 g in the pasta itself and 150 g absorbed.
+      final after = double.parse('${(await water())['milliliters']}');
+      expect(after - before, closeTo(163.49, 0.6));
+    } finally {
+      await finish(tester);
+    }
+  });
   testWidgets('the amount shows its nutrients and fills a target', (
     tester,
   ) async {

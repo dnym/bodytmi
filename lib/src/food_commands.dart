@@ -327,6 +327,9 @@ Future<Map<String, Object?>> executeFood(
       final number = integer('number', min: 0);
       final food = dataset.toFood(number);
       final revision = FoodRevision.publish(food);
+      final per100 = FoodMath(
+        (_) => invalid('A dataset food has no components.'),
+      ).of(revision, QuantityAmount(Quantity('100', 'g')));
       return ok({
         'dataset': dataset.id,
         'release': dataset.release,
@@ -334,9 +337,8 @@ Future<Map<String, Object?>> executeFood(
         'food': food.toJson(),
         'type': dataset.food(number).type,
         'version': dataset.food(number).version,
-        'per100g': FoodMath((_) => invalid('A dataset food has no components.'))
-            .of(revision, QuantityAmount(Quantity('100', 'g')))
-            .toJson(ids: selected.ids, all: selected.all),
+        'per100g': per100.toJson(ids: selected.ids, all: selected.all),
+        ...per100.cookingWaterJson,
       });
   }
 
@@ -424,13 +426,12 @@ Future<Map<String, Object?>> executeFood(
               : foodRefFromJson(ref, 'food').revision,
         );
         final amount = FoodAmount.fromJson(request['amount'], 'amount');
+        final nutrition = await foods.nutrition(revision.ref, amount);
         return ok({
           'food': foodRefToJson(revision.ref),
           'amount': amount.toJson(),
-          ...(await foods.nutrition(
-            revision.ref,
-            amount,
-          )).toJson(ids: selected.ids, all: selected.all),
+          ...nutrition.toJson(ids: selected.ids, all: selected.all),
+          ...nutrition.cookingWaterJson,
         });
       case 'food usage':
         return ok(

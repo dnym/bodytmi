@@ -2520,4 +2520,9 @@ final class StringsEn extends S {
   @override
   String get waterIncludesEstimates =>
       'Water in some foods is estimated from their nutrition labels.';
+  @override
+  String cookedInWater(int grams) =>
+      'Boiled in water: add about $grams g water';
+  @override
+  String cookingWaterName(String food) => 'Cooking water ($food)';
 }
