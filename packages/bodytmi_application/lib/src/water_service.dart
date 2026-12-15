@@ -99,15 +99,18 @@ final class WaterService {
         'items': (diary['totals']! as Map)['items'],
         'note': 'Water in diary foods; 1 g counts as 1 ml.',
       },
-      'totalWithFoodMilliliters': drinksMl == null || foodMl == null
+      // Water logged only as food (tap water from the food database) counts
+      // without any drink.
+      'totalWithFoodMilliliters': foodMl == null
           ? null
-          : (drinksMl + foodMl).toString(),
-      // Partly known food water, or a diary day not marked complete, can
-      // only make the total higher.
+          : ((drinksMl ?? Decimal.zero) + foodMl).toString(),
+      // No recorded drinks, partly known food water, or a diary day not
+      // marked complete, can only make the total higher.
       'totalIsLowerBound':
-          drinksMl != null &&
           foodMl != null &&
-          (water['status'] != 'known' || diaryStatus != 'complete'),
+          (drinksMl == null ||
+              water['status'] != 'known' ||
+              diaryStatus != 'complete'),
       'reference': waterReference(profile?.sex, profile?.ageOn(date)),
       'totalMilliliters': drinks.isEmpty
           ? null

@@ -157,6 +157,19 @@ void waterTests() {
         'profile': {'sex': 'male', 'birthDate': '1980-01-01'},
         'expectedRevision': 0,
       });
+      // Food water counts on a day without any drink.
+      await ok('diary add', {
+        'entry': {
+          'id': 'snack-2',
+          'at': '2026-12-11T15:00:00+01:00',
+          'food': {'id': 'cucumber'},
+          'amount': {'value': '100', 'unit': 'g'},
+        },
+      });
+      day = await ok('water day', {'date': '2026-12-11'});
+      equal(day['totalMilliliters'], null);
+      equal(day['totalWithFoodMilliliters'], '96');
+      equal(day['totalIsLowerBound'], true);
       day = await ok('water day', {'date': '2026-12-09'});
       equal((day['food']! as Map)['milliliters'], '192');
       equal(day['totalWithFoodMilliliters'], '442');
