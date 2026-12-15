@@ -124,9 +124,9 @@ void main() {
       await settle(tester);
       expect(find.text('Tuesday 17 November'), findsOneWidget);
 
-      // Add food goes to the day shown.
-      await tester.tap(find.text('Add food'));
-      await waitFor(tester, find.text('Add food · Tuesday 17 November'));
+      // Log food goes to the day shown.
+      await tester.tap(find.text('Log food'));
+      await waitFor(tester, find.text('Log food · Tuesday 17 November'));
       await tester.enterText(find.byType(TextField).first, 'cottage');
       await waitFor(tester, find.text('Cottage cheese 1.5%'));
       await tester.tap(find.text('Cottage cheese 1.5%'));
@@ -135,7 +135,7 @@ void main() {
       expect(find.text('Tuesday 17 November'), findsOneWidget); // Day row
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '200');
       await tester.tap(find.text('Snack'));
-      await tester.tap(find.widgetWithText(FilledButton, 'Add'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Log'));
       await settle(tester);
       final yesterday = await entries(tester, profile, '2026-11-17');
       expect(yesterday.where((e) => e['meal'] == 'snack'), hasLength(1));

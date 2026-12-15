@@ -61,7 +61,7 @@ final class StringsEn extends S {
   String get tabBody => 'Body';
   String get tabMore => 'More';
   String get quickAdd => 'Quick add';
-  String get addFood => 'Add food';
+  String get addFood => 'Log food';
 
   // Today.
   String get byArea => 'By area';
@@ -461,7 +461,7 @@ final class StringsEn extends S {
       'Body mass for health; training mass is kept separately.';
   String get add => 'Add';
   String get enterEnergy => 'Enter the energy.';
-  String get addedToDiary => 'Added to the diary';
+  String get addedToDiary => 'Logged in the diary';
   String get energy => 'Energy';
   String get macroHint => 'Leave a macro empty if you do not know it.';
   String nutrient(String id) => switch (id) {
@@ -476,7 +476,7 @@ final class StringsEn extends S {
     _ => prettyId(id),
   };
   String get carbsShort => 'Carbs';
-  String addFoodOn(String day) => 'Add food · $day';
+  String addFoodOn(String day) => 'Log food · $day';
   String get readLabel => 'Read a nutrition label';
   String get lookUpBarcode => 'Look up a barcode';
   String get searchFoods => 'Search your foods and the food database';
@@ -491,7 +491,7 @@ final class StringsEn extends S {
   String batchPortion(Object count) => 'Portion (1/$count)';
   String get wholeRecipe => 'Whole recipe';
   String get enterAmount => 'Enter an amount.';
-  String foodAdded(String name) => '$name added';
+  String foodAdded(String name) => '$name logged';
   String get amount => 'Amount';
   String get portions => 'Portions';
   String get entryUpdated => 'Entry updated';
@@ -2504,4 +2504,12 @@ final class StringsEn extends S {
   String get mealNameHint => 'Give every meal a name.';
   String get mealsHint =>
       'Choosing a meal sets the time to its usual time, or to the time of what is already logged for that meal.';
+
+  @override
+  String get thisAmount => 'This amount';
+  @override
+  String get dayWithThis => 'Day with this';
+  @override
+  String reachTarget(String nutrient, String amount) =>
+      'Reach $nutrient target: $amount';
 }

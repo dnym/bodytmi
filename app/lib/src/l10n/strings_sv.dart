@@ -61,7 +61,7 @@ final class StringsSv extends S {
   String get tabBody => 'Kropp';
   String get tabMore => 'Mer';
   String get quickAdd => 'Snabbregistrera';
-  String get addFood => 'Lägg till mat';
+  String get addFood => 'Logga mat';
 
   // Today.
   String get byArea => 'Per område';
@@ -465,7 +465,7 @@ final class StringsSv extends S {
       'Kroppsvikt för hälsa; träningsvikten hålls separat.';
   String get add => 'Lägg till';
   String get enterEnergy => 'Ange energin.';
-  String get addedToDiary => 'Tillagt i dagboken';
+  String get addedToDiary => 'Loggat i dagboken';
   String get energy => 'Energi';
   String get macroHint => 'Lämna ett makro tomt om du inte vet det.';
   String nutrient(String id) => switch (id) {
@@ -480,7 +480,7 @@ final class StringsSv extends S {
     _ => prettyId(id),
   };
   String get carbsShort => 'Kolhydr.';
-  String addFoodOn(String day) => 'Lägg till mat · $day';
+  String addFoodOn(String day) => 'Logga mat · $day';
   String get readLabel => 'Läs av en näringsdeklaration';
   String get lookUpBarcode => 'Slå upp en streckkod';
   String get searchFoods =>
@@ -495,7 +495,7 @@ final class StringsSv extends S {
   String batchPortion(Object count) => 'Portion (1/$count)';
   String get wholeRecipe => 'Hela receptet';
   String get enterAmount => 'Ange en mängd.';
-  String foodAdded(String name) => '$name tillagt';
+  String foodAdded(String name) => '$name loggat';
   String get amount => 'Mängd';
   String get portions => 'Portioner';
   String get entryUpdated => 'Posten uppdaterad';
@@ -2589,4 +2589,12 @@ final class StringsSv extends S {
   String get mealNameHint => 'Ge varje måltid ett namn.';
   String get mealsHint =>
       'När du väljer en måltid sätts tiden till dess vanliga tid, eller till tiden för det som redan är loggat för måltiden.';
+
+  @override
+  String get thisAmount => 'Den här mängden';
+  @override
+  String get dayWithThis => 'Dagen med detta';
+  @override
+  String reachTarget(String nutrient, String amount) =>
+      'Nå målet för $nutrient: $amount';
 }

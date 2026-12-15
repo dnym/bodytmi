@@ -1699,6 +1699,11 @@ abstract class S {
   String get clearTime;
   String get mealNameHint;
   String get mealsHint;
+
+  // Amount preview when logging food (quick_entry.dart).
+  String get thisAmount;
+  String get dayWithThis;
+  String reachTarget(String nutrient, String amount);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

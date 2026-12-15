@@ -60,8 +60,8 @@ void main() {
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Energy'), '420');
       await tester.enterText(find.widgetWithText(TextField, 'Protein'), '30');
-      await tester.tap(find.text('Add'));
-      await waitFor(tester, find.text('Added to the diary'));
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Logged in the diary'));
       await settle(tester);
       expect(find.textContaining('420'), findsOneWidget); // eaten, no budget
 
@@ -102,8 +102,8 @@ void main() {
         await tester.tap(find.text('Quick kcal'));
         await settle(tester);
         await tester.enterText(find.widgetWithText(TextField, 'Energy'), kcal);
-        await tester.tap(find.text('Add'));
-        await waitFor(tester, find.text('Added to the diary'));
+        await tester.tap(find.text('Log'));
+        await waitFor(tester, find.text('Logged in the diary'));
         await settle(tester);
       }
       final day = await tester.runAsync(
@@ -145,8 +145,8 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Lunch'));
       await waitFor(tester, find.text('12:00'));
       await tester.enterText(find.widgetWithText(TextField, 'Energy'), '500');
-      await tester.tap(find.text('Add'));
-      await waitFor(tester, find.text('Added to the diary'));
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Logged in the diary'));
       await settle(tester);
 
       // Give the new meal a usual time; what is logged for a meal wins.
@@ -172,8 +172,8 @@ void main() {
       await tester.tap(find.widgetWithText(ChoiceChip, 'Pre-breakfast'));
       await waitFor(tester, find.text('06:15'));
       await tester.enterText(find.widgetWithText(TextField, 'Energy'), '120');
-      await tester.tap(find.text('Add'));
-      await waitFor(tester, find.text('Added to the diary'));
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Logged in the diary'));
       await settle(tester);
 
       final day = await tester.runAsync(
@@ -198,7 +198,7 @@ void main() {
     try {
       await tester.tap(find.text('Food'));
       await settle(tester);
-      await tester.tap(find.text('Add food'));
+      await tester.tap(find.text('Log food'));
       await settle(tester);
       expect(find.text('Egg'), findsOneWidget); // own foods listed first
       await tester.enterText(find.byType(TextField), 'mjölk fett 3');
@@ -206,8 +206,8 @@ void main() {
       await tester.tap(find.text('Mjölk fett 3% berikad'));
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '200');
-      await tester.tap(find.text('Add'));
-      await waitFor(tester, find.text('Mjölk fett 3% berikad added'));
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Mjölk fett 3% berikad logged'));
       await settle(tester);
       expect(find.text('Mjölk fett 3% berikad'), findsOneWidget); // diary
       final foods = await tester.runAsync(
@@ -216,6 +216,52 @@ void main() {
       expect(
         foods!.cast<Map>().where((f) => f['id'] == 'slv-123'),
         hasLength(1),
+      );
+    } finally {
+      await finish(tester);
+    }
+  });
+  testWidgets('the amount shows its nutrients and fills a target', (
+    tester,
+  ) async {
+    await start(tester, demo: true);
+    try {
+      final day = await tester.runAsync(
+        () => profile.call<Map<String, Object?>>('diary day', {
+          'date': '2026-11-18',
+        }),
+      );
+      double of(List<String> path) =>
+          double.parse('${path.fold<Object?>(day, (m, k) => (m as Map?)?[k])}');
+      final eaten = of(['totals', 'nutrients', 'protein', 'value']);
+      final target = of(['budget', 'goals', 'protein', 'target', 'value']);
+
+      await tester.tap(find.text('Food'));
+      await settle(tester);
+      await tester.tap(find.text('Log food'));
+      await settle(tester);
+      await tester.tap(find.text('Egg'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Amount'), '200');
+      await settle(tester, rounds: 5);
+      Text text(String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
+      expect(text('this-energy').data, '270 kcal');
+      expect(text('this-protein').data, '25 g');
+      expect(
+        text('day-protein').data,
+        '${(eaten + 25).toStringAsFixed(0)} / ${target.toStringAsFixed(0)} g',
+      );
+
+      // The amount of egg (12.5 g protein per 100 g) that reaches the target.
+      final need = ((target - eaten) / 0.125).ceil();
+      await tester.tap(find.byKey(const ValueKey('fill-protein')));
+      await settle(tester, rounds: 5);
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Amount'))
+            .controller!
+            .text,
+        '$need',
       );
     } finally {
       await finish(tester);

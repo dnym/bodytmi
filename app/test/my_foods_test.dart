@@ -109,8 +109,8 @@ void main() {
       // Log one portion from the food entry.
       await tester.tap(find.byType(BackButton));
       await settle();
-      await waitFor(tester, find.text('Add food'));
-      await tester.tap(find.text('Add food'));
+      await waitFor(tester, find.text('Log food'));
+      await tester.tap(find.text('Log food'));
       await waitFor(tester, find.byType(TextField));
       await settle();
       await waitFor(tester, find.text('Porridge'));
@@ -127,8 +127,8 @@ void main() {
         ),
         '1',
       );
-      await tester.tap(find.text('Add'));
-      await waitFor(tester, find.text('Porridge added'));
+      await tester.tap(find.text('Log'));
+      await waitFor(tester, find.text('Porridge logged'));
       final day = await pumped(
         tester,
         profile.call<Map<String, Object?>>('diary day', {'date': '2026-11-18'}),

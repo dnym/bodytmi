@@ -62,7 +62,7 @@ final class _HomeShellState extends State<HomeShell> {
   int index = 0;
   bool _stepsRefreshed = false;
 
-  /// The day the Food tab shows, as days from today; Add food logs there.
+  /// The day the Food tab shows, as days from today; Log food logs there.
   final foodDay = ValueNotifier<int>(0);
 
   @override

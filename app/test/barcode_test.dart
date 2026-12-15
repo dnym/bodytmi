@@ -66,9 +66,9 @@ void main() {
       await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
       await settle();
       await tester.tap(find.text('Food'));
-      await waitFor(tester, find.text('Add food'));
+      await waitFor(tester, find.text('Log food'));
       await settle();
-      await tester.tap(find.text('Add food'));
+      await tester.tap(find.text('Log food'));
       await waitFor(tester, find.byTooltip('Look up a barcode'));
       await settle();
 

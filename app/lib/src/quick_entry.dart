@@ -456,7 +456,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
     final s = S.of(context);
     return EntrySheet(
       title: s.quickKcal,
-      action: s.add,
+      action: s.log,
       onAction: () {
         final locale = Fmt.of(context).locale;
         final quick = <String, Object?>{};
@@ -567,7 +567,7 @@ Future<String> datasetPath() async {
 /// Where the food dataset file comes from; tests point it elsewhere.
 Future<String> Function() foodDataset = datasetPath;
 
-/// Opens Add food; with [day] (not today) the food goes to that day.
+/// Opens Log food; with [day] (not today) the food goes to that day.
 Future<void> openFoodEntry(
   BuildContext context, {
   DateTime? clock,
@@ -754,6 +754,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
   Future<void> _choose(FoodChoice choice) async {
     final profile = ProfileScope.of(context);
     final Map<String, Object?> food;
+    Map<String, Object?>? per100;
     if (choice.id != null) {
       food =
           (await profile.call<Map<String, Object?>>('food show', {
@@ -761,12 +762,12 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
               }))['food']!
               as Map<String, Object?>;
     } else {
-      food =
-          (await profile.pure<Map<String, Object?>>('food dataset-show', {
-                'dataset': await widget.dataset(),
-                'number': choice.number,
-              }))['food']!
-              as Map<String, Object?>;
+      final shown = await profile.pure<Map<String, Object?>>(
+        'food dataset-show',
+        {'dataset': await widget.dataset(), 'number': choice.number},
+      );
+      food = shown['food']! as Map<String, Object?>;
+      per100 = (shown['per100g'] ?? shown['per100ml']) as Map<String, Object?>?;
     }
     if (!mounted) return;
     final saved = await showModalBottomSheet<bool>(
@@ -775,6 +776,7 @@ final class _FoodEntryScreenState extends State<FoodEntryScreen> {
       builder: (_) => _FoodAmount(
         choice: choice,
         food: food,
+        per100: per100,
         now: widget.now,
         day: widget.day,
         dataset: widget.dataset,
@@ -807,12 +809,16 @@ final class _FoodAmount extends StatefulWidget {
   const _FoodAmount({
     required this.choice,
     required this.food,
+    this.per100,
     required this.now,
     this.day,
     required this.dataset,
   });
   final FoodChoice choice;
   final Map<String, Object?> food;
+
+  /// A database food's nutrition per 100 g or ml (own foods are asked for).
+  final Map<String, Object?>? per100;
   final DateTime now;
   final DateTime? day;
   final Future<String> Function() dataset;
@@ -830,6 +836,73 @@ final class _FoodAmountState extends State<_FoodAmount> {
   String? problem;
   bool busy = false;
 
+  /// Energy and macros per one gram or millilitre ('' key) or per one of a
+  /// portion (its id), for the live preview.
+  final _rates = <String, Map<String, double>>{};
+
+  /// The diary day the entry goes to (totals and goals), once loaded.
+  Map<String, Object?>? _diary;
+  String? _diaryDate;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    amount.addListener(() => setState(() {}));
+    _loadRate(null);
+    _loadDay();
+  }
+
+  static Map<String, double> _perOne(Object? nutrition, double divisor) => {
+    for (final id in previewNutrients)
+      if (double.tryParse('${at(nutrition, ['nutrients', id, 'value'])}')
+          case final v?)
+        id: v / divisor,
+  };
+
+  Future<void> _loadRate(String? portion) async {
+    final key = portion ?? '';
+    if (_rates.containsKey(key)) return;
+    if (widget.choice.id == null) {
+      if (portion == null && widget.per100 != null) {
+        _rates[key] = _perOne(widget.per100, 100);
+      }
+      return;
+    }
+    try {
+      final n = await ProfileScope.of(context)
+          .call<Map<String, Object?>>('food nutrition', {
+            'food': {'id': widget.choice.id},
+            'amount': portion == null
+                ? {'value': '100', 'unit': _unit}
+                : {'portion': portion, 'count': '1'},
+            'nutrients': previewNutrients,
+          });
+      if (mounted) {
+        setState(() => _rates[key] = _perOne(n, portion == null ? 100 : 1));
+      }
+    } on BodyTmiException {
+      // No preview for this amount; logging still works.
+    }
+  }
+
+  Future<void> _loadDay() async {
+    final date = isoDate(day ?? time);
+    if (date == _diaryDate) return;
+    _diaryDate = date;
+    try {
+      final d = await ProfileScope.of(context).call<Map<String, Object?>>(
+        'diary day',
+        {'date': date, 'nutrients': previewNutrients},
+      );
+      if (mounted && _diaryDate == date) setState(() => _diary = d);
+    } on BodyTmiException {
+      if (mounted && _diaryDate == date) setState(() => _diary = null);
+    }
+  }
+
   /// Choosing a meal moves the time to that meal's (see [timeForMeal]).
   Future<void> _chooseMeal(String m) async {
     setState(() => meal = m);
@@ -839,7 +912,10 @@ final class _FoodAmountState extends State<_FoodAmount> {
       time,
       isoDate(day ?? widget.now),
     );
-    if (mounted && meal == m) setState(() => time = t);
+    if (mounted && meal == m) {
+      setState(() => time = t);
+      _loadDay();
+    }
   }
 
   String get _unit => widget.food['basis'] == '100ml' ? 'ml' : 'g';
@@ -903,7 +979,7 @@ final class _FoodAmountState extends State<_FoodAmount> {
     final s = S.of(context);
     return EntrySheet(
       title: widget.choice.name,
-      action: s.add,
+      action: s.log,
       onAction: busy ? null : _add,
       children: [
         DecimalField(
@@ -919,33 +995,195 @@ final class _FoodAmountState extends State<_FoodAmount> {
               ChoiceChip(
                 label: Text(_unit),
                 selected: portion == null,
-                onSelected: (_) => setState(() => portion = null),
+                onSelected: (_) {
+                  setState(() => portion = null);
+                  _loadRate(null);
+                },
               ),
               for (final p in _portions)
                 ChoiceChip(
                   label: Text('${p['name'] ?? p['id']}'),
                   selected: portion == p['id'],
-                  onSelected: (_) => setState(() => portion = '${p['id']}'),
+                  onSelected: (_) {
+                    setState(() => portion = '${p['id']}');
+                    _loadRate(portion);
+                  },
                 ),
             ],
+          ),
+        if (_rates[portion ?? ''] case final rate?)
+          AmountPreview(
+            rate: rate,
+            amount:
+                double.tryParse(
+                  parseDecimal(Fmt.of(context).locale, amount.text.trim()) ??
+                      '',
+                ) ??
+                0,
+            diary: _diary,
+            unit: portion == null
+                ? _unit
+                : '× ${_portions.firstWhere((p) => p['id'] == portion, orElse: () => {'id': portion})['name'] ?? portion}',
+            whole: portion == null,
+            onFill: (text) => amount.text = text,
           ),
         const SizedBox(height: 8),
         MealChips(value: meal, onChanged: _chooseMeal),
         DayRow(
           value: day,
           today: widget.now,
-          onChanged: (d) => setState(() {
-            day = d;
-            time = onDay(d ?? widget.now, time);
-          }),
+          onChanged: (d) {
+            setState(() {
+              day = d;
+              time = onDay(d ?? widget.now, time);
+            });
+            _loadDay();
+          },
         ),
         TimeRow(
           label: s.time,
           value: time,
-          onChanged: (t) => setState(() => time = t),
+          onChanged: (t) {
+            setState(() => time = t);
+            _loadDay();
+          },
         ),
         if (problem != null) ProblemText(problem!),
       ],
+    );
+  }
+}
+
+/// The nutrients previewed while choosing an amount.
+const previewNutrients = ['energy', 'protein', 'carbohydrate', 'fat'];
+
+/// Energy and macros of the amount being entered, the day's totals with it
+/// against the day's goals, and buttons that set the amount that reaches a
+/// goal. Display arithmetic only: the diary computes what is saved.
+final class AmountPreview extends StatelessWidget {
+  const AmountPreview({
+    super.key,
+    required this.rate,
+    required this.amount,
+    required this.diary,
+    required this.unit,
+    required this.whole,
+    required this.onFill,
+  });
+
+  /// Per one unit of [amount].
+  final Map<String, double> rate;
+  final double amount;
+
+  /// `diary day` of the entry's day, or null while unknown.
+  final Map<String, Object?>? diary;
+
+  /// Shown after a suggested amount (`g`, `ml`, `× portion`).
+  final String unit;
+
+  /// Whether suggested amounts are whole numbers (grams) or tenths.
+  final bool whole;
+  final void Function(String amount) onFill;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Fmt.of(context);
+    final s = f.s;
+    double? number(Object? v) => v == null ? null : double.tryParse('$v');
+    final rows = <TableRow>[];
+    final fills = <Widget>[];
+    for (final id in previewNutrients) {
+      final per = rate[id];
+      final kcal = id == 'energy';
+      final digits = kcal ? 0 : 1;
+      final suffix = kcal ? 'kcal' : 'g';
+      final now = per == null ? null : per * amount;
+      final eaten = number(at(diary, ['totals', 'nutrients', id, 'value']));
+      final target = number(
+        at(diary, ['budget', 'goals', id, 'target', 'value']),
+      );
+      final goal =
+          target ??
+          number(at(diary, ['budget', 'goals', id, 'maximum', 'value']));
+      final total = diary == null ? null : (eaten ?? 0) + (now ?? 0);
+      rows.add(
+        TableRow(
+          children: [
+            Muted(switch (id) {
+              'energy' => s.energy,
+              'protein' => s.protein,
+              'carbohydrate' => s.carbs,
+              _ => s.fat,
+            }),
+            Text(
+              now == null ? '—' : '${f.number(now, digits: digits)} $suffix',
+              key: ValueKey('this-$id'),
+              textAlign: TextAlign.end,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            Text(
+              total == null
+                  ? '—'
+                  : goal == null
+                  ? '${f.number(total, digits: 0)} $suffix'
+                  : '${f.number(total, digits: 0)} / '
+                        '${f.number(goal, digits: 0)} $suffix',
+              key: ValueKey('day-$id'),
+              textAlign: TextAlign.end,
+            ),
+          ],
+        ),
+      );
+      final left = target == null ? null : target - (eaten ?? 0);
+      if (left != null && left > 0 && per != null && per > 0) {
+        final need = whole
+            ? (left / per).ceilToDouble()
+            : ((left / per) * 10).ceilToDouble() / 10;
+        final text = whole ? need.toStringAsFixed(0) : need.toStringAsFixed(1);
+        fills.add(
+          ActionChip(
+            key: ValueKey('fill-$id'),
+            visualDensity: VisualDensity.compact,
+            label: Text(
+              s.reachTarget(
+                s.nutrientInText(id),
+                '${f.number(need, digits: 1)} $unit',
+              ),
+            ),
+            onPressed: () => onFill(text),
+          ),
+        );
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Table(
+            columnWidths: const {
+              0: FlexColumnWidth(3),
+              1: FlexColumnWidth(3),
+              2: FlexColumnWidth(4),
+            },
+            children: [
+              TableRow(
+                children: [
+                  const SizedBox(),
+                  Muted(s.thisAmount, align: TextAlign.end),
+                  Muted(s.dayWithThis, align: TextAlign.end),
+                ],
+              ),
+              ...rows,
+            ],
+          ),
+          if (fills.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 8, children: fills),
+            ),
+        ],
+      ),
     );
   }
 }

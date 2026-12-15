@@ -120,7 +120,7 @@ void main() {
       expect(find.textContaining('FRUKOST · '), findsOneWidget);
       expect(find.text('Mina livsmedel och recept'), findsOneWidget);
 
-      await tester.tap(find.text('Lägg till mat'));
+      await tester.tap(find.text('Logga mat'));
       await settle(tester);
       expect(
         find.text('Sök bland dina livsmedel och i livsmedelsdatabasen'),
@@ -133,8 +133,8 @@ void main() {
       await tester.tap(find.text('Mjölk fett 3% berikad'));
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Mängd'), '200');
-      await tester.tap(find.text('Lägg till'));
-      await waitFor(tester, find.text('Mjölk fett 3% berikad tillagt'));
+      await tester.tap(find.text('Logga'));
+      await waitFor(tester, find.text('Mjölk fett 3% berikad loggat'));
       await settle(tester);
 
       await tester.tap(find.text('Mina livsmedel och recept'));

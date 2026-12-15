@@ -22,7 +22,7 @@ final class FoodScreen extends StatefulWidget {
   const FoodScreen({super.key, this.clock, required this.dayOffset});
   final DateTime? clock;
 
-  /// Days from today; shared with the Add food button.
+  /// Days from today; shared with the Log food button.
   final ValueNotifier<int> dayOffset;
 
   @override
