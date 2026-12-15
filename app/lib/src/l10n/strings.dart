@@ -1704,6 +1704,10 @@ abstract class S {
   String get thisAmount;
   String get dayWithThis;
   String reachTarget(String nutrient, String amount);
+
+  // Water estimated from a label (my_foods.dart, water.dart).
+  String get waterFieldHelp;
+  String get waterIncludesEstimates;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

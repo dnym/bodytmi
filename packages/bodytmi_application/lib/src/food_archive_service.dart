@@ -135,14 +135,17 @@ final class FoodArchiveService {
 /// the food (and amount, when a mass or volume) unless [keepName] is
 /// false, declaring each nutrient
 /// known for all of it in its display unit to three decimals; salt or
-/// sodium derived from the other is left to be derived again. The id,
+/// sodium derived from the other is left to be derived again (estimated
+/// water is kept, since a quick entry has no mass to estimate it from). The id,
 /// time, date, meal, notes and import origin stay; the version goes up.
 DiaryEntry eatenEntry(DiaryEntry entry, FoodMath math, {bool keepName = true}) {
   final food = math.lookup(entry.food!).food;
   final n = entry.nutrition(math);
   final quick = <String, Object?>{
     for (final id in n.values.keys)
-      if (n.status(id) == 'known' && (n.derived[id] ?? 0) < n.items)
+      if (n.status(id) == 'known' &&
+          !(const {'salt', 'sodium'}.contains(id) &&
+              (n.derived[id] ?? 0) == n.items))
         id: {
           'value': n.display(id)!.round(fractionDigits: 3).toString(),
           'unit': nutrient(id).unit.name,

@@ -473,6 +473,7 @@ final class StringsEn extends S {
     'fibre' => 'Fibre',
     'protein' => 'Protein',
     'salt' => 'Salt',
+    'water' => 'Water',
     _ => prettyId(id),
   };
   String get carbsShort => 'Carbs';
@@ -2512,4 +2513,11 @@ final class StringsEn extends S {
   @override
   String reachTarget(String nutrient, String amount) =>
       'Reach $nutrient target: $amount';
+  @override
+  String get waterFieldHelp =>
+      'Optional. Left empty, it is estimated as what remains after fat, '
+      'carbohydrate, fibre, protein and salt.';
+  @override
+  String get waterIncludesEstimates =>
+      'Water in some foods is estimated from their nutrition labels.';
 }

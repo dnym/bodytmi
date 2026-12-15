@@ -170,6 +170,37 @@ void waterTests() {
       equal(day['totalMilliliters'], null);
       equal(day['totalWithFoodMilliliters'], '96');
       equal(day['totalIsLowerBound'], true);
+      equal((day['food']! as Map)['estimatedItems'], 0);
+      // A label food without a water value: water estimated by difference.
+      await ok('food publish', {
+        'food': {
+          'id': 'bread',
+          'name': 'Bread',
+          'kind': 'base',
+          'basis': '100g',
+          'nutrients': {
+            'energy': {'value': '250', 'unit': 'kcal'},
+            'fat': {'value': '3', 'unit': 'g'},
+            'carbohydrate': {'value': '45', 'unit': 'g'},
+            'fibre': {'value': '5', 'unit': 'g'},
+            'protein': {'value': '9', 'unit': 'g'},
+            'salt': {'value': '1', 'unit': 'g'},
+          },
+        },
+        'expectedRevision': 0,
+      });
+      await ok('diary add', {
+        'entry': {
+          'id': 'toast',
+          'at': '2026-12-12T08:00:00+01:00',
+          'food': {'id': 'bread'},
+          'amount': {'value': '200', 'unit': 'g'},
+        },
+      });
+      day = await ok('water day', {'date': '2026-12-12'});
+      equal((day['food']! as Map)['milliliters'], '74');
+      equal((day['food']! as Map)['estimatedItems'], 1);
+      equal(day['totalWithFoodMilliliters'], '74');
       day = await ok('water day', {'date': '2026-12-09'});
       equal((day['food']! as Map)['milliliters'], '192');
       equal(day['totalWithFoodMilliliters'], '442');

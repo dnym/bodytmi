@@ -477,6 +477,7 @@ final class StringsSv extends S {
     'fibre' => 'Fiber',
     'protein' => 'Protein',
     'salt' => 'Salt',
+    'water' => 'Vatten',
     _ => prettyId(id),
   };
   String get carbsShort => 'Kolhydr.';
@@ -2597,4 +2598,11 @@ final class StringsSv extends S {
   @override
   String reachTarget(String nutrient, String amount) =>
       'Nå målet för $nutrient: $amount';
+  @override
+  String get waterFieldHelp =>
+      'Valfritt. Lämnas fältet tomt uppskattas vattnet som det som återstår '
+      'efter fett, kolhydrat, fiber, protein och salt.';
+  @override
+  String get waterIncludesEstimates =>
+      'Vattnet i vissa livsmedel är uppskattat från näringsdeklarationen.';
 }

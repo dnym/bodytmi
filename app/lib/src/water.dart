@@ -17,6 +17,7 @@ typedef WaterData = ({
   List<Map<String, Object?>> drinks,
   String? withFoodMilliliters,
   bool lowerBound,
+  bool estimated,
   Map<String, Object?> reference,
 });
 
@@ -30,6 +31,7 @@ Future<WaterData> loadWater(ProfileClient p, String date) async {
     drinks: [for (final d in day['drinks']! as List) d as Map<String, Object?>],
     withFoodMilliliters: day['totalWithFoodMilliliters'] as String?,
     lowerBound: day['totalIsLowerBound'] == true,
+    estimated: ((day['food'] as Map?)?['estimatedItems'] as int? ?? 0) > 0,
     reference: day['reference']! as Map<String, Object?>,
   );
 }
@@ -184,6 +186,7 @@ final class _WaterBodyState extends State<_WaterBody> {
           targetText,
         ),
       ),
+      if (data.estimated) Muted(s.waterIncludesEstimates),
       Muted(s.waterSource),
     ];
   }

@@ -96,6 +96,8 @@ final class WaterService {
         'status': diaryStatus == 'unlogged' ? 'unavailable' : water['status'],
         'milliliters': foodMl?.toString(),
         'knownItems': water['knownItems'],
+        // Items whose water was estimated by difference from the label.
+        'estimatedItems': water['derivedItems'] ?? 0,
         'items': (diary['totals']! as Map)['items'],
         'note': 'Water in diary foods; 1 g counts as 1 ml.',
       },

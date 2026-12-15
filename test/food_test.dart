@@ -325,6 +325,109 @@ void foodTests() {
     equal(quick.display('sodium'), Fraction.integer(1000));
   });
 
+  test('water is estimated by difference when a label has none', () {
+    final store = <String, FoodRevision>{};
+    final math = FoodMath((ref) => store[foodRefKey(ref)]!);
+    Nutrition of(
+      Map<String, Object?> nutrients, {
+      String basis = '100g',
+      String unit = 'g',
+    }) => math.of(
+      FoodRevision.publish(_base('x', nutrients, basis: basis)),
+      QuantityAmount(Quantity('100', unit)),
+    );
+    Fraction g(String v) => Fraction.parse(v);
+    final pastaLabel = {
+      'energy': _q('352', 'kcal'),
+      'fat': _q('1.5', 'g'),
+      'carbohydrate': _q('70', 'g'),
+      'fibre': _q('3', 'g'),
+      'protein': _q('12', 'g'),
+      'salt': _q('0.01', 'g'),
+    };
+    // Dry pasta: 100 − 1.5 − 70 − 3 − 12 − 0.01.
+    final pasta = of(pastaLabel);
+    equal(pasta.display('water'), g('13.49'));
+    equal(pasta.derived['water'], 1);
+    equal(pasta.nutrientJson('water')['derivedItems'], 1);
+    // Oil is a liquid without water.
+    final oil = of({
+      'fat': _q('100', 'g'),
+      'carbohydrate': _q('0', 'g'),
+      'protein': _q('0', 'g'),
+    });
+    equal(oil.display('water'), Fraction.zero);
+    // Rounded labels can add up to more than the mass: never negative.
+    final over = of({
+      'fat': _q('60', 'g'),
+      'carbohydrate': _q('50', 'g'),
+      'protein': _q('0', 'g'),
+    });
+    equal(over.display('water'), Fraction.zero);
+    // Beer per 100 ml: 182.3 kJ, of which the label explains 66.3; the
+    // other 116 kJ is alcohol at 29 kJ/g = 4 g. 1 ml counts as 1 g.
+    final beer = of(
+      {
+        'energy': _q('182.3', 'kJ'),
+        'fat': _q('0', 'g'),
+        'carbohydrate': _q('3.5', 'g'),
+        'protein': _q('0.4', 'g'),
+      },
+      basis: '100ml',
+      unit: 'ml',
+    );
+    equal(beer.display('water'), g('92.1'));
+    // Declared alcohol is used instead of the energy gap.
+    final declared = of({
+      'energy': _q('182.3', 'kJ'),
+      'fat': _q('0', 'g'),
+      'carbohydrate': _q('3.5', 'g'),
+      'protein': _q('0.4', 'g'),
+      'alcohol': _q('3', 'g'),
+    });
+    equal(declared.display('water'), g('93.1'));
+    // A declared water value is kept; a missing macro means no estimate.
+    final printed = of({...pastaLabel, 'water': _q('10', 'g')});
+    equal(printed.display('water'), Fraction.integer(10));
+    equal(printed.derived['water'], null);
+    final partial = of({'energy': _q('100', 'kcal'), 'fat': _q('1', 'g')});
+    equal(partial.status('water'), 'unavailable');
+    // A quick entry has no mass to estimate from.
+    final quick = DiaryEntry.fromJson({
+      'id': 'q',
+      'at': '2026-11-17T12:00:00+01:00',
+      'quick': {
+        'fat': _q('1', 'g'),
+        'carbohydrate': _q('1', 'g'),
+        'protein': _q('1', 'g'),
+      },
+    }).nutrition(math);
+    equal(quick.status('water'), 'unavailable');
+
+    // A cooked batch: the mass gained in the pot is absorbed water.
+    final dry = FoodRevision.publish(_base('pasta', pastaLabel));
+    store[foodRefKey(dry.ref)] = dry;
+    Food pot(String id, String finalMass) => Food.fromJson({
+      'id': id,
+      'name': id,
+      'kind': 'composite',
+      'components': [
+        {
+          'food': {'id': 'pasta', 'revision': 1},
+          'amount': _q('100', 'g'),
+        },
+      ],
+      'batch': {'finalMass': _q(finalMass, 'g')},
+    });
+    final cooked = math.whole(FoodRevision.publish(pot('cooked', '250')));
+    equal(cooked.display('water'), g('163.49'));
+    equal(cooked.derived['water'], 1);
+    equal(cooked.display('carbohydrate'), Fraction.integer(70));
+    // Boiled dry: water lost, never below zero.
+    final burnt = math.whole(FoodRevision.publish(pot('burnt', '50')));
+    equal(burnt.display('water'), Fraction.zero);
+  });
+
   test('Open Food Facts products map exactly or are refused', () {
     equal(plainDecimal('2e-05'), '0.00002');
     equal(plainDecimal('1.5E+2'), '150');

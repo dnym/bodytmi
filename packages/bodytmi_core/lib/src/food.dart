@@ -445,8 +445,14 @@ final class Nutrition {
   /// One item with canonical [values]. When it declares only one of salt
   /// and sodium, the other follows from the EU labelling definition
   /// salt = sodium × 2.5 (Regulation (EU) 1169/2011, Annex I) and is counted
-  /// in [derived].
-  factory Nutrition.item(Map<String, Fraction> values, Fraction? grams) {
+  /// in [derived]. With [mass] (the grams the values are spread over) a
+  /// missing water value is estimated by [estimateWater], also counted in
+  /// [derived].
+  factory Nutrition.item(
+    Map<String, Fraction> values,
+    Fraction? grams, {
+    Fraction? mass,
+  }) {
     final all = {...values};
     final derived = <String, int>{};
     final factor = Fraction.parse('2.5');
@@ -457,6 +463,13 @@ final class Nutrition {
       all['salt'] = all['sodium']! * factor;
       derived['salt'] = 1;
     }
+    if (mass != null && !all.containsKey('water')) {
+      final water = estimateWater(all, mass);
+      if (water != null) {
+        all['water'] = water;
+        derived['water'] = 1;
+      }
+    }
     return Nutrition(
       1,
       all,
@@ -466,6 +479,46 @@ final class Nutrition {
     );
   }
 
+  /// Water by difference, in kg, of [grams] of a food with canonical
+  /// [values]: what is left of the mass after fat, carbohydrate, protein,
+  /// fibre, ash (else salt) and alcohol. Null unless fat, carbohydrate and
+  /// protein are all declared. A nutrition label lists everything that has
+  /// mass except water, ash and alcohol; when alcohol is not declared,
+  /// declared energy beyond what the listed nutrients give (37 kJ/g fat,
+  /// 17 carbohydrate and protein, 8 fibre) is read as alcohol at 29 kJ/g
+  /// (Regulation (EU) 1169/2011, Annex XIV). Never negative. A label
+  /// without fibre or ash gives slightly too much water.
+  static Fraction? estimateWater(Map<String, Fraction> values, Fraction grams) {
+    final fat = values['fat'];
+    final carbohydrate = values['carbohydrate'];
+    final protein = values['protein'];
+    if (fat == null || carbohydrate == null || protein == null) return null;
+    final fibre = values['fibre'] ?? Fraction.zero;
+    var solids =
+        fat +
+        carbohydrate +
+        protein +
+        fibre +
+        (values['ash'] ?? values['salt'] ?? Fraction.zero);
+    final alcohol = values['alcohol'];
+    final energy = values['energy'];
+    if (alcohol != null) {
+      solids += alcohol;
+    } else if (energy != null) {
+      // Canonical energy is kJ and canonical mass kg.
+      final unexplained =
+          energy -
+          (fat * Fraction.integer(37000) +
+              (carbohydrate + protein) * Fraction.integer(17000) +
+              fibre * Fraction.integer(8000));
+      if (!unexplained.numerator.isNegative) {
+        solids += unexplained / Fraction.integer(29000);
+      }
+    }
+    final water = grams / Fraction.integer(1000) - solids;
+    return water.numerator.isNegative ? Fraction.zero : water;
+  }
+
   final int items;
 
   /// Canonical quantity values (kg for masses, kJ for energy).
@@ -473,7 +526,7 @@ final class Nutrition {
   final Map<String, int> known;
 
   /// Items whose value of a nutrient was derived (salt from sodium or the
-  /// reverse) rather than declared.
+  /// reverse, water by difference) rather than declared.
   final Map<String, int> derived;
 
   /// Mass eaten, when every part has a known mass.
@@ -570,10 +623,15 @@ final class FoodMath {
       } else if (food.density != null) {
         grams = units * food.density!.gramsPerMl;
       }
-      return Nutrition.item({
-        for (final e in food.nutrients.entries)
-          e.key: Fraction.decimal(e.value.value) * factor,
-      }, grams);
+      return Nutrition.item(
+        {
+          for (final e in food.nutrients.entries)
+            e.key: Fraction.decimal(e.value.value) * factor,
+          // Per 100 ml without a density: 1 ml counts as 1 g.
+        },
+        grams,
+        mass: grams ?? units,
+      );
     }
     final whole = this.whole(revision);
     return whole.scaled(_compositeFactor(revision, whole, amount));
@@ -594,18 +652,39 @@ final class FoodMath {
       final batch = revision.food.batch;
       final result = batch == null
           ? sum
-          : Nutrition(
-              sum.items,
-              sum.values,
-              sum.known,
-              _grams(batch.finalMass),
-              derived: sum.derived,
-            );
+          : _cooked(sum, _grams(batch.finalMass));
       _wholes[key] = result;
       return result;
     } finally {
       _active.remove(key);
     }
+  }
+
+  /// [sum] of the ingredients as a batch of [finalGrams]. When every
+  /// ingredient has a known mass and water, the mass gained or lost in
+  /// cooking is counted as water (absorbed or boiled off), marked derived.
+  static Nutrition _cooked(Nutrition sum, Fraction finalGrams) {
+    final values = sum.values;
+    final derived = sum.derived;
+    final raw = sum.grams;
+    if (raw == null || sum.items == 0 || sum.status('water') != 'known') {
+      return Nutrition(
+        sum.items,
+        values,
+        sum.known,
+        finalGrams,
+        derived: derived,
+      );
+    }
+    final water =
+        values['water']! + (finalGrams - raw) / Fraction.integer(1000);
+    return Nutrition(
+      sum.items,
+      {...values, 'water': water.numerator.isNegative ? Fraction.zero : water},
+      sum.known,
+      finalGrams,
+      derived: {...derived, 'water': sum.items},
+    );
   }
 
   Fraction _compositeFactor(

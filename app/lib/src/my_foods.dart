@@ -36,6 +36,7 @@ const foodNutrients = [
   ('fibre', 'g'),
   ('protein', 'g'),
   ('salt', 'g'),
+  ('water', 'g'),
 ];
 
 /// Your foods (typed in, adopted from the dataset, looked up) and your
@@ -675,6 +676,7 @@ final class _FoodFormScreenState extends State<FoodFormScreen> {
               controller: nutrients[id]!,
               label: s.nutrient(id),
               suffix: units[id],
+              helper: id == 'water' ? s.waterFieldHelp : null,
             ),
           Text(s.portions),
           for (final (i, p) in portions.indexed)
