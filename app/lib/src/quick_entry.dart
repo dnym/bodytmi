@@ -1138,7 +1138,12 @@ final class AmountPreview extends StatelessWidget {
     required this.unit,
     required this.whole,
     required this.onFill,
+    this.replaced = const {},
   });
+
+  /// What the entry being edited already adds to the day's totals, so the
+  /// day shows with the new amount in place of the saved one.
+  final Map<String, double> replaced;
 
   /// Per one unit of [amount].
   final Map<String, double> rate;
@@ -1167,7 +1172,10 @@ final class AmountPreview extends StatelessWidget {
       final digits = kcal ? 0 : 1;
       final suffix = kcal ? 'kcal' : 'g';
       final now = per == null ? null : per * amount;
-      final eaten = number(at(diary, ['totals', 'nutrients', id, 'value']));
+      final logged = number(at(diary, ['totals', 'nutrients', id, 'value']));
+      final eaten = logged == null && replaced[id] == null
+          ? null
+          : (logged ?? 0) - (replaced[id] ?? 0);
       final target = number(
         at(diary, ['budget', 'goals', id, 'target', 'value']),
       );

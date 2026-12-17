@@ -74,6 +74,14 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
   bool busy = false;
   bool _filled = false;
 
+  /// Energy and macros per one gram or millilitre ('' key) or per one of a
+  /// portion (its id), of the pinned food revision, for the live preview.
+  final _rates = <String, Map<String, double>>{};
+
+  /// The entry's diary day and what the saved entry adds to its totals.
+  Map<String, Object?>? _diary;
+  Map<String, double> _saved = const {};
+
   bool get _isFood => widget.entry['food'] != null;
 
   String get _unit => widget.food?['basis'] == '100ml' ? 'ml' : 'g';
@@ -106,12 +114,67 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
       amount.text = shown(entered['value']);
     }
     name.text = '${widget.entry['name'] ?? ''}';
+    if (_isFood) {
+      amount.addListener(() => setState(() {}));
+      _loadRate(portion);
+      _loadDay();
+    }
     final q = widget.entry['quick'];
     if (q is Map) {
       for (final MapEntry(:key, :value) in quick.entries) {
         final v = q[key];
         if (v is Map) value.text = shown((v['entered'] ?? v)['value']);
       }
+    }
+  }
+
+  static Map<String, double> _values(Object? nutrition, double divisor) => {
+    for (final id in previewNutrients)
+      if (double.tryParse('${at(nutrition, ['nutrients', id, 'value'])}')
+          case final v?)
+        id: v / divisor,
+  };
+
+  Future<void> _loadRate(String? portion) async {
+    final key = portion ?? '';
+    if (_rates.containsKey(key)) return;
+    try {
+      final n = await ProfileScope.of(context)
+          .call<Map<String, Object?>>('food nutrition', {
+            'food': widget.entry['food'],
+            'amount': portion == null
+                ? {'value': '100', 'unit': _unit}
+                : {'portion': portion, 'count': '1'},
+            'nutrients': previewNutrients,
+          });
+      if (mounted) {
+        setState(() => _rates[key] = _values(n, portion == null ? 100 : 1));
+      }
+    } on BodyTmiException {
+      // No preview for this amount; saving still works.
+    }
+  }
+
+  Future<void> _loadDay() async {
+    try {
+      final d = await ProfileScope.of(context)
+          .call<Map<String, Object?>>('diary day', {
+            'date': '${widget.entry['date'] ?? isoDate(time)}',
+            'nutrients': previewNutrients,
+          });
+      // Without the saved entry among the day's entries its share of the
+      // totals is unknown, so no day column is shown.
+      for (final row in d['entries']! as List) {
+        if (at(row, ['entry', 'id']) != widget.entry['id']) continue;
+        if (mounted) {
+          setState(() {
+            _diary = d;
+            _saved = _values((row as Map)['nutrition'], 1);
+          });
+        }
+      }
+    } on BodyTmiException {
+      // The amount's own nutrients still show.
     }
   }
 
@@ -253,15 +316,38 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
                 ChoiceChip(
                   label: Text(_unit),
                   selected: portion == null,
-                  onSelected: (_) => setState(() => portion = null),
+                  onSelected: (_) {
+                    setState(() => portion = null);
+                    _loadRate(null);
+                  },
                 ),
                 for (final p in _portions)
                   ChoiceChip(
                     label: Text('${p['name'] ?? p['id']}'),
                     selected: portion == p['id'],
-                    onSelected: (_) => setState(() => portion = '${p['id']}'),
+                    onSelected: (_) {
+                      setState(() => portion = '${p['id']}');
+                      _loadRate(portion);
+                    },
                   ),
               ],
+            ),
+          if (_rates[portion ?? ''] case final rate?)
+            AmountPreview(
+              rate: rate,
+              amount:
+                  double.tryParse(
+                    parseDecimal(Fmt.of(context).locale, amount.text.trim()) ??
+                        '',
+                  ) ??
+                  0,
+              diary: _diary,
+              replaced: _saved,
+              unit: portion == null
+                  ? _unit
+                  : '× ${_portions.firstWhere((p) => p['id'] == portion, orElse: () => {'id': portion})['name'] ?? portion}',
+              whole: portion == null,
+              onFill: (text) => amount.text = text,
             ),
         ] else ...[
           TextField(

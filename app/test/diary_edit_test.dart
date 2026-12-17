@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/format.dart' show at;
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -115,6 +116,54 @@ void main() {
       await waitFor(tester, find.text('Entry deleted'));
       list = await entries(tester);
       expect(list.map((e) => e['id']), isNot(contains('breakfast-2')));
+    } finally {
+      await finish(tester);
+    }
+  });
+
+  testWidgets('a food entry previews its amount and the day with it', (
+    tester,
+  ) async {
+    await start(tester);
+    try {
+      final day = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('diary day', {'date': '2026-11-18'}),
+      );
+      double of(Object? from, List<String> path) => double.parse(
+        '${path.fold<Object?>(from, (m, k) => (m as Map?)?[k])}',
+      );
+      final row = (day['entries']! as List).firstWhere(
+        (e) => ((e as Map)['entry'] as Map)['id'] == 'breakfast-1',
+      );
+      final saved = of(row, ['nutrition', 'nutrients', 'energy', 'value']);
+      final grams = of(row, ['entry', 'amount', 'entered', 'value']);
+      final total = of(day, ['totals', 'nutrients', 'energy', 'value']);
+      final goal =
+          at(day, ['budget', 'goals', 'energy', 'target', 'value']) ??
+          at(day, ['budget', 'goals', 'energy', 'maximum', 'value']);
+      String shown(double v) => v
+          .toStringAsFixed(0)
+          .replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]},');
+      String ofGoal(double v) => goal == null
+          ? '${shown(v)} kcal'
+          : '${shown(v)} / ${shown(double.parse('$goal'))} kcal';
+
+      await tester.tap(find.text('Cottage cheese 1.5%'));
+      await waitFor(tester, find.byKey(const ValueKey('this-energy')));
+      await waitFor(tester, find.text(ofGoal(total)));
+      Text text(String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
+      // Unchanged, the day is what it already was.
+      expect(text('this-energy').data, '${shown(saved)} kcal');
+      expect(text('day-energy').data, ofGoal(total));
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Amount'),
+        (grams * 2).toStringAsFixed(0),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(text('this-energy').data, '${shown(saved * 2)} kcal');
+      expect(text('day-energy').data, ofGoal(total + saved));
     } finally {
       await finish(tester);
     }
