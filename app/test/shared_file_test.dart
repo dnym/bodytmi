@@ -86,7 +86,7 @@ void main() {
       await waitFor(
         tester,
         find.text(
-          'BodyTMI opens shared recipes here; restore backups in More.',
+          'BodyTMI opens shared recipes and programs here; restore backups in More.',
         ),
       );
     } finally {

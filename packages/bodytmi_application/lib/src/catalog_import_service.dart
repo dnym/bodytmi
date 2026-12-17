@@ -17,7 +17,8 @@ typedef CatalogImportEntry = ({
 /// Previews and applies a [CatalogImportDocument]. Applying is atomic and
 /// idempotent: unchanged entries do nothing, new ones are published, and
 /// changed ones are refused unless `onChanged: update` publishes their next
-/// revision. Nothing is ever deleted; entries missing from the file stay.
+/// revision, or `onChanged: keep` leaves them as published. Nothing is ever
+/// deleted; entries missing from the file stay.
 final class CatalogImportService {
   const CatalogImportService(this.repository);
   final TrainingRepository repository;
@@ -147,8 +148,8 @@ final class CatalogImportService {
     required bool confirm,
   }) => repository.transaction(() async {
     if (!confirm) invalid('Applying a catalog import requires confirm:true.');
-    if (!{'reject', 'update'}.contains(onChanged))
-      invalid('onChanged must be reject or update.');
+    if (!{'reject', 'update', 'keep'}.contains(onChanged))
+      invalid('onChanged must be reject, update or keep.');
     final plan = await _plan(document);
     final changed = plan.where((e) => e.status == 'changed').toList();
     if (changed.isNotEmpty && onChanged == 'reject')
@@ -160,7 +161,11 @@ final class CatalogImportService {
       );
     final byKey = {for (final e in plan) '${e.kind}/${e.id}': e};
     bool publishes(String kind, String id) =>
-        byKey['$kind/$id']!.status != 'unchanged';
+        switch (byKey['$kind/$id']!.status) {
+          'unchanged' => false,
+          'changed' => onChanged == 'update',
+          _ => true,
+        };
     int expected(String kind, String id) => byKey['$kind/$id']!.current ?? 0;
     final catalog = CatalogService(repository);
     final equipment = EquipmentService(repository);

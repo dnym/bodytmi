@@ -15,6 +15,7 @@ import 'gyms.dart' show freeId;
 import 'l10n/strings.dart';
 import 'label_photo.dart';
 import 'profile.dart';
+import 'program_share.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
 import 'removal.dart' show backupBeforeDelete;
@@ -364,6 +365,7 @@ Future<void> importSharedFoods(BuildContext context) async {
 }
 
 /// Shows what a shared recipe file adds, then imports it all or nothing.
+/// A shared program file goes to its own import ([importSharedProgram]).
 Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
   final profile = ProfileScope.of(context);
   final messenger = ScaffoldMessenger.of(context);
@@ -377,6 +379,11 @@ Future<void> importSharedBytes(BuildContext context, Uint8List bytes) async {
       document = jsonDecode(utf8.decode(bytes));
     } on FormatException {
       throw BodyTmiException('invalid', s.notASharedRecipe);
+    }
+    if (document is Map<String, Object?> &&
+        document['format'] == sharedProgramFormat) {
+      if (context.mounted) await importSharedProgram(context, document);
+      return;
     }
     if (document is! Map || document['format'] != 'bodytmi-food-import/1') {
       throw BodyTmiException('invalid', s.openRecipesHere);

@@ -52,6 +52,9 @@ const storedCommandNames = [
   'store delete',
   'store delete-session',
   'program archive',
+  'program share',
+  'program import-preview',
+  'program import',
   'program unarchive',
   'program archived',
   'program usage',
@@ -433,6 +436,9 @@ Future<Map<String, Object?>> executeStored(
     'store delete' => {'templateId', 'confirm', 'withHistory'},
     'store delete-session' => {'id', 'expectedVersion', 'confirm'},
     'program archive' => {'programId', 'at'},
+    'program share' => {'programId', 'revision'},
+    'program import-preview' => {'document', 'name', 'exerciseDataset'},
+    'program import' => {'document', 'name', 'exerciseDataset', 'confirm'},
     'program unarchive' => {'programId'},
     'program archived' => <String>{},
     'program usage' => {'programId'},
@@ -2528,6 +2534,28 @@ Future<Map<String, Object?>> executeStored(
           expectedVersion: version,
           confirm: flag('confirm'),
         );
+      case 'program share':
+        data = await ProgramShareService(store).share(
+          identifier(request, 'programId'),
+          request.containsKey('revision') ? integer('revision') : null,
+        );
+      case 'program import-preview' || 'program import':
+        final shares = ProgramShareService(store);
+        final document = CatalogImportDocument.fromJson(request['document']);
+        final name = identifier(request, 'name');
+        final library = request['exerciseDataset'] == null
+            ? null
+            : await readExerciseDataset(
+                requiredString(request, 'exerciseDataset'),
+              );
+        data = command == 'program import'
+            ? await shares.import(
+                document,
+                name,
+                confirm: flag('confirm'),
+                library: library,
+              )
+            : await shares.preview(document, name, library: library);
       case 'program archive':
         final programs = ProgramArchiveService(store);
         final id = identifier(request, 'programId');

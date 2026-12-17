@@ -534,7 +534,7 @@ final class StringsSv extends S {
   String get fileTooLarge => 'Filen är för stor.';
   String get notASharedRecipe => 'Det här är inget delat recept.';
   String get openRecipesHere =>
-      'BodyTMI öppnar delade recept här; återställ säkerhetskopior under Mer.';
+      'BodyTMI öppnar delade recept och program här; återställ säkerhetskopior under Mer.';
   String get importSharedRecipeTitle => 'Importera delat recept';
   String importNew(String names) => 'Nytt: $names';
   String importUnchanged(String names) =>
@@ -2610,4 +2610,29 @@ final class StringsSv extends S {
       'Kokt i vatten: lägg till cirka $grams g vatten';
   @override
   String cookingWaterName(String food) => 'Kokvatten ($food)';
+  @override
+  String get shareProgram => 'Dela';
+  @override
+  String get saveProgramFile => 'Spara som fil';
+  @override
+  String get savedProgramFile => 'Programfilen sparades.';
+  @override
+  String get importSharedProgram => 'Importera ett delat program';
+  @override
+  String get importSharedProgramTitle => 'Importera delat program';
+  @override
+  String get notASharedProgram => 'Det här är inget delat program.';
+  @override
+  String sharedProgramWorkouts(int count) => 'Pass: $count';
+  @override
+  String sharedProgramLibrary(int count) =>
+      'Övningar från övningsbiblioteket: $count';
+  @override
+  String sharedProgramNewExercises(String names) => 'Nya övningar: $names';
+  @override
+  String sharedProgramKept(String names) =>
+      'Finns redan hos dig; dina behålls: $names';
+  @override
+  String programImported(String name) =>
+      '$name har lagts till bland dina program.';
 }

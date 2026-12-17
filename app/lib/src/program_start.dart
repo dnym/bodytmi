@@ -12,6 +12,7 @@ import 'help.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
 import 'program_editor.dart';
+import 'program_share.dart';
 import 'quick_entry.dart' show ProblemText;
 import 'removal.dart' show backupBeforeDelete;
 import 'session.dart' show parseDecimal;
@@ -263,10 +264,25 @@ final class ProgramStartScreen extends StatelessWidget {
                         ),
                         PopupMenuButton<String>(
                           tooltip: S.of(context).moreOptions,
-                          onSelected: (v) => v == 'archive'
-                              ? _archive(context, p)
-                              : _delete(context, p, archived: false),
+                          onSelected: (v) => switch (v) {
+                            'share' || 'save' => shareProgram(
+                              context,
+                              _programId(p),
+                              _programName(p),
+                              save: v == 'save',
+                            ),
+                            'archive' => _archive(context, p),
+                            _ => _delete(context, p, archived: false),
+                          },
                           itemBuilder: (_) => [
+                            PopupMenuItem(
+                              value: 'share',
+                              child: Text(S.of(context).shareProgram),
+                            ),
+                            PopupMenuItem(
+                              value: 'save',
+                              child: Text(S.of(context).saveProgramFile),
+                            ),
                             PopupMenuItem(
                               value: 'archive',
                               child: Text(S.of(context).archiveWorkout),
@@ -286,6 +302,14 @@ final class ProgramStartScreen extends StatelessWidget {
                     onPressed: () => openProgramEditor(context, clock: clock),
                     icon: const Icon(Icons.add),
                     label: Text(S.of(context).newProgram),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => pickSharedProgram(context),
+                    icon: const Icon(Icons.file_open_outlined),
+                    label: Text(S.of(context).importSharedProgram),
                   ),
                 ),
                 if (d.archived.isNotEmpty)
@@ -327,33 +351,37 @@ final class ProgramStartScreen extends StatelessWidget {
           const WorkoutsCard(),
           SectionCard(
             title: S.of(context).blueprints,
-            child: d.blueprints.isEmpty
-                ? _CatalogImport()
-                : Column(
-                    children: [
-                      for (final b in d.blueprints)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text('${at(b, ['blueprint', 'name'])}'),
-                          subtitle: Text(
-                            '${at(b, ['blueprint', 'source']) ?? ''}',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => BlueprintScreen(
-                                blueprint: b,
-                                gyms: d.gyms,
-                                takenRuns: d.runs,
-                                clock: clock,
-                              ),
-                            ),
-                          ),
+            child: Column(
+              children: [
+                // Shared programs are blueprints too; the starter
+                // catalog stays on offer until it has been added.
+                if (!d.blueprints.any(
+                  (b) => at(b, ['blueprint', 'id']) == 'gzclp',
+                ))
+                  _CatalogImport(),
+                for (final b in d.blueprints)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('${at(b, ['blueprint', 'name'])}'),
+                    subtitle: Text(
+                      '${at(b, ['blueprint', 'source']) ?? ''}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => BlueprintScreen(
+                          blueprint: b,
+                          gyms: d.gyms,
+                          takenRuns: d.runs,
+                          clock: clock,
                         ),
-                    ],
+                      ),
+                    ),
                   ),
+              ],
+            ),
           ),
         ],
       ),

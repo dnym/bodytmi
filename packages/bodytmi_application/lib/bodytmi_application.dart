@@ -19,6 +19,7 @@ export 'src/progression_reconciliation.dart';
 export 'src/reconciliation_receipt.dart';
 export 'src/canonical_json.dart';
 export 'src/program_service.dart';
+export 'src/program_share.dart';
 export 'src/stored_body_mass_service.dart';
 export 'src/effective_mass_service.dart';
 export 'src/timing_service.dart';

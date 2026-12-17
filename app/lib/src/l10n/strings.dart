@@ -1712,6 +1712,19 @@ abstract class S {
   // Water absorbed in cooking (quick_entry.dart).
   String cookedInWater(int grams);
   String cookingWaterName(String food);
+
+  // Shared programs (program_share.dart).
+  String get shareProgram;
+  String get saveProgramFile;
+  String get savedProgramFile;
+  String get importSharedProgram;
+  String get importSharedProgramTitle;
+  String get notASharedProgram;
+  String sharedProgramWorkouts(int count);
+  String sharedProgramLibrary(int count);
+  String sharedProgramNewExercises(String names);
+  String sharedProgramKept(String names);
+  String programImported(String name);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

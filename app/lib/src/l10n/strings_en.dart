@@ -529,7 +529,7 @@ final class StringsEn extends S {
   String get fileTooLarge => 'The file is too large.';
   String get notASharedRecipe => 'This is not a shared recipe.';
   String get openRecipesHere =>
-      'BodyTMI opens shared recipes here; restore backups in More.';
+      'BodyTMI opens shared recipes and programs here; restore backups in More.';
   String get importSharedRecipeTitle => 'Import shared recipe';
   String importNew(String names) => 'New: $names';
   String importUnchanged(String names) => 'Already in your foods: $names';
@@ -2525,4 +2525,28 @@ final class StringsEn extends S {
       'Boiled in water: add about $grams g water';
   @override
   String cookingWaterName(String food) => 'Cooking water ($food)';
+  @override
+  String get shareProgram => 'Share';
+  @override
+  String get saveProgramFile => 'Save as a file';
+  @override
+  String get savedProgramFile => 'Program file saved.';
+  @override
+  String get importSharedProgram => 'Import a shared program';
+  @override
+  String get importSharedProgramTitle => 'Import shared program';
+  @override
+  String get notASharedProgram => 'This is not a shared program.';
+  @override
+  String sharedProgramWorkouts(int count) => 'Workouts: $count';
+  @override
+  String sharedProgramLibrary(int count) =>
+      'Exercises from the exercise library: $count';
+  @override
+  String sharedProgramNewExercises(String names) => 'New exercises: $names';
+  @override
+  String sharedProgramKept(String names) =>
+      'You already have these; yours are kept: $names';
+  @override
+  String programImported(String name) => '$name was added to your programs.';
 }
