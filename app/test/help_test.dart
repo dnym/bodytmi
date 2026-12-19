@@ -103,6 +103,7 @@ void main() {
         ('Importera CSV', 'Importera en CSV-fil'),
       ]) {
         await tester.ensureVisible(find.text(tile));
+        await tester.pump(); // More scrolls at this size.
         await tester.tap(find.text(tile));
         await settle(tester);
         await tester.tap(find.byTooltip('Hjälp'));

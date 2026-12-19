@@ -1729,6 +1729,29 @@ abstract class S {
   String get tempoFromSetting;
   String tempoOf(String value);
   String enterTempoFor(String value);
+  String get progressionRules;
+  String get progressionRulesHint;
+  String get noProgressionRules;
+  String get rulesNote;
+  String get newRule;
+  String ruleDouble(String low, String high, String step);
+  String ruleDeload(String percent, String after);
+  String get ruleNoDeload;
+  String get ruleThreshold;
+  String get ruleOrdinal;
+  String usedInWorkouts(String names);
+  String get notUsedInWorkouts;
+  String get exerciseGroups;
+  String get exerciseGroupsHint;
+  String get noExerciseGroups;
+  String get newGroup;
+  String get editGroup;
+  String get groupNeedsName;
+  String get groupEmpty;
+  String get exerciseGroupNote;
+  String get noExercisesForGroup;
+  String get groupNoHistory;
+  String get allGroups;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

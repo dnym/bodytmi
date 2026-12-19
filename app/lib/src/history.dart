@@ -4,6 +4,7 @@ import 'catalog_names.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
+import 'training_catalog.dart' show exerciseGroups;
 import 'widgets.dart';
 
 /// One exercise as done (exercise, implementation and equipment), with its
@@ -113,72 +114,117 @@ Future<List<ExerciseHistory>> exerciseHistories(ProfileClient p) async {
 }
 
 /// The Train tab's list of exercises with history.
-final class ProgressCard extends StatelessWidget {
+typedef _Progress = (
+  List<ExerciseHistory>,
+  CatalogNames,
+  Map<String, ({String name, Set<String> exercises})>,
+);
+
+final class ProgressCard extends StatefulWidget {
   const ProgressCard({super.key});
 
-  static Future<(List<ExerciseHistory>, CatalogNames)> _load(
-    ProfileClient p,
-  ) async => (await exerciseHistories(p), await CatalogNames.load(p));
+  @override
+  State<ProgressCard> createState() => _ProgressCardState();
+}
+
+final class _ProgressCardState extends State<ProgressCard> {
+  /// The exercise group shown (More → Exercise groups), or null for all.
+  String? group;
+
+  static Future<_Progress> _load(ProfileClient p) async => (
+    await exerciseHistories(p),
+    await CatalogNames.load(p),
+    await exerciseGroups(p),
+  );
 
   @override
-  Widget build(BuildContext context) =>
-      ProfileLoader<(List<ExerciseHistory>, CatalogNames)>(
-        load: _load,
-        builder: (context, data) {
-          final (list, names) = data;
-          final f = Fmt.of(context);
-          final s = S.of(context);
-          return SectionCard(
-            title: s.progress,
-            child: list.isEmpty
-                ? EmptyNote(s.progressEmpty)
-                : Column(
-                    children: [
-                      for (final h in list)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(names.exercise(context, h.exercise)),
-                          subtitle: Text(
-                            [
-                              if (h.context['implementation'] != null)
-                                names.implementation(
-                                  context,
-                                  '${h.context['implementation']}',
-                                ),
-                              if (h.context['equipment'] != null)
-                                names.equipment(
-                                  context,
-                                  '${h.context['equipment']}',
-                                ),
-                              if (h.imported) s.imported,
-                            ].join(' · '),
+  Widget build(BuildContext context) => ProfileLoader<_Progress>(
+    load: _load,
+    builder: (context, data) {
+      final (all, names, groups) = data;
+      final f = Fmt.of(context);
+      final s = S.of(context);
+      final members = groups[group]?.exercises;
+      final list = [
+        for (final h in all)
+          if (members == null || members.contains(h.exercise)) h,
+      ];
+      final sorted = groups.entries.toList()
+        ..sort(
+          (a, b) =>
+              a.value.name.toLowerCase().compareTo(b.value.name.toLowerCase()),
+        );
+      return SectionCard(
+        title: s.progress,
+        child: all.isEmpty
+            ? EmptyNote(s.progressEmpty)
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (groups.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: Text(s.allGroups),
+                          selected: members == null,
+                          onSelected: (_) => setState(() => group = null),
+                        ),
+                        for (final g in sorted)
+                          ChoiceChip(
+                            key: ValueKey('group-${g.key}'),
+                            label: Text(g.value.name),
+                            selected: group == g.key,
+                            onSelected: (_) => setState(() => group = g.key),
                           ),
-                          trailing: h.latestTop == null
-                              ? null
-                              : Text(
-                                  f.quantity(
-                                    at(h.latestTop, ['actual', 'entered']) ??
-                                        h.latestTop!['actual'],
-                                    digits: 3,
-                                  ),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => ExerciseHistoryScreen(
-                                history: h,
-                                name: names.exercise(context, h.exercise),
+                      ],
+                    ),
+                  if (list.isEmpty) EmptyNote(s.groupNoHistory),
+                  for (final h in list)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(names.exercise(context, h.exercise)),
+                      subtitle: Text(
+                        [
+                          if (h.context['implementation'] != null)
+                            names.implementation(
+                              context,
+                              '${h.context['implementation']}',
+                            ),
+                          if (h.context['equipment'] != null)
+                            names.equipment(
+                              context,
+                              '${h.context['equipment']}',
+                            ),
+                          if (h.imported) s.imported,
+                        ].join(' · '),
+                      ),
+                      trailing: h.latestTop == null
+                          ? null
+                          : Text(
+                              f.quantity(
+                                at(h.latestTop, ['actual', 'entered']) ??
+                                    h.latestTop!['actual'],
+                                digits: 3,
+                              ),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => ExerciseHistoryScreen(
+                            history: h,
+                            name: names.exercise(context, h.exercise),
                           ),
                         ),
-                    ],
-                  ),
-          );
-        },
+                      ),
+                    ),
+                ],
+              ),
       );
+    },
+  );
 }
 
 /// One exercise: a chart of the top weight (or reps) per workout for each

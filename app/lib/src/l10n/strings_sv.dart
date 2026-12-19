@@ -2644,4 +2644,58 @@ final class StringsSv extends S {
   @override
   String enterTempoFor(String value) =>
       'Ange tempot för $value som sekunder per fas, till exempel 3-1-2-0.';
+  @override
+  String get progressionRules => 'Progressionsregler';
+  @override
+  String get progressionRulesHint =>
+      'Hur vikter och repetitioner ökar mellan pass';
+  @override
+  String get noProgressionRules =>
+      'Inga progressionsregler ännu. Skapa en här, eller när du väljer en övning i ett pass.';
+  @override
+  String get rulesNote =>
+      'En sparad regel kan inte ändras, eftersom pass och tidigare beslut hänvisar till den. Vill du ändra hur en övning ökar skapar du en ny regel och väljer den i passet.';
+  @override
+  String get newRule => 'Ny regel';
+  @override
+  String ruleDouble(String low, String high, String step) =>
+      '$low–$high reps, sedan +$step';
+  @override
+  String ruleDeload(String percent, String after) =>
+      '$percent % lättare efter $after missade pass i rad';
+  @override
+  String get ruleNoDeload => 'ingen deload';
+  @override
+  String get ruleThreshold => 'Tröskelregel';
+  @override
+  String get ruleOrdinal => 'Nivåstege';
+  @override
+  String usedInWorkouts(String names) => 'Används i: $names';
+  @override
+  String get notUsedInWorkouts => 'Används inte i något pass.';
+  @override
+  String get exerciseGroups => 'Övningsgrupper';
+  @override
+  String get exerciseGroupsHint =>
+      'Egna grupper av övningar, för att filtrera utvecklingen';
+  @override
+  String get noExerciseGroups => 'Inga grupper ännu.';
+  @override
+  String get newGroup => 'Ny grupp';
+  @override
+  String get editGroup => 'Ändra grupp';
+  @override
+  String get groupNeedsName => 'Ge gruppen ett namn.';
+  @override
+  String get groupEmpty => 'Inga övningar';
+  @override
+  String get exerciseGroupNote =>
+      'En grupp samlar bara övningar för visning, och en övning kan ingå i flera. Varje övning behåller sin egen historik och progression.';
+  @override
+  String get noExercisesForGroup =>
+      'Inga övningar ännu. Lägg först till dem i ett pass.';
+  @override
+  String get groupNoHistory => 'Inget loggat för övningarna i den här gruppen.';
+  @override
+  String get allGroups => 'Alla';
 }

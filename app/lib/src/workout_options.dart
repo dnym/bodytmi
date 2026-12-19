@@ -590,6 +590,17 @@ final class _LeverSheetState extends State<_LeverSheet> {
   }
 }
 
+/// Opens the new-rule sheet on its own (weight in kg on the `mass`
+/// metric); returns the saved `preset list` row, or null when cancelled.
+Future<Map<String, Object?>?> newProgressionRule(
+  BuildContext context, {
+  required Set<String> taken,
+}) => showModalBottomSheet<Map<String, Object?>>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _PresetSheet(massKey: 'mass', unit: 'kg', taken: taken),
+);
+
 /// A new double-progression preset: reps go up by one per session within
 /// a range; when every set reaches the top, the weight goes up and reps go
 /// back to the bottom. Publishes it and returns its `preset list` row.

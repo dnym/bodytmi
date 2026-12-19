@@ -2558,4 +2558,59 @@ final class StringsEn extends S {
   @override
   String enterTempoFor(String value) =>
       'Enter the tempo for $value as seconds per phase, like 3-1-2-0.';
+  @override
+  String get progressionRules => 'Progression rules';
+  @override
+  String get progressionRulesHint =>
+      'How weights and reps go up between workouts';
+  @override
+  String get noProgressionRules =>
+      'No progression rules yet. Make one here, or when choosing an exercise in a workout.';
+  @override
+  String get rulesNote =>
+      'A saved rule cannot be changed, because workouts and earlier decisions refer to it. To change how an exercise progresses, make a new rule and choose it in the workout.';
+  @override
+  String get newRule => 'New rule';
+  @override
+  String ruleDouble(String low, String high, String step) =>
+      '$low–$high reps, then +$step';
+  @override
+  String ruleDeload(String percent, String after) =>
+      '$percent % lighter after $after missed workouts in a row';
+  @override
+  String get ruleNoDeload => 'no deload';
+  @override
+  String get ruleThreshold => 'Threshold rule';
+  @override
+  String get ruleOrdinal => 'Level ladder';
+  @override
+  String usedInWorkouts(String names) => 'Used in: $names';
+  @override
+  String get notUsedInWorkouts => 'Not used in any workout.';
+  @override
+  String get exerciseGroups => 'Exercise groups';
+  @override
+  String get exerciseGroupsHint =>
+      'Your own groups of exercises, for filtering progress';
+  @override
+  String get noExerciseGroups => 'No groups yet.';
+  @override
+  String get newGroup => 'New group';
+  @override
+  String get editGroup => 'Edit group';
+  @override
+  String get groupNeedsName => 'Give the group a name.';
+  @override
+  String get groupEmpty => 'No exercises';
+  @override
+  String get exerciseGroupNote =>
+      'A group only gathers exercises for viewing, and an exercise can be in several. Each exercise keeps its own history and progression.';
+  @override
+  String get noExercisesForGroup =>
+      'No exercises yet. Add them in a workout first.';
+  @override
+  String get groupNoHistory =>
+      'Nothing logged for the exercises in this group.';
+  @override
+  String get allGroups => 'All';
 }
