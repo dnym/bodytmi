@@ -159,6 +159,109 @@ void main() {
     }
   });
 
+  testWidgets('a setting gives each value its own tempo', (tester) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-tempo-lever-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('New workout'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('New workout'));
+      await tester.tap(find.text('New workout'));
+      await waitFor(tester, find.text('No exercises yet.'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Push');
+      await tester.tap(find.text('Add exercise'));
+      await settle(tester);
+      await tester.tap(find.text('Tap to choose'));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search or name a new exercise'),
+        'Slow push-up',
+      );
+      await settle(tester);
+      await tester.tap(find.text('New exercise: Slow push-up'));
+      await settle(tester);
+      await tester.tap(find.text('Reps').first);
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Reps'), '8');
+
+      await tester.tap(find.text('More options'));
+      await settle(tester);
+      await tester.tap(find.text('Add a setting'));
+      await settle(tester);
+      await tester.enterText(
+        inSheet(find.widgetWithText(TextField, 'Name')).last,
+        'Speed',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Choices, separated by commas'),
+        'Standard, Slow',
+      );
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('tempo-per-value')));
+      await settle(tester);
+      await tester.enterText(
+        find.byKey(const ValueKey('tempo-standard')),
+        '2-0-1-0',
+      );
+      // A value without a tempo is refused.
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      expect(find.textContaining('Enter the tempo for Slow'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('tempo-slow')),
+        '4-1-1-0',
+      );
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      // The exercise's own tempo field gives way to the setting.
+      expect(find.text('Tempo comes from a setting above.'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'Tempo'), findsNothing);
+      await tester.ensureVisible(find.text('Done').last);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Done').last);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'push',
+        }),
+      );
+      final slot =
+          ((saved['definition']! as Map)['slots']! as List).single as Map;
+      final lever = (slot['categories']! as Map)['speed']! as Map;
+      expect(lever['values'], ['standard', 'slow']);
+      List<Object?> phases(String value) => [
+        for (final p
+            in ((lever['tempos']! as Map)[value]! as Map)['phases']! as List)
+          '${(p as Map)['id']}:${p['milliseconds']}',
+      ];
+      expect(phases('standard'), ['lower:2000', 'lift:1000']);
+      expect(phases('slow'), ['lower:4000', 'bottom:1000', 'lift:1000']);
+      // Rep sets run the tempo on an open-ended clock.
+      final timing = slot['timing']! as Map;
+      expect(timing['openEnded'], isTrue);
+      expect(timing.containsKey('tempo'), isFalse);
+    } finally {
+      await close(tester);
+    }
+  });
+
   testWidgets('a rep set with a tempo runs on a clock and ends by hand', (
     tester,
   ) async {

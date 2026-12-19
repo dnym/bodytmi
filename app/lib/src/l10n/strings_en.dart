@@ -2551,4 +2551,13 @@ final class StringsEn extends S {
   String programImported(String name) => '$name was added to your programs.';
   @override
   String get measuredTimeRecorded => 'The measured time is recorded.';
+  @override
+  String get tempoPerValue => 'Each value has its own tempo';
+  @override
+  String get tempoFromSetting => 'Tempo comes from a setting above.';
+  @override
+  String tempoOf(String value) => 'Tempo for $value';
+  @override
+  String enterTempoFor(String value) =>
+      'Enter the tempo for $value as seconds per phase, like 3-1-2-0.';
 }

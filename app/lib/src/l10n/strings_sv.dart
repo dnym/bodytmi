@@ -2637,4 +2637,13 @@ final class StringsSv extends S {
       '$name har lagts till bland dina program.';
   @override
   String get measuredTimeRecorded => 'Den uppmätta tiden sparas.';
+  @override
+  String get tempoPerValue => 'Varje värde har sitt eget tempo';
+  @override
+  String get tempoFromSetting => 'Tempot kommer från en inställning ovan.';
+  @override
+  String tempoOf(String value) => 'Tempo för $value';
+  @override
+  String enterTempoFor(String value) =>
+      'Ange tempot för $value som sekunder per fas, till exempel 3-1-2-0.';
 }

@@ -29,6 +29,45 @@ final class _SlotOptionsSheet extends StatefulWidget {
 /// at the top, in seconds ("3-1-2-0").
 const _tempoPhases = ['lower', 'bottom', 'lift', 'top'];
 
+/// A tempo plan ({phases}) as typed text: whole seconds for the four
+/// standard phases, else each phase's seconds in order.
+String _tempoShown(Object? tempo) {
+  final phases = (at(tempo, ['phases']) as List?) ?? const [];
+  if (phases.isEmpty) return '';
+  final byId = {
+    for (final p in phases) '${(p as Map)['id']}': p['milliseconds'] as int,
+  };
+  if (byId.keys.every(_tempoPhases.contains)) {
+    return [for (final id in _tempoPhases) '${(byId[id] ?? 0) ~/ 1000}']
+        .join('-');
+  }
+  return [
+    for (final p in phases) '${((p as Map)['milliseconds'] as int) / 1000}',
+  ].join('-');
+}
+
+/// The tempo plan typed as seconds per phase ("3-1-2-0"; zero phases are
+/// skipped), or null when it cannot be read or has no phase.
+Map<String, Object?>? _tempoTyped(String text) {
+  final parts = text.trim().split(RegExp(r'[\s\-/:]+'));
+  final seconds = [
+    for (final p in parts) double.tryParse(p.replaceAll(',', '.')),
+  ];
+  if (seconds.any((x) => x == null || x < 0) || seconds.length > 16) {
+    return null;
+  }
+  final named = seconds.length == 4;
+  final phases = [
+    for (final (i, x) in seconds.indexed)
+      if (x! > 0)
+        {
+          'id': named ? _tempoPhases[i] : 'phase-${i + 1}',
+          'milliseconds': (x * 1000).round(),
+        },
+  ];
+  return phases.isEmpty ? null : {'phases': phases};
+}
+
 final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
   late final Map<String, Object?> extra = _deep(widget.extra);
   late final Set<String> prefill = {...widget.prefill};
@@ -64,20 +103,12 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
   Map<String, Object?> get _levers =>
       (extra['categories'] as Map?)?.cast<String, Object?>() ?? {};
 
-  String _tempoText() {
-    final phases = (at(_timing, ['tempo', 'phases']) as List?) ?? const [];
-    if (phases.isEmpty) return '';
-    final byId = {
-      for (final p in phases) '${(p as Map)['id']}': p['milliseconds'] as int,
-    };
-    if (byId.keys.every(_tempoPhases.contains)) {
-      return [for (final id in _tempoPhases) '${(byId[id] ?? 0) ~/ 1000}']
-          .join('-');
-    }
-    return [
-      for (final p in phases) '${((p as Map)['milliseconds'] as int) / 1000}',
-    ].join('-');
-  }
+  String _tempoText() => _tempoShown(_timing?['tempo']);
+
+  /// Whether a setting prescribes the tempo (then the exercise has none
+  /// of its own).
+  bool get _leverTempo =>
+      _levers.values.any((l) => (l as Map)['tempos'] != null);
 
   @override
   void dispose() {
@@ -97,6 +128,10 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
             ? null
             : (_levers[name] as Map?)?.cast<String, Object?>(),
         taken: {..._levers.keys}..remove(name),
+        // One setting at most can prescribe the tempo.
+        allowTempo: !_levers.entries.any(
+          (e) => e.key != name && (e.value as Map)['tempos'] != null,
+        ),
       ),
     );
     if (r == null) return;
@@ -118,31 +153,15 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
     // Tempo and timed-set cues share the slot's timing defaults.
     final timing = <String, Object?>{...?_timing};
     final text = tempo.text.trim();
-    if (text.isEmpty) {
+    if (text.isEmpty || _leverTempo) {
       timing.remove('tempo');
     } else {
-      final parts = text.split(RegExp(r'[\s\-/:]+'));
-      final seconds = [
-        for (final p in parts) double.tryParse(p.replaceAll(',', '.')),
-      ];
-      if (seconds.any((x) => x == null || x < 0) || seconds.length > 16) {
+      final typed = _tempoTyped(text);
+      if (typed == null) {
         setState(() => problem = s.enterTempo);
         return;
       }
-      final named = seconds.length == 4;
-      final phases = [
-        for (final (i, x) in seconds.indexed)
-          if (x! > 0)
-            {
-              'id': named ? _tempoPhases[i] : 'phase-${i + 1}',
-              'milliseconds': (x * 1000).round(),
-            },
-      ];
-      if (phases.isEmpty) {
-        setState(() => problem = s.enterTempo);
-        return;
-      }
-      timing['tempo'] = {'phases': phases};
+      timing['tempo'] = typed;
     }
     final cue = nearEnd.text.trim().isEmpty
         ? 0
@@ -169,7 +188,7 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
         ..remove('nearEndMilliseconds')
         ..remove('confirmOnTarget')
         ..remove('overrun');
-      if (timing.containsKey('tempo')) {
+      if (timing.containsKey('tempo') || _leverTempo) {
         timing['openEnded'] = true;
       } else {
         timing.remove('openEnded');
@@ -184,7 +203,8 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
             'overrun',
           }.contains(k),
         ) ||
-        ((timing['preparationMilliseconds'] as int?) ?? 0) > 0;
+        ((timing['preparationMilliseconds'] as int?) ?? 0) > 0 ||
+        (_leverTempo && !timed);
     if (keep) {
       timing['metric'] ??= 'duration';
       extra['timing'] = timing;
@@ -291,16 +311,19 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
         ),
         const Divider(),
         // Tempo.
-        TextField(
-          controller: tempo,
-          decoration: InputDecoration(
-            labelText: s.tempoLabel,
-            hintText: '3-1-2-0',
-            helperText: s.tempoHelp,
-            helperMaxLines: 3,
-            border: const OutlineInputBorder(),
+        if (_leverTempo)
+          Muted(s.tempoFromSetting)
+        else
+          TextField(
+            controller: tempo,
+            decoration: InputDecoration(
+              labelText: s.tempoLabel,
+              hintText: '3-1-2-0',
+              helperText: s.tempoHelp,
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
           ),
-        ),
         const SizedBox(height: 10),
         if (timed) ...[
           CountField(
@@ -392,7 +415,15 @@ final class _SlotOptionsSheetState extends State<_SlotOptionsSheet> {
 /// One setting (a categorical lever): its name and values, one the
 /// default. Returns (name, lever) or (name, null) to remove it.
 final class _LeverSheet extends StatefulWidget {
-  const _LeverSheet({this.name, this.lever, required this.taken});
+  const _LeverSheet({
+    this.name,
+    this.lever,
+    required this.taken,
+    this.allowTempo = true,
+  });
+
+  /// Whether this setting may give each value its own tempo.
+  final bool allowTempo;
   final String? name;
   final Map<String, Object?>? lever;
   final Set<String> taken;
@@ -414,10 +445,24 @@ final class _LeverSheetState extends State<_LeverSheet> {
   late String? fallback = widget.lever?['default'] as String?;
   String? problem;
 
+  /// Each value's tempo as typed, when the setting prescribes tempo.
+  late bool withTempo = widget.lever?['tempos'] != null;
+  final _tempos = <String, TextEditingController>{};
+
+  TextEditingController _tempo(String id) => _tempos.putIfAbsent(
+    id,
+    () => TextEditingController(
+      text: _tempoShown(at(widget.lever, ['tempos', id])),
+    ),
+  );
+
   @override
   void dispose() {
     name.dispose();
     values.dispose();
+    for (final c in _tempos.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -448,14 +493,21 @@ final class _LeverSheetState extends State<_LeverSheet> {
           setState(() => problem = s.settingNeedsValues);
           return;
         }
+        final tempos = <String, Object?>{};
+        if (withTempo) {
+          for (final v in ids) {
+            final typed = _tempoTyped(_tempo(v).text);
+            if (typed == null) {
+              setState(() => problem = s.enterTempoFor(prettyId(v)));
+              return;
+            }
+            tempos[v] = typed;
+          }
+        }
         Navigator.pop(context, (
           id,
           <String, Object?>{
-            // Tempo levers keep their tempos only while the values stay.
-            if (widget.lever?['tempos'] case final Map tempos
-                when tempos.keys.toSet().containsAll(ids) &&
-                    ids.toSet().containsAll(tempos.keys))
-              'tempos': tempos,
+            if (withTempo) 'tempos': tempos,
             'values': ids,
             'default': fallback ?? ids.first,
           },
@@ -499,6 +551,30 @@ final class _LeverSheetState extends State<_LeverSheet> {
             ],
             onChanged: (v) => setState(() => fallback = v),
           ),
+        if (widget.allowTempo && ids.length >= 2) ...[
+          SwitchListTile(
+            key: const ValueKey('tempo-per-value'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.tempoPerValue),
+            subtitle: Text(s.tempoHelp),
+            value: withTempo,
+            onChanged: (v) => setState(() => withTempo = v),
+          ),
+          if (withTempo)
+            for (final v in ids)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextField(
+                  key: ValueKey('tempo-$v'),
+                  controller: _tempo(v),
+                  decoration: InputDecoration(
+                    labelText: s.tempoOf(prettyId(v)),
+                    hintText: '3-1-2-0',
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+        ],
         if (widget.name != null)
           Align(
             alignment: Alignment.centerLeft,

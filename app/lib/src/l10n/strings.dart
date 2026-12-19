@@ -1726,6 +1726,10 @@ abstract class S {
   String sharedProgramKept(String names);
   String programImported(String name);
   String get measuredTimeRecorded;
+  String get tempoPerValue;
+  String get tempoFromSetting;
+  String tempoOf(String value);
+  String enterTempoFor(String value);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
