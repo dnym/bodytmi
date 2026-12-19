@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'meditation_audio.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
@@ -113,6 +114,19 @@ final class _ActualsSheetState extends State<_ActualsSheet> {
   }
 }
 
+/// Marks a boundary of a timed block (a window ending, a rest over, the
+/// AMRAP deadline) with a vibration and a bell on the media volume. Only
+/// while the app is open: nothing is scheduled in the background.
+Future<void> boundaryCue() async {
+  HapticFeedback.heavyImpact();
+  try {
+    final file = await soundFile(const {'builtIn': 'bell'});
+    if (file != null) await meditationAudio.play('cue', file);
+  } on Object {
+    // No sound; the vibration and the screen still mark the boundary.
+  }
+}
+
 /// Drives a clock from the app with monotonic samples: a fresh owner per
 /// run, a sample about once a second. Process death leaves the clock
 /// running, which the next open shows as needing recovery.
@@ -152,6 +166,8 @@ mixin _Ticking<T extends StatefulWidget> on State<T> {
       ..reset()
       ..start();
     ticker?.cancel();
+    // The cues only come while the screen is on.
+    meditationAudio.keepScreenOn(true);
     ticker = Timer.periodic(const Duration(milliseconds: 250), (_) async {
       if (!mounted) return;
       setState(() {});
@@ -168,6 +184,7 @@ mixin _Ticking<T extends StatefulWidget> on State<T> {
   }
 
   void stopTicking() {
+    if (ticker != null) meditationAudio.keepScreenOn(false);
     ticker?.cancel();
     ticker = null;
     owner = null;
@@ -177,6 +194,7 @@ mixin _Ticking<T extends StatefulWidget> on State<T> {
 
   @override
   void dispose() {
+    if (ticker != null) meditationAudio.keepScreenOn(false);
     ticker?.cancel();
     super.dispose();
   }
@@ -309,7 +327,7 @@ final class _AmrapRunnerState extends State<AmrapRunner>
     if (status == 'boundary' ||
         status == 'finished' ||
         status == 'limitReached') {
-      if (running) HapticFeedback.heavyImpact();
+      if (running) boundaryCue();
       stopTicking();
     }
   }
@@ -756,11 +774,12 @@ final class _WindowRunnerState extends State<WindowRunner>
       'ownerElapsedMilliseconds': takeSample(),
     });
     if (clockStatus == 'boundary') {
-      HapticFeedback.heavyImpact();
+      boundaryCue();
       stopTicking();
       await _atBoundary(keepRunning: true);
     } else if (st?['rest'] case {'remainingMilliseconds': 0}) {
       // A timed rest is over: go on to the next part.
+      boundaryCue();
       await _pauseHere();
       await _cmd('advance-rest');
       await _resume();

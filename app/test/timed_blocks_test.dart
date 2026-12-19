@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/format.dart' show isoInstant;
+import 'package:bodytmi_app/src/meditation_audio.dart';
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:bodytmi_app/src/train.dart' show openSession;
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'gym_start_test.dart' show pumped;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
+import 'meditation_test.dart' show FakeAudio;
 
 /// The workout screen runs time windows (EMOM) and AMRAP blocks with real
 /// clocks: short windows and blocks so the test can wait them out.
@@ -114,10 +116,14 @@ void main() {
         },
       },
     });
+    final audio = FakeAudio();
+    meditationAudio = audio;
     try {
       await waitFor(tester, find.text('TIMED WORKOUT'));
       await tester.tap(find.text('Start the clock'));
       await waitFor(tester, find.byTooltip('Pause'));
+      // The screen stays on while the clock runs.
+      expect(audio.screenOn, isTrue);
       // Done within the first window; its remaining time is rest.
       await tester.tap(find.text('Done'));
       await until(tester, ['completed', 'planned']);
@@ -142,7 +148,13 @@ void main() {
         }),
       );
       expect(clock['reserved'], isNot(true));
+      // A bell at each of the two window boundaries; the screen may sleep
+      // again once the clock has stopped.
+      await wait(tester, 300);
+      expect(audio.calls.where((c) => c == 'play cue bell.ogg 0').length, 2);
+      expect(audio.screenOn, isFalse);
     } finally {
+      meditationAudio = SilentAudio();
       await close(tester);
     }
   });
