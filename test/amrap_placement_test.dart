@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
@@ -320,6 +321,145 @@ void amrapPlacementTests() {
             'sessionId': 's',
           }),
         );
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'a scoped window clock passes a placed block once it is finished',
+    () async {
+      final dir = await Directory.systemTemp.createTemp(
+        'bodytmi-placed-window-',
+      );
+      final database = '${dir.path}/db.sqlite';
+      try {
+        Future<Map<String, Object?>> cmd(
+          String command,
+          Map<String, Object?> input,
+        ) async => jsonObject(
+          (await executeCommand(command, {
+            'schemaVersion': 1,
+            'database': database,
+            ...input,
+          }))['data'],
+          'data',
+        );
+        final effort = {'type': 'effort', 'slot': 'bench-light'};
+        await cmd('store publish', {
+          'definition': _withPlan({
+            'id': 'workout',
+            'type': 'sequence',
+            'children': [
+              {
+                'id': 'minute',
+                'type': 'window',
+                'durationSeconds': 60,
+                'child': {...effort, 'id': 'first'},
+              },
+              {'id': 'finisher-slot', 'type': 'amrap', 'amrapId': 'finisher'},
+              {...effort, 'id': 'last'},
+            ],
+          }),
+          'expectedRevision': 0,
+        });
+        await cmd('store start', {
+          'id': 's',
+          'templateId': 'upper-amrap-placed',
+          'revision': 1,
+          'startedAt': '2026-11-14T17:00:00Z',
+        });
+        await cmd('checkpoint start', {'id': 'w', 'sessionId': 's'});
+        await cmd('checkpoint reserve', {'id': 'w', 'expectedVersion': 1});
+        Future<Map<String, Object?>> act(
+          String command,
+          Map<String, Object?> input,
+        ) async {
+          final status = await cmd('checkpoint status', {'id': 'w'});
+          final checkpoint = jsonObject(status['checkpoint'], 'checkpoint');
+          return cmd('checkpoint $command', {
+            'id': 'w',
+            'expectedVersion': checkpoint['version'],
+            'expectedSessionVersion': status['sessionContentVersion'],
+            'expectedClockVersion': jsonObject(
+              jsonObject(checkpoint['clock'], 'clock')['clock'],
+              'clock',
+            )['version'],
+            ...input,
+          });
+        }
+
+        await act('complete-current', {'acceptSuggested': true});
+        await act('action', {'action': 'move', 'toOccurrence': 1});
+        var status = await cmd('checkpoint status', {'id': 'w'});
+        final current = jsonObject(status['currentOccurrence'], 'current');
+        equal(current['type'], 'amrap');
+        jsonEqual(current['block'], {
+          'amrapId': 'finisher',
+          'checkpointId': null,
+          'status': 'not-started',
+        });
+        // The block holds the clock until it is finished.
+        final held = await _failure(
+          () => act('action', {'action': 'move', 'toOccurrence': 2}),
+        );
+        check(held.message.contains('AMRAP block finisher'), held.message);
+        // It runs on its own clock, so the scoped clock gives up the slot.
+        final block = await cmd('repeat-checkpoint start-block', {
+          'id': 'b',
+          'sessionId': 's',
+          'amrapId': 'finisher',
+        });
+        equal(
+          (await _failure(
+            () => cmd('repeat-checkpoint reserve', {
+              'id': 'b',
+              'expectedVersion': block['version'],
+            }),
+          )).code,
+          'conflict',
+        );
+        final shown = await cmd('checkpoint show', {'id': 'w'});
+        await cmd('checkpoint release', {
+          'id': 'w',
+          'expectedVersion': shown['version'],
+          'confirm': true,
+        });
+        await cmd('repeat-checkpoint action', {
+          'id': 'b',
+          'expectedVersion': block['version'],
+          'expectedExecutionVersion': jsonObject(
+            block['execution'],
+            'execution',
+          )['version'],
+          'action': 'stop',
+          'confirm': true,
+        });
+        status = await cmd('checkpoint status', {'id': 'w'});
+        equal(
+          jsonObject(
+            jsonObject(status['currentOccurrence'], 'c')['block'],
+            'block',
+          )['status'],
+          'finished',
+        );
+        final again = await cmd('checkpoint show', {'id': 'w'});
+        await cmd('checkpoint reserve', {
+          'id': 'w',
+          'expectedVersion': again['version'],
+        });
+        await act('action', {'action': 'move', 'toOccurrence': 2});
+        await act('complete-current', {'acceptSuggested': true});
+        await act('action', {'action': 'move', 'toOccurrence': 3});
+        final session = await cmd('store show', {'id': 's'});
+        await cmd('store finish', {
+          'id': 's',
+          'expectedVersion': session['contentVersion'],
+          'finishedAt': '2026-11-14T18:00:00Z',
+        });
+        // The archive still validates with the clock past the block.
+        await cmd('archive export', {'destination': '${dir.path}/export.json'});
       } finally {
         await dir.delete(recursive: true);
       }

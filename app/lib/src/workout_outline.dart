@@ -628,20 +628,8 @@ final class _OutlineEditorState extends State<_OutlineEditor> {
           ),
         ),
         if (problem != null) ProblemText(problem),
-        if (problem == null && _windowsAndAmrap)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Muted(s.windowsAndAmrap),
-          ),
       ],
     );
-  }
-
-  /// Time windows and AMRAP blocks each run on their own clock in the
-  /// workout screen, which cannot yet run both in one workout.
-  bool get _windowsAndAmrap {
-    final types = {for (final (_, n) in o.rows()) n['type']};
-    return types.contains('window') && types.contains('amrap');
   }
 }
 

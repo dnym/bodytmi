@@ -559,8 +559,12 @@ final class WindowRunner extends StatefulWidget {
     required this.session,
     required this.setTitle,
     required this.onChanged,
+    required this.slotName,
     this.controller,
   });
+
+  /// An exercise's display name, for an AMRAP block placed in the plan.
+  final String Function(String exerciseId) slotName;
   final WindowRunnerController? controller;
   final Map<String, Object?> session;
 
@@ -664,11 +668,52 @@ final class _WindowRunnerState extends State<WindowRunner>
   }
 
   Future<void> _status() async {
-    final next = await profile.call<Map<String, Object?>>('checkpoint status', {
+    var next = await profile.call<Map<String, Object?>>('checkpoint status', {
       'id': id,
     });
+    // At a placed AMRAP block still to do, the block runs on its own
+    // clock, so this one (paused by the move that got here) gives up the
+    // clock meanwhile.
+    if (at(next, ['currentOccurrence', 'type']) == 'amrap' &&
+        at(next, ['currentOccurrence', 'block', 'status']) != 'finished' &&
+        at(next, ['checkpoint', 'reserved']) == true &&
+        at(next, ['checkpoint', 'clock', 'clock', 'status']) == 'paused') {
+      await profile.write('checkpoint release', {
+        'id': id,
+        'expectedVersion': at(next, ['checkpoint', 'version']),
+        'confirm': true,
+      });
+      next = await profile.call<Map<String, Object?>>('checkpoint status', {
+        'id': id,
+      });
+    }
     if (mounted) setState(() => st = next);
   }
+
+  /// The placed AMRAP block the clock stands at, or null.
+  Map<String, Object?>? get _block => _current?['type'] == 'amrap'
+      ? (_current!['block'] as Map?)?.cast<String, Object?>()
+      : null;
+
+  /// Takes the clock back after a finished (or skipped) block, moves past
+  /// it and runs on.
+  Future<void> _afterBlock() => _guard(() async {
+    await _status();
+    if (_block == null) return;
+    if (!reserved) {
+      await profile.write('checkpoint reserve', {
+        'id': id,
+        'expectedVersion': at(st, ['checkpoint', 'version']),
+      });
+      await _status();
+    }
+    await _cmd('action', {
+      'action': 'move',
+      'toOccurrence': (_current!['index']! as int) + 1,
+    });
+    await widget.onChanged();
+    await _resume();
+  });
 
   Map<String, Object?> get _versions => {
     'id': id,
@@ -698,7 +743,7 @@ final class _WindowRunnerState extends State<WindowRunner>
   }
 
   Future<void> _resume() async {
-    if (clockStatus == 'complete') return;
+    if (clockStatus == 'complete' || _block != null) return;
     final candidate = 'app-${DateTime.now().microsecondsSinceEpoch}';
     await _cmd('action', {'action': 'resume', 'ownerId': candidate});
     startTicking(candidate, _tick);
@@ -831,6 +876,21 @@ final class _WindowRunnerState extends State<WindowRunner>
             : ProblemText(problem!),
       );
     }
+    if (_block case final block? when block['status'] != 'finished') {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AmrapRunner(
+            key: ValueKey('amrap/${block['amrapId']}'),
+            sessionId: sessionId,
+            block: block,
+            slotName: widget.slotName,
+            onFinished: _afterBlock,
+          ),
+          if (problem != null) ProblemText(problem!),
+        ],
+      );
+    }
     final cur = _current;
     final set = _set;
     final done = set != null && set['status'] != 'planned';
@@ -868,7 +928,13 @@ final class _WindowRunnerState extends State<WindowRunner>
                   : widget.setTitle(set),
             ),
             const SizedBox(height: 10),
-            if (recovering)
+            if (_block != null)
+              // The block was finished while this screen was away.
+              FilledButton(
+                onPressed: busy ? null : _afterBlock,
+                child: Text(s.continueAction),
+              )
+            else if (recovering)
               FilledButton(
                 onPressed: busy
                     ? null

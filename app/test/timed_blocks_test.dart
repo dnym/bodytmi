@@ -204,4 +204,67 @@ void main() {
       await close(tester);
     }
   });
+
+  testWidgets('a time window, then an AMRAP block, then a set', (tester) async {
+    final example = jsonDecode(
+      File('../examples/amrap-placed-workout.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    final workout = (example['definition']! as Map).cast<String, Object?>();
+    final amrap = ((workout['amraps']! as List).single as Map)
+        .cast<String, Object?>();
+    workout
+      ..['amraps'] = [
+        {...amrap, 'durationMilliseconds': 3000},
+      ]
+      ..['plan'] = {
+        'id': 'workout',
+        'type': 'sequence',
+        'children': [
+          {
+            'id': 'minute',
+            'type': 'window',
+            'durationSeconds': 2,
+            'child': {'id': 'first', 'type': 'effort', 'slot': 'bench-light'},
+          },
+          {'id': 'finisher-slot', 'type': 'amrap', 'amrapId': 'finisher'},
+          {'id': 'last', 'type': 'effort', 'slot': 'bench-light'},
+        ],
+      };
+    await open(tester, workout);
+    try {
+      await waitFor(tester, find.text('TIMED WORKOUT'));
+      await tester.tap(find.text('Start the clock'));
+      await waitFor(tester, find.byTooltip('Pause'));
+      await tester.tap(find.text('Done'));
+      await until(tester, ['completed', 'planned']);
+      // The window ends; the clock stands at the block and hands over.
+      await waitFor(tester, find.text('Start AMRAP'));
+      await tester.tap(find.text('Start AMRAP'));
+      await waitFor(tester, find.textContaining('Round 1'));
+      await wait(tester, 3500);
+      await waitFor(tester, find.text('Finish the AMRAP'));
+      await tester.tap(find.text('Finish the AMRAP'));
+      // Back on the workout's clock, at the last set.
+      await waitFor(tester, find.text('TIMED WORKOUT'));
+      await waitFor(tester, find.text('Done'));
+      // The button is disabled until the clock has been taken back.
+      await waitFor(tester, find.byTooltip('Pause'));
+      await wait(tester, 500);
+      await tester.tap(find.text('Done'));
+      await until(tester, ['completed', 'completed']);
+      await waitFor(
+        tester,
+        find.text('All windows are done. Finish the workout below.'),
+      );
+      final clock = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('checkpoint show', {
+          'id': 'window-today',
+        }),
+      );
+      expect(clock['reserved'], isNot(true));
+    } finally {
+      await close(tester);
+    }
+  });
 }

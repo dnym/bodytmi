@@ -1319,7 +1319,6 @@ abstract class S {
   String get finishAmrap;
   String amrapDone(int rounds);
   String get nextWindow;
-  String get windowsAndAmrap;
 
   // Workout editor: more options and variants.
   String get moreOptionsTitle;

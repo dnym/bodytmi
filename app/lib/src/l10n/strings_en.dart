@@ -1822,8 +1822,6 @@ final class StringsEn extends S {
   String amrapDone(int rounds) =>
       'AMRAP done: ${plural(rounds, "1 full round", "$rounds full rounds")}.';
   String get nextWindow => 'Next window…';
-  String get windowsAndAmrap =>
-      'Note: this workout has both time windows and an AMRAP block. The workout screen can run one or the other in a workout, not both yet.';
 
   // Workout editor: more options and variants.
   String get moreOptionsTitle => 'More options';

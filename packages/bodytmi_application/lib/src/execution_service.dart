@@ -58,7 +58,7 @@ final class ExecutionService {
         : await repository.timingActivity(e.clockId(kind));
     final placed = current?.activity;
     final block = placed is AmrapPlacement
-        ? _blockCheckpoint(
+        ? blockCheckpoint(
             await repository.repeatCheckpoints(),
             s.id,
             placed.amrapId,
@@ -97,7 +97,7 @@ final class ExecutionService {
                 'block': {
                   'amrapId': amrapId,
                   'checkpointId': block?.id,
-                  'status': block == null ? 'not-started' : _blockStatus(block),
+                  'status': block == null ? 'not-started' : blockStatus(block),
                 },
             },
       'timer': clock == null
@@ -240,12 +240,12 @@ final class ExecutionService {
           'with repeat-checkpoint action (stop is an explicit skip), then '
           'execution advance.',
         );
-      final block = _blockCheckpoint(
+      final block = blockCheckpoint(
         await repository.repeatCheckpoints(),
         s.id,
         amrapId,
       );
-      if (block == null || _blockStatus(block) != 'finished')
+      if (block == null || blockStatus(block) != 'finished')
         invalid(
           'Finish or explicitly stop AMRAP block $amrapId before advancing.',
         );
@@ -927,7 +927,7 @@ void validatePlacementCheckpoints(
           c.sessionId != e.sessionId ||
           placed is! AmrapPlacement ||
           c.amrapId != placed.amrapId ||
-          _blockStatus(c) != 'finished')
+          blockStatus(c) != 'finished')
         invalid(
           'AMRAP placement advancement lacks its finished block checkpoint.',
         );
@@ -935,7 +935,8 @@ void validatePlacementCheckpoints(
   }
 }
 
-RepeatCheckpoint? _blockCheckpoint(
+/// The session's checkpoint for one authored AMRAP block, if started.
+RepeatCheckpoint? blockCheckpoint(
   List<RepeatCheckpoint> all,
   String sessionId,
   String amrapId,
@@ -943,7 +944,8 @@ RepeatCheckpoint? _blockCheckpoint(
     .where((c) => c.sessionId == sessionId && c.amrapId == amrapId)
     .firstOrNull;
 
-String _blockStatus(RepeatCheckpoint c) =>
+/// The block ledger's cursor status (`finished` once done or stopped).
+String blockStatus(RepeatCheckpoint c) =>
     jsonObject(c.execution['cursor'], 'cursor')['status']! as String;
 
 Never _alreadyRecorded(String occurrenceId, SetStatus status) => _conflict(

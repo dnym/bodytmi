@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'canonical_json.dart';
+import 'execution_service.dart' show blockCheckpoint, blockStatus;
+import 'repeat_checkpoint.dart' show RepeatCheckpoint;
 import 'session_window_clock.dart';
 import 'session_window_review.dart';
 import 'training_repository.dart';
@@ -275,6 +277,7 @@ final class WindowCheckpointService {
       session,
       snapshot,
     );
+    await _requireBlocks(session, clock);
     final next = WindowCheckpoint.fromJson({
       'id': id,
       'sessionId': sessionId,
@@ -334,97 +337,111 @@ final class WindowCheckpointService {
   });
 
   /// Derive an operational view without changing the checkpoint or session.
-  Future<Map<String, Object?>> status(String id) => repository.transaction(
-    () async {
-      final checkpoint = await show(id);
-      final session = await StoredTrainingService(
-        repository,
-      ).session(checkpoint.sessionId);
-      final wrapper = const SessionWindowClock().validateSnapshot(
-        session,
-        checkpoint.clock,
-      );
-      final clock = jsonObject(wrapper['clock'], 'window clock');
-      final definition = session.definition;
-      final plan = definition.plan.occurrences().toList();
-      final index = clock['occurrence'] as int;
-      final elapsed = clock['elapsedMilliseconds'] as int;
-      final started = clock['occurrenceStartedMilliseconds'];
-      final complete = clock['status'] == 'complete';
-      final current = complete ? null : plan[index];
-      final set = current?.activity is Effort ? session.set(current!.id) : null;
-      final rest = current?.activity is Rest ? current!.activity as Rest : null;
-      final restElapsed = started is int ? elapsed - started : null;
-      if (rest?.durationSeconds != null &&
-          rest!.durationSeconds! > 9223372036854775)
-        invalid('Rest duration exceeds supported milliseconds.');
-      final restDuration = rest?.durationSeconds == null
-          ? null
-          : rest!.durationSeconds! * 1000;
-      final deadlines = complete
-          ? null
-          : const WindowDeadlines().evaluate(
-              definition: definition,
-              occurrence: index,
-              elapsedMilliseconds: elapsed,
-              windowStarts: jsonObject(clock['windowStarts'], 'windowStarts'),
-            );
-      Map<String, Object?>? boundary;
-      if (clock['status'] == 'boundary') {
-        final end = _expiredDestination(session, clock);
-        final sets = {for (final item in session.sets) item.id: item};
-        final pending = <String>[
-          for (var i = index; i < end; i++)
-            if (plan[i].activity is Effort &&
-                sets[plan[i].id]!.status == SetStatus.planned)
-              plan[i].id,
-        ];
-        boundary = {
-          'endOccurrence': end,
-          'pendingEfforts': pending,
-          'canAdvanceReviewed':
-              checkpoint.reserved &&
-              session.status == SessionStatus.active &&
-              pending.isEmpty,
-        };
-      }
-      return {
-        'policy': 'bodytmi-window-checkpoint-status/1',
-        // The single supported overrun policy, stated so it is reviewable:
-        // boundaries stay on the authored grid; unfinished work at a
-        // boundary is explicitly reviewed (possibly partial) or skipped
-        // before the next window, which starts at that same boundary.
-        'overrunPolicy': 'bodytmi-window-overrun/1:stop-partial',
-        'checkpoint': checkpoint.toJson(),
-        'sessionStatus': session.status.name,
-        'sessionContentVersion': session.contentVersion,
-        'currentOccurrence': current == null
-            ? null
-            : {
-                'index': index,
-                'id': current.id,
-                'type': current.activity.toJson()['type'],
-                if (set != null) 'setStatus': set.status.name,
-              },
-        'occurrenceElapsedMilliseconds': started is int
-            ? elapsed - started
-            : null,
-        if (rest != null)
-          'rest': {
-            'manual': rest.isManual,
-            'durationMilliseconds': restDuration,
-            'remainingMilliseconds': restDuration == null || restElapsed == null
-                ? null
-                : (restDuration > restElapsed ? restDuration - restElapsed : 0),
-          },
-        'windows': deadlines?['windows'] ?? <Object?>[],
-        'earliestDeadlineMilliseconds':
-            deadlines?['earliestDeadlineMilliseconds'],
-        'boundary': boundary,
-        'requiresRecoveryBeforeNewOwner': clock['status'] == 'running',
+  Future<Map<String, Object?>> status(
+    String id,
+  ) => repository.transaction(() async {
+    final checkpoint = await show(id);
+    final session = await StoredTrainingService(
+      repository,
+    ).session(checkpoint.sessionId);
+    final wrapper = const SessionWindowClock().validateSnapshot(
+      session,
+      checkpoint.clock,
+    );
+    final clock = jsonObject(wrapper['clock'], 'window clock');
+    final definition = session.definition;
+    final plan = definition.plan.occurrences().toList();
+    final index = clock['occurrence'] as int;
+    final elapsed = clock['elapsedMilliseconds'] as int;
+    final started = clock['occurrenceStartedMilliseconds'];
+    final complete = clock['status'] == 'complete';
+    final current = complete ? null : plan[index];
+    final set = current?.activity is Effort ? session.set(current!.id) : null;
+    final rest = current?.activity is Rest ? current!.activity as Rest : null;
+    final placed = current?.activity;
+    final block = placed is AmrapPlacement
+        ? blockCheckpoint(
+            await repository.repeatCheckpoints(),
+            session.id,
+            placed.amrapId,
+          )
+        : null;
+    final restElapsed = started is int ? elapsed - started : null;
+    if (rest?.durationSeconds != null &&
+        rest!.durationSeconds! > 9223372036854775)
+      invalid('Rest duration exceeds supported milliseconds.');
+    final restDuration = rest?.durationSeconds == null
+        ? null
+        : rest!.durationSeconds! * 1000;
+    final deadlines = complete
+        ? null
+        : const WindowDeadlines().evaluate(
+            definition: definition,
+            occurrence: index,
+            elapsedMilliseconds: elapsed,
+            windowStarts: jsonObject(clock['windowStarts'], 'windowStarts'),
+          );
+    Map<String, Object?>? boundary;
+    if (clock['status'] == 'boundary') {
+      final end = _expiredDestination(session, clock);
+      final sets = {for (final item in session.sets) item.id: item};
+      final pending = <String>[
+        for (var i = index; i < end; i++)
+          if (plan[i].activity is Effort &&
+              sets[plan[i].id]!.status == SetStatus.planned)
+            plan[i].id,
+      ];
+      boundary = {
+        'endOccurrence': end,
+        'pendingEfforts': pending,
+        'canAdvanceReviewed':
+            checkpoint.reserved &&
+            session.status == SessionStatus.active &&
+            pending.isEmpty,
       };
-    },
-  );
+    }
+    return {
+      'policy': 'bodytmi-window-checkpoint-status/1',
+      // The single supported overrun policy, stated so it is reviewable:
+      // boundaries stay on the authored grid; unfinished work at a
+      // boundary is explicitly reviewed (possibly partial) or skipped
+      // before the next window, which starts at that same boundary.
+      'overrunPolicy': 'bodytmi-window-overrun/1:stop-partial',
+      'checkpoint': checkpoint.toJson(),
+      'sessionStatus': session.status.name,
+      'sessionContentVersion': session.contentVersion,
+      'currentOccurrence': current == null
+          ? null
+          : {
+              'index': index,
+              'id': current.id,
+              'type': current.activity.toJson()['type'],
+              if (set != null) 'setStatus': set.status.name,
+              if (placed is AmrapPlacement)
+                'block': {
+                  'amrapId': placed.amrapId,
+                  'checkpointId': block?.id,
+                  'status': block == null ? 'not-started' : blockStatus(block),
+                },
+            },
+      'occurrenceElapsedMilliseconds': started is int
+          ? elapsed - started
+          : null,
+      if (rest != null)
+        'rest': {
+          'manual': rest.isManual,
+          'durationMilliseconds': restDuration,
+          'remainingMilliseconds': restDuration == null || restElapsed == null
+              ? null
+              : (restDuration > restElapsed ? restDuration - restElapsed : 0),
+        },
+      'windows': deadlines?['windows'] ?? <Object?>[],
+      'earliestDeadlineMilliseconds':
+          deadlines?['earliestDeadlineMilliseconds'],
+      'boundary': boundary,
+      'requiresRecoveryBeforeNewOwner': clock['status'] == 'running',
+    };
+  });
 
   Future<List<WindowCheckpoint>> list() => repository.transaction(() async {
     final checkpoints = await repository.windowCheckpoints();
@@ -526,6 +543,31 @@ final class WindowCheckpointService {
     return _replace(current, next, reserved: !complete);
   });
 
+  /// A scoped clock walks a placed AMRAP block as one occurrence and may
+  /// only be past it once the session's block is finished (an explicit
+  /// stop is a skip). The block runs on its own clock, so the scoped
+  /// clock is paused and released meanwhile.
+  Future<void> _requireBlocks(
+    TrainingSession session,
+    Map<String, Object?> wrapper,
+  ) async {
+    final cursor =
+        jsonObject(wrapper['clock'], 'window clock')['occurrence'] as int;
+    final plan = session.definition.plan.occurrences().toList();
+    List<RepeatCheckpoint>? blocks;
+    for (var i = 0; i < cursor && i < plan.length; i++) {
+      if (plan[i].activity case AmrapPlacement(:final amrapId)) {
+        blocks ??= await repository.repeatCheckpoints();
+        final block = blockCheckpoint(blocks, session.id, amrapId);
+        if (block == null || blockStatus(block) != 'finished')
+          invalid(
+            'Finish or explicitly stop AMRAP block $amrapId before moving '
+            'past it.',
+          );
+      }
+    }
+  }
+
   Future<WindowCheckpoint> _replace(
     WindowCheckpoint current,
     Object? snapshot, {
@@ -538,6 +580,7 @@ final class WindowCheckpointService {
       session,
       snapshot,
     );
+    await _requireBlocks(session, clock);
     final next = WindowCheckpoint.fromJson({
       'id': current.id,
       'sessionId': current.sessionId,

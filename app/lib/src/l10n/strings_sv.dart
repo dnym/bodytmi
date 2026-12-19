@@ -1905,8 +1905,6 @@ final class StringsSv extends S {
   String get finishAmrap => 'Avsluta AMRAP';
   String amrapDone(int rounds) => 'AMRAP klar: $rounds hela varv.';
   String get nextWindow => 'Nästa fönster…';
-  String get windowsAndAmrap =>
-      'Obs: passet har både tidsfönster och ett AMRAP-block. Passkärmen kan köra det ena eller det andra i ett pass, inte båda än.';
 
   // Workout editor: more options and variants.
   String get moreOptionsTitle => 'Fler alternativ';

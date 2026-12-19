@@ -555,6 +555,7 @@ final class _SessionScreenState extends State<SessionScreen>
               setTitle: (set) =>
                   [_slotTitle('${set['slot']}'), _setLabel(set)].join(' · '),
               onChanged: _reload,
+              slotName: (exercise) => names.exercise(context, exercise),
               controller: windows,
             ),
           if (_finished && session!['trainingMaxInputs'] != null)
