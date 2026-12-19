@@ -608,6 +608,7 @@ final class SeriesRegistry {
       'distribution': {'buckets', 'width'},
       'outliers': {'window', 'minKnown', 'threshold'},
       'changepoints': {'maxPoints', 'minSegment', 'penalty'},
+      'loadRatio': {'acuteDays', 'chronicDays'},
     };
     final fields = allowed[op];
     if (fields == null) invalid('op is one of ${allowed.keys.join(', ')}.');
@@ -738,6 +739,21 @@ final class SeriesRegistry {
           window: window,
           minKnown: integer('minKnown', 7, 3, window),
           threshold: number(options, 'threshold') ?? 3.5,
+        );
+      case 'loadRatio':
+        // Only where a day without a record means no load.
+        if (!const {'training', 'activity', 'practice'}.contains(s.source))
+          invalid(
+            'loadRatio counts days without a value as zero, so it takes a '
+            'training, activity or practice series.',
+          );
+        final chronic = integer('chronicDays', 28, 2, 366);
+        final acute = integer('acuteDays', 7, 1, chronic - 1);
+        out['result'] = statsLoadRatio(
+          await _values(name, addDays(from, -(chronic - 1)), until),
+          lead: chronic - 1,
+          acute: acute,
+          chronic: chronic,
         );
       case 'changepoints':
         out['result'] = statsChangePoints(

@@ -187,7 +187,7 @@ Future<Map<String, Object?>> executeFood(
     'diary settings' => <String>{},
     'diary set-day-start' => {'dayStart', 'expectedRevision'},
     'diary set-meals' => {'meals', 'expectedRevision'},
-    'diary reference' => {'from', 'until', 'context'},
+    'diary reference' => {'from', 'until', 'context', 'by'},
     'energy calibrate' => {'from', 'until', 'context', 'minimumDays'},
     'food import-validate' ||
     'food import-preview' ||
@@ -580,6 +580,7 @@ Future<Map<String, Object?>> executeFood(
             context: request['context'] == null
                 ? 'health'
                 : identifier(request, 'context'),
+            by: request['by'] == null ? null : requiredString(request, 'by'),
           ),
         );
       case 'energy calibrate':

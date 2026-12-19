@@ -235,6 +235,30 @@ void seriesRegistryTests() {
       equal(load['unit'], 'kg·rep');
       equal((load['coverage']! as Map)['days'], 2);
 
+      final ratio = await run('series stats', {
+        'name': 'training:sets',
+        'from': '2026-10-05',
+        'until': '2026-10-12',
+        'op': 'loadRatio',
+        'acuteDays': 3,
+        'chronicDays': 14,
+      });
+      final ratioResult = ratio['result']! as Map;
+      equal(ratioResult['acuteDays'], 3);
+      equal((ratioResult['values']! as List).length, 7);
+      check(((ratioResult['latest']! as Map)['chronic']! as double) > 0);
+      try {
+        await run('series stats', {
+          'name': 'measure:steps',
+          'from': '2026-10-05',
+          'until': '2026-10-12',
+          'op': 'loadRatio',
+        });
+        check(false, 'loadRatio accepted a measure series');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+
       final weekly = await run('series stats', {
         'name': 'training:sets',
         'from': '2026-10-05',

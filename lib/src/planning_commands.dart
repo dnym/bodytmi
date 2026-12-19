@@ -67,6 +67,8 @@ Future<Map<String, Object?>> executePlanning(
       'maxPoints',
       'minSegment',
       'penalty',
+      'acuteDays',
+      'chronicDays',
     },
     'goal save' => {'goal', 'expectedVersion'},
     'goal show' || 'trial show' || 'trial report' => {'id'},

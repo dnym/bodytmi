@@ -123,6 +123,7 @@ const storedCommandNames = [
   'body source',
   'body sources',
   'body report',
+  'body composition',
   'energy method',
   'energy methods',
   'energy estimate',
@@ -714,6 +715,7 @@ Future<Map<String, Object?>> executeStored(
     'body source' => {'from', 'source', 'expectedRevision'},
     'body sources' => <String>{},
     'body report' => {'asOf', 'context'},
+    'body composition' => {'from', 'until', 'context'},
     'energy method' => {'from', 'method', 'expectedRevision'},
     'energy methods' => <String>{},
     'energy estimate' => {'asOf', 'context', 'method'},
@@ -3331,6 +3333,14 @@ Future<Map<String, Object?>> executeStored(
       case 'body report':
         data = await BodyService(store).report(
           requiredString(request, 'asOf'),
+          context: request.containsKey('context')
+              ? identifier(request, 'context')
+              : 'health',
+        );
+      case 'body composition':
+        data = await BodyService(store).composition(
+          checkDate(request['from'], 'from'),
+          checkDate(request['until'], 'until'),
           context: request.containsKey('context')
               ? identifier(request, 'context')
               : 'health',

@@ -307,4 +307,124 @@ final class BodyService {
       'calculations': results,
     };
   });
+
+  /// Fat and fat-free mass over time (policy `bodytmi-body-composition/1`):
+  /// one point per local date in [from, until) on which a body-fat input
+  /// (a body-fat value, circumference or skinfold) was observed, taken from
+  /// the body report at the end of that date, so each point uses the
+  /// body-fat source selected for its date and the mass in force then.
+  /// The change between the first and last point is split into fat and
+  /// fat-free mass. Methods differ systematically, so a change across
+  /// different sources is flagged rather than explained.
+  Future<Map<String, Object?>> composition(
+    String from,
+    String until, {
+    String context = 'health',
+  }) => repository.transaction(() async {
+    checkDate(from, 'from');
+    checkDate(until, 'until');
+    final span = daysBetween(from, until);
+    if (span < 1 || span > 3660) invalid('A range spans 1–3660 days.');
+    final dates = <String>{};
+    for (final measure in ['body-fat', 'circumference', 'skinfold']) {
+      for (final r in await repository.observationRecords(measureId: measure)) {
+        final d = r.observation.localDate;
+        if (!r.deleted && d.compareTo(from) >= 0 && d.compareTo(until) < 0)
+          dates.add(d);
+      }
+    }
+    const limit = 200;
+    if (dates.length > limit)
+      invalid(
+        'The range has ${dates.length} measurement dates; at most $limit '
+        'are reported. Narrow the range.',
+      );
+    Decimal kg(Object? value) => Quantity.fromJson(value).value;
+    final points = <Map<String, Object?>>[];
+    final numbers =
+        <({Decimal mass, Decimal fat, Decimal lean, Decimal share})>[];
+    final unresolved = <Map<String, Object?>>[];
+    for (final date in dates.toList()..sort()) {
+      final r = await report('${date}T23:59:59Z', context: context);
+      final source = r['bodyFatSource']! as Map<String, Object?>;
+      final calcs = r['calculations']! as Map<String, Map<String, Object?>>;
+      final fat = calcs['fat-mass']!, lean = calcs['fat-free-mass']!;
+      if (fat['status'] != 'resolved' || lean['status'] != 'resolved') {
+        unresolved.add({
+          'date': date,
+          'reason': source['status'] == 'resolved'
+              ? fat['reason']
+              : source['reason'],
+        });
+        continue;
+      }
+      final mass =
+          (r['measures']! as Map<String, Map<String, Object?>>)['mass']!;
+      numbers.add((
+        mass: kg(mass['value']),
+        fat: kg(fat['value']),
+        lean: kg(lean['value']),
+        share: Quantity.fromJson(source['value']).value,
+      ));
+      points.add({
+        'date': date,
+        'mass': {
+          'value': mass['value'],
+          'used': mass['used'],
+          'observedOn': mass['observedOn'],
+        },
+        'bodyFat': {
+          'value': source['value'],
+          'source': source['source'],
+          if (source['provenance'] case final Map<String, Object?> p)
+            'observedOn': p['observedOn'],
+        },
+        'fatMass': fat['value'],
+        'fatFreeMass': lean['value'],
+      });
+    }
+    Map<String, Object?>? change;
+    if (numbers.length > 1) {
+      final a = numbers.first, b = numbers.last;
+      Map<String, Object?> show(Decimal d, [String unit = 'kg']) => {
+        'value': d.toString(),
+        'unit': unit,
+      };
+      final mass = b.mass - a.mass;
+      final sameSource =
+          canonicalJson((points.first['bodyFat']! as Map)['source']) ==
+          canonicalJson((points.last['bodyFat']! as Map)['source']);
+      change = {
+        'from': points.first['date'],
+        'to': points.last['date'],
+        'days': daysBetween(
+          points.first['date']! as String,
+          points.last['date']! as String,
+        ),
+        'mass': show(mass),
+        'fatMass': show(b.fat - a.fat),
+        'fatFreeMass': show(b.lean - a.lean),
+        'bodyFat': show(b.share - a.share, 'ratio'),
+        'sameSource': sameSource,
+        if (!sameSource)
+          'warning':
+              'The two points use different body-fat sources; part of the '
+              'difference can come from the methods.',
+      };
+    }
+    return {
+      'policy': 'bodytmi-body-composition/1',
+      'from': from,
+      'until': until,
+      'context': context,
+      'rule':
+          'One point per date with a body-fat, circumference or skinfold '
+          'observation, from the body report at the end of that date; '
+          'body fat is a fraction of body mass.',
+      'measurementDates': dates.length,
+      'points': points,
+      'unresolved': unresolved,
+      'change': change,
+    };
+  });
 }

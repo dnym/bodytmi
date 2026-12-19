@@ -130,6 +130,7 @@ import 'series_stats_test.dart';
 import 'period_digest_test.dart';
 import 'inventory_test.dart';
 import 'domain_stats_test.dart';
+import 'stats_more_test.dart';
 import 'water_test.dart';
 import 'stage6_acceptance_test.dart';
 import 'planning_test.dart';
@@ -261,6 +262,7 @@ Future<void> main() async {
   periodDigestTests();
   inventoryTests();
   domainStatsTests();
+  statsMoreTests();
   stage6AcceptanceTests();
   planningTests();
   foodTests();

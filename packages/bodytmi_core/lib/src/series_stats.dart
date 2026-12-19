@@ -679,3 +679,58 @@ Map<String, Object?> statsChangePoints(
     'segments': segments,
   };
 }
+
+/// Acute against chronic load on each date: the mean daily value over the
+/// trailing [acute] days divided by the mean daily value over the trailing
+/// [chronic] days, both windows ending on that date (so the chronic window
+/// contains the acute one). Unlike the other statistics, a day without a
+/// value counts as zero load, which is only right for series where no
+/// record means nothing was done. [days] must start chronic − 1 days before
+/// the first reported date ([lead]). The ratio is null while the chronic
+/// load is zero. Descriptive only: it says how recent load compares with
+/// the usual, not whether that is safe.
+Map<String, Object?> statsLoadRatio(
+  List<DayValue> days, {
+  required int lead,
+  int acute = 7,
+  int chronic = 28,
+}) {
+  if (acute < 1 || chronic > 366 || acute >= chronic)
+    invalid('acuteDays is at least 1 and below chronicDays (at most 366).');
+  double sum(int end, int n) {
+    var s = 0.0;
+    for (var i = math.max(0, end - n + 1); i <= end; i++) {
+      s += days[i].value ?? 0;
+    }
+    return s;
+  }
+
+  final values = <Map<String, Object?>>[];
+  final ratios = <double>[];
+  for (var i = lead; i < days.length; i++) {
+    final a = sum(i, acute) / acute, c = sum(i, chronic) / chronic;
+    final ratio = c == 0 ? null : a / c;
+    if (ratio != null) ratios.add(ratio);
+    values.add({
+      'date': days[i].date,
+      'acute': _r(a),
+      'chronic': _r(c),
+      'ratio': _r(ratio),
+    });
+  }
+  ratios.sort();
+  return {
+    'acuteDays': acute,
+    'chronicDays': chronic,
+    'missingDays': 'zero',
+    'windows': 'both end on the date; the chronic window includes the acute',
+    'known': ratios.length,
+    if (ratios.isNotEmpty) ...{
+      'minimum': _r(ratios.first),
+      'median': _r(_median(ratios)),
+      'maximum': _r(ratios.last),
+    },
+    'latest': values.isEmpty ? null : values.last,
+    'values': values,
+  };
+}
