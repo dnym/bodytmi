@@ -19,12 +19,24 @@ typedef WaterData = ({
   bool lowerBound,
   bool estimated,
   Map<String, Object?> reference,
+
+  /// The reference plus what the day adds (hot day, sauna).
+  int? targetMilliliters,
+  Map<String, Object?> extra,
+
+  /// The opt-in exercise rule of thumb for the day, when chosen.
+  Map<String, Object?>? exerciseRule,
+  Map<String, Object?> settings,
 });
 
 Future<WaterData> loadWater(ProfileClient p, String date) async {
   final cups = await p.call<Map<String, Object?>>('water cups', {});
   final day = await p.call<Map<String, Object?>>('water day', {'date': date});
   return (
+    targetMilliliters: day['targetMilliliters'] as int?,
+    extra: day['extra']! as Map<String, Object?>,
+    exerciseRule: day['exerciseRule'] as Map<String, Object?>?,
+    settings: await p.call<Map<String, Object?>>('water settings', {}),
     revision: cups['revision']! as int,
     cups: [for (final c in cups['cups']! as List) c as Map<String, Object?>],
     totalMilliliters: day['totalMilliliters'] as String?,
@@ -150,7 +162,7 @@ final class _WaterBodyState extends State<_WaterBody> {
   List<Widget> _target(Fmt f, WaterData data) {
     final s = f.s;
     final ref = data.reference;
-    final target = ref['milliliters'] as int?;
+    final target = data.targetMilliliters;
     if (target == null) {
       final options = ref['options'] as List?;
       if (options == null) return const [];
@@ -188,6 +200,61 @@ final class _WaterBodyState extends State<_WaterBody> {
       ),
       if (data.estimated) Muted(s.waterIncludesEstimates),
       Muted(s.waterSource),
+      if (data.extra['milliliters'] case final int more when more > 0)
+        Muted(s.waterTargetRaised(waterTotal(f, '$more'))),
+    ];
+  }
+
+  /// Tags the day hot or with sauna ([kind]) by an amount the user gives,
+  /// or removes the tag when it is set.
+  Future<void> _tag(String kind) async {
+    final f = Fmt.of(context);
+    final s = f.s;
+    final extra = widget.data.extra;
+    int? amount;
+    if (extra['${kind}Milliliters'] == null) {
+      amount = await showDialog<int>(
+        context: context,
+        builder: (_) => _ExtraDialog(
+          title: kind == 'hot' ? s.hotDay : s.sauna,
+          initial:
+              (widget.data.settings['lastExtra'] as Map?)?['${kind}Milliliters']
+                  as int?,
+        ),
+      );
+      if (amount == null || !mounted) return;
+    }
+    await _run(
+      (p) => p.write('water set-extra', {
+        'date': isoDate(widget.day),
+        'hot': kind == 'hot' ? amount : extra['hotMilliliters'],
+        'sauna': kind == 'sauna' ? amount : extra['saunaMilliliters'],
+        'expectedRevision': extra['revision'],
+      }),
+      amount == null
+          ? s.waterTargetBack
+          : s.waterTargetRaised(waterTotal(f, '$amount')),
+    );
+  }
+
+  /// The opt-in rule of thumb for the day's exercise, beside the target.
+  List<Widget> _rule(Fmt f, WaterData data) {
+    final rule = data.exerciseRule;
+    if (rule == null || rule['exerciseMinutes'] == 0) return const [];
+    final s = f.s;
+    final low = rule['lowMilliliters'] as int?;
+    return [
+      const SizedBox(height: 6),
+      Muted(
+        low == null
+            ? s.galpinNeedsMass
+            : s.galpinLine(
+                waterTotal(f, '$low'),
+                waterTotal(f, '${rule['highMilliliters']}'),
+                '${rule['exerciseMinutes']}',
+              ),
+        key: const ValueKey('exercise-rule'),
+      ),
     ];
   }
 
@@ -205,7 +272,11 @@ final class _WaterBodyState extends State<_WaterBody> {
         onPressed: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,
-          builder: (_) => CupsSheet(revision: data.revision, cups: data.cups),
+          builder: (_) => CupsSheet(
+            revision: data.revision,
+            cups: data.cups,
+            settings: data.settings,
+          ),
         ),
         icon: const Icon(Icons.edit_outlined),
       ),
@@ -222,6 +293,27 @@ final class _WaterBodyState extends State<_WaterBody> {
           else
             EmptyNote(s.noWaterYet),
           ..._target(f, data),
+          ..._rule(f, data),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (kind, label) in [
+                ('hot', s.hotDay),
+                ('sauna', s.sauna),
+              ])
+                FilterChip(
+                  key: ValueKey('extra-$kind'),
+                  label: Text(
+                    data.extra['${kind}Milliliters'] == null
+                        ? label
+                        : '$label +${waterTotal(f, '${data.extra['${kind}Milliliters']}')}',
+                  ),
+                  selected: data.extra['${kind}Milliliters'] != null,
+                  onSelected: busy ? null : (_) => _tag(kind),
+                ),
+            ],
+          ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,
@@ -249,9 +341,17 @@ final class _WaterBodyState extends State<_WaterBody> {
 
 /// Edits the cup buttons: names and volumes in ml, in button order.
 final class CupsSheet extends StatefulWidget {
-  const CupsSheet({super.key, required this.revision, required this.cups});
+  const CupsSheet({
+    super.key,
+    required this.revision,
+    required this.cups,
+    this.settings = const {'revision': 0, 'exerciseRule': 'none'},
+  });
   final int revision;
   final List<Map<String, Object?>> cups;
+
+  /// The water settings (`water settings`), for the exercise rule switch.
+  final Map<String, Object?> settings;
 
   @override
   State<CupsSheet> createState() => _CupsSheetState();
@@ -267,6 +367,7 @@ final class _CupsSheetState extends State<CupsSheet> {
   ];
   String? problem;
   bool busy = false;
+  late bool galpin = widget.settings['exerciseRule'] == 'galpin';
 
   static String _ml(Object? volume) {
     final litres = double.parse('${(volume as Map)['value']}');
@@ -308,6 +409,12 @@ final class _CupsSheetState extends State<CupsSheet> {
         'cups': cups,
         'expectedRevision': widget.revision,
       });
+      if (galpin != (widget.settings['exerciseRule'] == 'galpin')) {
+        await profile.write('water set-settings', {
+          'exerciseRule': galpin ? 'galpin' : 'none',
+          'expectedRevision': widget.settings['revision'],
+        });
+      }
       navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(s.cupsSaved)));
     } on BodyTmiException catch (e) {
@@ -378,11 +485,82 @@ final class _CupsSheetState extends State<CupsSheet> {
               label: Text(s.addCup),
             ),
           ),
+        const Divider(),
+        SwitchListTile(
+          key: const ValueKey('galpin-rule'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(s.galpinSwitch),
+          subtitle: Text(s.galpinNote),
+          value: galpin,
+          onChanged: (v) => setState(() => galpin = v),
+        ),
         if (problem != null)
           Text(
             problem!,
             style: TextStyle(color: Theme.of(context).colorScheme.error),
           ),
+      ],
+    );
+  }
+}
+
+/// Asks how much a hot day or a sauna adds to the day's target, in ml.
+final class _ExtraDialog extends StatefulWidget {
+  const _ExtraDialog({required this.title, this.initial});
+  final String title;
+  final int? initial;
+
+  @override
+  State<_ExtraDialog> createState() => _ExtraDialogState();
+}
+
+final class _ExtraDialogState extends State<_ExtraDialog> {
+  late final amount = TextEditingController(
+    text: widget.initial == null ? '' : '${widget.initial}',
+  );
+  String? problem;
+
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return AlertDialog(
+      title: Text(widget.title),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Muted(s.waterExtraNote),
+          const SizedBox(height: 12),
+          CountField(
+            key: const ValueKey('extra-ml'),
+            controller: amount,
+            label: s.waterExtraLabel,
+          ),
+          if (problem != null) ProblemText(problem!),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(s.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            final ml = int.tryParse(amount.text.trim());
+            if (ml == null || ml < 1 || ml > 5000) {
+              setState(() => problem = s.waterExtraRange);
+              return;
+            }
+            Navigator.pop(context, ml);
+          },
+          child: Text(s.save),
+        ),
       ],
     );
   }

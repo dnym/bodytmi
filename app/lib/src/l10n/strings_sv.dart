@@ -2698,4 +2698,30 @@ final class StringsSv extends S {
   String get groupNoHistory => 'Inget loggat för övningarna i den här gruppen.';
   @override
   String get allGroups => 'Alla';
+  @override
+  String get hotDay => 'Varm dag';
+  @override
+  String get sauna => 'Bastu';
+  @override
+  String waterTargetRaised(String amount) => 'Målet höjt med $amount';
+  @override
+  String get waterTargetBack => 'Målet är tillbaka på det vanliga';
+  @override
+  String get waterExtraNote =>
+      'Hur mycket mer du ska dricka väljer du själv: behovet i värme skiljer sig för mycket mellan personer för att ge en siffra. Att väga dig före och efter visar din egen förlust.';
+  @override
+  String get waterExtraLabel => 'Lägg till dagens mål (ml)';
+  @override
+  String get waterExtraRange => 'Ange 1–5000 ml.';
+  @override
+  String get galpinSwitch => 'Visa Galpins tumregel';
+  @override
+  String get galpinNote =>
+      'För dagar med ett loggat pass: kroppsvikt i kg × 2 ml var 15–20 minut under träning, 50–100 % mer en varm dag. Från Huberman Labs nyhetsbrev (2023); en tumregel, inte en prövad riktlinje, och läggs inte till målet.';
+  @override
+  String galpinLine(String low, String high, String minutes) =>
+      'Galpins tumregel: $low–$high till för $minutes min träning (ingår inte i målet)';
+  @override
+  String get galpinNeedsMass =>
+      'Galpins tumregel: logga en vägning för att se den.';
 }

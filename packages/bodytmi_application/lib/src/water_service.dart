@@ -1,11 +1,14 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'body_service.dart';
+import 'daily_metrics.dart';
 import 'diary_service.dart';
 import 'observation_service.dart';
 import 'training_repository.dart';
 
 const waterCupsKind = 'water-cups';
+const waterSettingsKind = 'water-settings';
+const waterExtraKind = 'water-extra';
 
 /// Minutes after the start (and before the end) a weigh-in still counts as
 /// before (after) the workout.
@@ -13,6 +16,14 @@ const sweatGraceMinutes = 15;
 
 (String, int) decodeWaterCups(Map<String, Object?> s) =>
     ('cups', WaterCupsRevision.fromJson(s).number);
+
+(String, int) decodeWaterSettings(Map<String, Object?> s) =>
+    ('settings', WaterSettingsRevision.fromJson(s).number);
+
+(String, int) decodeWaterExtra(Map<String, Object?> s) {
+  final e = WaterDayExtra.fromJson(s);
+  return (e.date, e.number);
+}
 
 /// Water drinks are ordinary `water-intake` observations; the user's cup
 /// sizes are a numbered diet record.
@@ -47,6 +58,99 @@ final class WaterService {
     );
     return next;
   });
+
+  Future<WaterSettingsRevision?> settingsRevision() async {
+    final rows = await repository.dietRecords(kind: waterSettingsKind);
+    return rows.isEmpty
+        ? null
+        : WaterSettingsRevision.fromJson(rows.last.snapshot);
+  }
+
+  /// The water settings (revision 0 = nothing chosen: no exercise rule).
+  Future<Map<String, Object?>> settings() async {
+    final r = await settingsRevision();
+    // The amounts last used for a hot day and for sauna, to offer again:
+    // from the latest day that ever had one, even if the tag was removed.
+    final all =
+        [
+          for (final x in await repository.dietRecords(kind: waterExtraKind))
+            WaterDayExtra.fromJson(x.snapshot),
+        ]..sort((a, b) {
+          final d = a.date.compareTo(b.date);
+          return d != 0 ? d : a.number.compareTo(b.number);
+        });
+    int? hot, sauna;
+    for (final e in all) {
+      hot = e.hot ?? hot;
+      sauna = e.sauna ?? sauna;
+    }
+    return {
+      'revision': r?.number ?? 0,
+      'exerciseRule': r?.exerciseRule ?? 'none',
+      'lastExtra': {'hotMilliliters': hot, 'saunaMilliliters': sauna},
+    };
+  }
+
+  Future<WaterSettingsRevision> setSettings(
+    String exerciseRule,
+    int expectedRevision,
+  ) => repository.transaction(() async {
+    final before = await settingsRevision();
+    if ((before?.number ?? 0) != expectedRevision)
+      throw const BodyTmiException('conflict', 'Water settings changed.');
+    final next = WaterSettingsRevision.publish(exerciseRule, previous: before);
+    await repository.saveDietRecord(
+      DietRecord(waterSettingsKind, 'settings', next.number, next.toJson()),
+    );
+    return next;
+  });
+
+  Future<WaterDayExtra?> extra(String date) async {
+    WaterDayExtra? latest;
+    for (final r in await repository.dietRecords(kind: waterExtraKind)) {
+      if (r.id == date && r.number > (latest?.number ?? 0))
+        latest = WaterDayExtra.fromJson(r.snapshot);
+    }
+    return latest;
+  }
+
+  /// Sets what [date]'s target is raised by for a hot day and for sauna;
+  /// null removes that tag.
+  Future<WaterDayExtra> setExtra(
+    String date, {
+    int? hot,
+    int? sauna,
+    required int expectedRevision,
+  }) => repository.transaction(() async {
+    final before = await extra(date);
+    if ((before?.number ?? 0) != expectedRevision)
+      throw const BodyTmiException('conflict', 'The day changed.');
+    final next = WaterDayExtra.publish(
+      date,
+      hot: hot,
+      sauna: sauna,
+      previous: before,
+    );
+    await repository.saveDietRecord(
+      DietRecord(waterExtraKind, date, next.number, next.toJson()),
+    );
+    return next;
+  });
+
+  /// The latest health-context weigh-in on or before [date], in kg.
+  Future<double?> _mass(String date) async {
+    final rows = [
+      for (final r in await ObservationService(repository).list(
+        measureId: 'body-mass',
+        attributes: {'context': 'health'},
+        untilDate: addDays(date, 1),
+      ))
+        if (!r.deleted && r.observation.observedAt != null) r.observation,
+    ]..sort((a, b) => a.observedAt!.compareTo(b.observedAt!));
+    return rows.isEmpty
+        ? null
+        : double.parse('${Quantity.fromJson(rows.last.value).value}');
+  }
 
   /// Records one drink; an identical retry returns the stored record.
   Future<ObservationRecord> drink({
@@ -89,8 +193,37 @@ final class WaterService {
         ? null
         : Decimal.parse(water['value']! as String);
     final profile = (await BodyService(repository).profile())?.profile;
+    final reference = waterReference(profile?.sex, profile?.ageOn(date));
+    final added = await extra(date);
+    final rule = (await settingsRevision())?.exerciseRule ?? 'none';
+    Map<String, Object?>? thumb;
+    if (rule == 'galpin') {
+      final minutes = (await DailyMetricService(repository).evaluate(
+        DailyMetric.fromJson({'source': 'training', 'field': 'minutes'}),
+        date,
+        next,
+      )).single.value;
+      thumb = galpinRule(
+        massKilograms: await _mass(date),
+        minutes: minutes ?? 0,
+        hot: added?.hot != null,
+      );
+    }
+    final referenceMl = reference['milliliters'] as int?;
     return {
       'date': date,
+      // What the user added for this day (hot day, sauna), their amounts.
+      'extra': {
+        'revision': added?.number ?? 0,
+        'hotMilliliters': added?.hot,
+        'saunaMilliliters': added?.sauna,
+        'milliliters': added?.milliliters ?? 0,
+      },
+      // The reference plus the day's own additions.
+      'targetMilliliters': referenceMl == null
+          ? null
+          : referenceMl + (added?.milliliters ?? 0),
+      'exerciseRule': thumb,
       'food': {
         'diaryStatus': diaryStatus,
         'status': diaryStatus == 'unlogged' ? 'unavailable' : water['status'],
@@ -113,7 +246,7 @@ final class WaterService {
           (drinksMl == null ||
               water['status'] != 'known' ||
               diaryStatus != 'complete'),
-      'reference': waterReference(profile?.sex, profile?.ageOn(date)),
+      'reference': reference,
       'totalMilliliters': drinks.isEmpty
           ? null
           : (total * Decimal.parse('1000')).toString(),

@@ -398,4 +398,182 @@ void waterTests() {
       await dir.delete(recursive: true);
     }
   });
+
+  test('Galpin rule of thumb arithmetic', () {
+    final r = galpinRule(massKilograms: 80, minutes: 60, hot: false);
+    equal(r['lowMilliliters'], 480); // 160 ml every 20 minutes
+    equal(r['highMilliliters'], 640); // 160 ml every 15 minutes
+    final hot = galpinRule(massKilograms: 80, minutes: 60, hot: true);
+    equal(hot['lowMilliliters'], 720);
+    equal(hot['highMilliliters'], 1280);
+    equal(
+      galpinRule(massKilograms: null, minutes: 60, hot: false)['reason'],
+      'No body mass is recorded.',
+    );
+    rejects(() => WaterDayExtra.publish('2026-12-09', hot: 0));
+    rejects(() => WaterDayExtra.publish('2026-12-09', sauna: 5001));
+    rejects(() => WaterSettingsRevision.publish('huberman'));
+  });
+
+  test('hot day, sauna and the opt-in exercise rule (CLI)', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-heat-');
+    final db = '${dir.path}/db.sqlite';
+    try {
+      Future<({int code, Map<String, Object?>? data})> run(
+        String name,
+        Map<String, Object?> fields,
+      ) async {
+        final r = await invoke(
+          name.split(' '),
+          jsonEncode({'schemaVersion': 1, 'database': db, ...fields}),
+        );
+        return (
+          code: r.code,
+          data: r.code == 0
+              ? (jsonDecode(r.output) as Map)['data'] as Map<String, Object?>
+              : null,
+        );
+      }
+
+      Future<Map<String, Object?>> ok(
+        String name,
+        Map<String, Object?> fields,
+      ) async {
+        final r = await run(name, fields);
+        check(r.code == 0, '$name failed (${r.code})');
+        return r.data!;
+      }
+
+      const date = '2026-12-09';
+      // Without a sex there is no reference, so no target either.
+      var day = await ok('water day', {'date': date});
+      equal(day['targetMilliliters'], null);
+      equal(day['exerciseRule'], null);
+      equal((day['extra']! as Map)['milliliters'], 0);
+      await ok('profile set', {
+        'profile': {'sex': 'male'},
+        'expectedRevision': 0,
+      });
+      equal((await ok('water day', {'date': date}))['targetMilliliters'], 2500);
+
+      // The user's own amounts raise that day's target only.
+      await ok('water set-extra', {
+        'date': date,
+        'hot': 500,
+        'expectedRevision': 0,
+      });
+      equal(
+        (await run('water set-extra', {
+          'date': date,
+          'sauna': 400,
+          'expectedRevision': 0,
+        })).code,
+        5,
+      );
+      await ok('water set-extra', {
+        'date': date,
+        'hot': 500,
+        'sauna': 400,
+        'expectedRevision': 1,
+      });
+      day = await ok('water day', {'date': date});
+      equal(day['targetMilliliters'], 3400);
+      equal((day['extra']! as Map)['hotMilliliters'], 500);
+      equal((day['extra']! as Map)['saunaMilliliters'], 400);
+      equal(
+        (await ok('water day', {'date': '2026-12-10'}))['targetMilliliters'],
+        2500,
+      );
+      equal(
+        (await run('water set-extra', {
+          'date': date,
+          'hot': 6000,
+          'expectedRevision': 2,
+        })).code,
+        2,
+      );
+
+      // The exercise rule is off until chosen.
+      equal((await ok('water settings', {}))['exerciseRule'], 'none');
+      equal(
+        (await run('water set-settings', {
+          'exerciseRule': 'other',
+          'expectedRevision': 0,
+        })).code,
+        2,
+      );
+      await ok('water set-settings', {
+        'exerciseRule': 'galpin',
+        'expectedRevision': 0,
+      });
+      var rule =
+          (await ok('water day', {'date': date}))['exerciseRule']! as Map;
+      equal(rule['exerciseMinutes'], 0);
+      equal(rule['lowMilliliters'], null);
+
+      final definition =
+          (jsonDecode(await File('examples/upper-a.json').readAsString())
+                  as Map)['definition']!
+              as Map<String, Object?>;
+      await ok('store publish', {
+        'definition': definition,
+        'expectedRevision': 0,
+      });
+      var session = await ok('store start', {
+        'id': 's1',
+        'templateId': definition['id'],
+        'revision': 1,
+        'startedAt': '${date}T17:00:00+01:00',
+      });
+      session = await ok('store skip-remaining', {
+        'id': 's1',
+        'expectedVersion': session['contentVersion'],
+        'confirm': true,
+      });
+      await ok('store finish', {
+        'id': 's1',
+        'expectedVersion': session['contentVersion'],
+        'finishedAt': '${date}T18:00:00+01:00',
+      });
+      await ok('observation record', {
+        'observation': {
+          'id': 'm1',
+          'measure': 'body-mass',
+          'observedAt': '${date}T07:00:00+01:00',
+          'attributes': {'context': 'health'},
+          'value': {'value': '80', 'unit': 'kg'},
+        },
+      });
+      day = await ok('water day', {'date': date});
+      rule = day['exerciseRule']! as Map;
+      equal(rule['exerciseMinutes'], 60);
+      equal(rule['hot'], true);
+      equal(rule['lowMilliliters'], 720);
+      equal(rule['highMilliliters'], 1280);
+      // Shown beside the target, never added to it.
+      equal(day['targetMilliliters'], 3400);
+
+      // Removing the hot tag keeps the sauna amount.
+      await ok('water set-extra', {
+        'date': date,
+        'sauna': 400,
+        'expectedRevision': 2,
+      });
+      day = await ok('water day', {'date': date});
+      equal(day['targetMilliliters'], 2900);
+      equal((day['exerciseRule']! as Map)['highMilliliters'], 640);
+
+      // The archive carries both records, and clearing water removes the
+      // day's additions with the drinks.
+      await ok('archive export', {'destination': '${dir.path}/a.json'});
+      final cleared = await ok('clear apply', {
+        'areas': ['water'],
+        'confirm': true,
+      });
+      check('$cleared'.contains('dayExtras: 1'), 'day extras cleared');
+      equal((await ok('water day', {'date': date}))['targetMilliliters'], 2500);
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
 }

@@ -1751,6 +1751,17 @@ abstract class S {
   String get exerciseGroupNote;
   String get noExercisesForGroup;
   String get groupNoHistory;
+  String get hotDay;
+  String get sauna;
+  String waterTargetRaised(String amount);
+  String get waterTargetBack;
+  String get waterExtraNote;
+  String get waterExtraLabel;
+  String get waterExtraRange;
+  String get galpinSwitch;
+  String get galpinNote;
+  String galpinLine(String low, String high, String minutes);
+  String get galpinNeedsMass;
   String get allGroups;
 }
 

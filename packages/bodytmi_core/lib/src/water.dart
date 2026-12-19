@@ -1,3 +1,4 @@
+import 'diary.dart' show checkDate;
 import 'errors.dart';
 import 'fraction.dart';
 import 'quantity.dart';
@@ -201,5 +202,123 @@ Map<String, Object?> estimateSweatRate({
       'Respiratory and metabolic mass losses are ignored.',
       'Food eaten between the weigh-ins is not counted.',
     ],
+  };
+}
+
+/// The user's water settings, a numbered revision. `exerciseRule` is `none`
+/// (default) or `galpin`: an opt-in rule of thumb, never a default.
+final class WaterSettingsRevision {
+  WaterSettingsRevision._(this.number, this.exerciseRule);
+  factory WaterSettingsRevision.publish(
+    String exerciseRule, {
+    WaterSettingsRevision? previous,
+  }) =>
+      WaterSettingsRevision._((previous?.number ?? 0) + 1, _rule(exerciseRule));
+  factory WaterSettingsRevision.fromJson(Object? input) {
+    final j = jsonObject(input, 'water settings');
+    checkKeys(j, {'schemaVersion', 'revision', 'exerciseRule'});
+    final n = j['revision'];
+    if (j['schemaVersion'] != 1 || n is! int || n < 1)
+      invalid('Invalid water settings revision.');
+    return WaterSettingsRevision._(n, _rule(j['exerciseRule']));
+  }
+  static String _rule(Object? v) => v == 'none' || v == 'galpin'
+      ? v! as String
+      : invalid('exerciseRule is none or galpin.');
+  final int number;
+  final String exerciseRule;
+  Map<String, Object?> toJson() => {
+    'schemaVersion': 1,
+    'revision': number,
+    'exerciseRule': exerciseRule,
+  };
+}
+
+/// What the user adds to one day's water target: for a hot day and for
+/// sauna, each their own amount in whole millilitres (1–5000). The amounts
+/// are the user's; no guideline gives a fixed figure.
+final class WaterDayExtra {
+  WaterDayExtra._(this.number, this.date, this.hot, this.sauna);
+  factory WaterDayExtra.publish(
+    String date, {
+    int? hot,
+    int? sauna,
+    WaterDayExtra? previous,
+  }) => WaterDayExtra._(
+    (previous?.number ?? 0) + 1,
+    checkDate(date, 'date'),
+    _amount(hot, 'hot'),
+    _amount(sauna, 'sauna'),
+  );
+  factory WaterDayExtra.fromJson(Object? input) {
+    final j = jsonObject(input, 'water day extra');
+    checkKeys(j, {'schemaVersion', 'revision', 'date', 'hot', 'sauna'});
+    final n = j['revision'];
+    if (j['schemaVersion'] != 1 || n is! int || n < 1)
+      invalid('Invalid water day extra revision.');
+    return WaterDayExtra._(
+      n,
+      checkDate(j['date'], 'date'),
+      _amount(j['hot'], 'hot'),
+      _amount(j['sauna'], 'sauna'),
+    );
+  }
+  static int? _amount(Object? v, String name) {
+    if (v == null) return null;
+    if (v is! int || v < 1 || v > 5000)
+      invalid('$name is 1–5000 whole millilitres, or absent.');
+    return v;
+  }
+
+  final int number;
+  final String date;
+
+  /// Millilitres added for a hot day, and for sauna; null when not tagged.
+  final int? hot, sauna;
+  int get milliliters => (hot ?? 0) + (sauna ?? 0);
+  Map<String, Object?> toJson() => {
+    'schemaVersion': 1,
+    'revision': number,
+    'date': date,
+    'hot': ?hot,
+    'sauna': ?sauna,
+  };
+}
+
+const exerciseRulePolicy = 'bodytmi-water-exercise-rule/1';
+const galpinRuleSource = 'Galpin rule of thumb (Huberman Lab newsletter, 2023)';
+
+/// The opt-in Galpin rule of thumb for fluid during exercise: body mass in
+/// kg × 2 ml every 15–20 minutes, so a range for [minutes] of exercise
+/// (the low end drinks every 20 minutes, the high end every 15); in heat
+/// 50–100 % more. Rounded to 10 ml. A podcast heuristic, not a tested
+/// guideline: shown beside the day's target and never added to it.
+Map<String, Object?> galpinRule({
+  required double? massKilograms,
+  required double minutes,
+  required bool hot,
+}) {
+  final base = <String, Object?>{
+    'policy': exerciseRulePolicy,
+    'rule': 'galpin',
+    'source': galpinRuleSource,
+    'note': 'A rule of thumb, not a tested guideline; not added to the target.',
+    'exerciseMinutes': minutes.round(),
+    'hot': hot,
+  };
+  if (massKilograms == null)
+    return {
+      ...base,
+      'lowMilliliters': null,
+      'highMilliliters': null,
+      'reason': 'No body mass is recorded.',
+    };
+  int ml(double every, double factor) =>
+      (massKilograms * 2 * minutes / every * factor / 10).round() * 10;
+  return {
+    ...base,
+    'massKilograms': massKilograms.toStringAsFixed(1),
+    'lowMilliliters': ml(20, hot ? 1.5 : 1),
+    'highMilliliters': ml(15, hot ? 2 : 1),
   };
 }

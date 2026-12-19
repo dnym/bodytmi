@@ -15,6 +15,7 @@ import 'session_codec.dart';
 import 'sleep_service.dart';
 import 'training_max_service.dart';
 import 'training_repository.dart';
+import 'water_service.dart' show waterExtraKind;
 import 'workout_archive_service.dart';
 
 const clearPolicy = 'bodytmi-clear/1';
@@ -230,7 +231,7 @@ final class ClearService {
   }) async => switch (area) {
     'body' => _observations(_bodyMeasures, before),
     'steps' => _observations(const ['steps'], before),
-    'water' => _observations(const ['water-intake'], before),
+    'water' => _water(before),
     'journal' => _observations(_journalMeasures, before),
     'measures' => _observations(await _ownMeasures(), before),
     'food-diary' => _diary(before),
@@ -270,6 +271,14 @@ final class ClearService {
       await repository.deleteObservations(id, untilDate: before);
     }
     return _Cleared({'observations': n});
+  }
+
+  Future<_Cleared> _water(String? before) async {
+    final drinks = await _observations(const ['water-intake'], before);
+    return _Cleared({
+      ...drinks.deleted,
+      'dayExtras': await _records(waterExtraKind, (r) => _old(r.id, before)),
+    });
   }
 
   /// Deletes the diet records of [kind] that [where] selects; counts ids.

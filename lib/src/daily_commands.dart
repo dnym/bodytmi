@@ -39,6 +39,9 @@ const dailyCommandNames = [
   'water drink',
   'water day',
   'water sweat-rate',
+  'water settings',
+  'water set-settings',
+  'water set-extra',
 ];
 
 Future<Map<String, Object?>> executeDaily(
@@ -101,6 +104,9 @@ Future<Map<String, Object?>> executeDaily(
     'water set-cups' => {'cups', 'expectedRevision'},
     'water drink' => {'id', 'at', 'volume'},
     'water day' => {'date'},
+    'water settings' => <String>{},
+    'water set-settings' => {'exerciseRule', 'expectedRevision'},
+    'water set-extra' => {'date', 'hot', 'sauna', 'expectedRevision'},
     'water sweat-rate' => {
       'sessionId',
       'context',
@@ -426,6 +432,24 @@ Future<Map<String, Object?>> executeDaily(
                 ? null
                 : Quantity.fromJson(request['urine']),
           ),
+        );
+      case 'water settings':
+        return ok(await WaterService(store).settings());
+      case 'water set-settings':
+        return ok(
+          (await WaterService(store).setSettings(
+            requiredString(request, 'exerciseRule'),
+            integer('expectedRevision', min: 0),
+          )).toJson(),
+        );
+      case 'water set-extra':
+        return ok(
+          (await WaterService(store).setExtra(
+            checkDate(request['date'], 'date'),
+            hot: optionalInt('hot'),
+            sauna: optionalInt('sauna'),
+            expectedRevision: integer('expectedRevision', min: 0),
+          )).toJson(),
         );
       case 'water day':
         return ok(

@@ -2613,4 +2613,30 @@ final class StringsEn extends S {
       'Nothing logged for the exercises in this group.';
   @override
   String get allGroups => 'All';
+  @override
+  String get hotDay => 'Hot day';
+  @override
+  String get sauna => 'Sauna';
+  @override
+  String waterTargetRaised(String amount) => 'Target raised by $amount';
+  @override
+  String get waterTargetBack => 'Target back to normal';
+  @override
+  String get waterExtraNote =>
+      'How much more to drink is your own choice: needs in heat differ too much between people for one figure. Weighing yourself before and after shows your own loss.';
+  @override
+  String get waterExtraLabel => 'Add to the day\'s target (ml)';
+  @override
+  String get waterExtraRange => 'Enter 1–5000 ml.';
+  @override
+  String get galpinSwitch => 'Show the Galpin rule of thumb';
+  @override
+  String get galpinNote =>
+      'For days with a logged workout: body weight in kg × 2 ml every 15–20 minutes of exercise, 50–100 % more on a hot day. From the Huberman Lab newsletter (2023); a rule of thumb, not a tested guideline, and not added to the target.';
+  @override
+  String galpinLine(String low, String high, String minutes) =>
+      'Galpin rule of thumb: $low–$high more for $minutes min of exercise (not in the target)';
+  @override
+  String get galpinNeedsMass =>
+      'Galpin rule of thumb: log a weigh-in to see it.';
 }

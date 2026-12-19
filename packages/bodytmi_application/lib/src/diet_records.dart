@@ -62,6 +62,8 @@ final Map<String, _Decoder> _decoders = {
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,
   waterCupsKind: decodeWaterCups,
+  waterSettingsKind: decodeWaterSettings,
+  waterExtraKind: decodeWaterExtra,
   workoutArchiveKind: decodeWorkoutArchive,
   foodArchiveKind: decodeFoodArchive,
   for (final kind in removableCatalogKinds)
