@@ -148,6 +148,31 @@ void main() {
         (r) => r['kind'] == 'rest',
       );
       expect(rest['restElapsedMilliseconds'], 2000);
+
+      // The second timed set: "Enter result" has no other metric to enter,
+      // but takes an effort rating and saves.
+      await tester.tap(find.text('Start timer'));
+      await waitFor(tester, find.text("Time's up"));
+      await tester.tap(find.text('Enter result'));
+      await waitFor(tester, find.text('The measured time is recorded.'));
+      // Let the sheet finish sliding in.
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.textContaining('RPE 8 ·'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pump(const Duration(milliseconds: 500));
+      Map? second;
+      for (var i = 0; i < 50 && second?['status'] != 'completed'; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        final shown = await pumped(
+          tester,
+          profile.call<Map<String, Object?>>('store show', {'id': 's1'}),
+        );
+        second = (shown['sets']! as List).last as Map;
+      }
+      expect(second!['status'], 'completed');
+      expect(at(second, ['observations', 'rpe', 'value']), '8');
     } finally {
       await close(tester);
     }

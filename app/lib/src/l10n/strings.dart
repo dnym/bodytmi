@@ -1725,6 +1725,7 @@ abstract class S {
   String sharedProgramNewExercises(String names);
   String sharedProgramKept(String names);
   String programImported(String name);
+  String get measuredTimeRecorded;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -60,6 +60,13 @@ void main() {
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Energy'), '420');
       await tester.enterText(find.widgetWithText(TextField, 'Protein'), '30');
+      // The day with what is typed (nothing eaten yet, no plan).
+      await waitFor(tester, find.byKey(const ValueKey('day-energy')));
+      await tester.pump();
+      Text shown(String key) => tester.widget<Text>(find.byKey(ValueKey(key)));
+      expect(shown('day-energy').data, '420 kcal');
+      expect(shown('day-protein').data, '30 g');
+      expect(find.byKey(const ValueKey('this-energy')), findsNothing);
       await tester.tap(find.text('Log'));
       await waitFor(tester, find.text('Logged in the diary'));
       await settle(tester);

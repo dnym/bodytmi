@@ -2549,4 +2549,6 @@ final class StringsEn extends S {
       'You already have these; yours are kept: $names';
   @override
   String programImported(String name) => '$name was added to your programs.';
+  @override
+  String get measuredTimeRecorded => 'The measured time is recorded.';
 }

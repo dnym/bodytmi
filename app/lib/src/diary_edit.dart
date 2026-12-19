@@ -117,13 +117,16 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
     if (_isFood) {
       amount.addListener(() => setState(() {}));
       _loadRate(portion);
-      _loadDay();
     }
+    _loadDay();
     final q = widget.entry['quick'];
     if (q is Map) {
       for (final MapEntry(:key, :value) in quick.entries) {
         final v = q[key];
         if (v is Map) value.text = shown((v['entered'] ?? v)['value']);
+      }
+      for (final c in quick.values) {
+        c.addListener(() => setState(() {}));
       }
     }
   }
@@ -381,6 +384,16 @@ final class _DiaryEntryEditorState extends State<DiaryEntryEditor> {
               ],
             ],
           ),
+          if (_diary != null)
+            AmountPreview(
+              rate: typedNutrients(Fmt.of(context).locale, quick),
+              amount: 1,
+              diary: _diary,
+              replaced: _saved,
+              unit: '',
+              whole: true,
+              showAmount: false,
+            ),
         ],
         const SizedBox(height: 8),
         MealChips(

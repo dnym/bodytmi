@@ -341,7 +341,8 @@ final class _SessionScreenState extends State<SessionScreen>
         ),
       );
       if (result is! _Actuals) return;
-      actuals = result.actuals;
+      // A set timed on its only metric has nothing else to enter.
+      actuals = result.actuals.isEmpty ? null : result.actuals;
       rating = result.rating;
     } else if (_targetRpe[at(cur, ['set', 'id'])] case final target?) {
       final asked = await askEffort(context, target);
@@ -1416,6 +1417,8 @@ final class _SetSheetState extends State<_SetSheet> {
   @override
   Widget build(BuildContext context) {
     final planned = widget.set['status'] == 'planned';
+    // After a timed set: the clock holds the time; the rest is entered.
+    final review = widget.set['status'] == 'review';
     final s = S.of(context);
     return Padding(
       padding: EdgeInsets.fromLTRB(
@@ -1433,9 +1436,10 @@ final class _SetSheetState extends State<_SetSheet> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
-          Muted(planned ? s.enterWhatYouDid : s.correctResult),
+          Muted(planned || review ? s.enterWhatYouDid : s.correctResult),
           const SizedBox(height: 12),
-          if (fields.isEmpty) Muted(s.noNumericMetrics),
+          if (fields.isEmpty)
+            Muted(review ? s.measuredTimeRecorded : s.noNumericMetrics),
           for (final MapEntry(key: metric, value: field) in fields.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -1451,7 +1455,7 @@ final class _SetSheetState extends State<_SetSheet> {
                 ),
               ),
             ),
-          if (fields.isNotEmpty) ...[
+          if (fields.isNotEmpty || review) ...[
             Text(s.effortRating),
             const SizedBox(height: 6),
             EffortChips(
@@ -1505,7 +1509,7 @@ final class _SetSheetState extends State<_SetSheet> {
                 ),
               const Spacer(),
               FilledButton(
-                onPressed: fields.isEmpty ? null : _save,
+                onPressed: fields.isEmpty && !review ? null : _save,
                 child: Text(planned ? s.logSet : s.save),
               ),
             ],

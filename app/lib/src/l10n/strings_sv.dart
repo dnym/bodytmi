@@ -2635,4 +2635,6 @@ final class StringsSv extends S {
   @override
   String programImported(String name) =>
       '$name har lagts till bland dina program.';
+  @override
+  String get measuredTimeRecorded => 'Den uppmätta tiden sparas.';
 }

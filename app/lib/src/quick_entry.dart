@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:bodytmi_locale/bodytmi_locale.dart' show PresentationLocale;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
@@ -430,6 +431,37 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
   late String meal = mealFor(widget.now);
   String? problem;
 
+  /// The diary day the entry goes to (totals and goals), once loaded.
+  Map<String, Object?>? _diary;
+  String? _diaryDate;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    for (final c in fields.values) {
+      c.addListener(() => setState(() {}));
+    }
+    _loadDay();
+  }
+
+  Future<void> _loadDay() async {
+    final date = isoDate(day ?? at);
+    if (date == _diaryDate) return;
+    _diaryDate = date;
+    try {
+      final d = await ProfileScope.of(context).call<Map<String, Object?>>(
+        'diary day',
+        {'date': date, 'nutrients': previewNutrients},
+      );
+      if (mounted && _diaryDate == date) setState(() => _diary = d);
+    } on BodyTmiException {
+      if (mounted && _diaryDate == date) setState(() => _diary = null);
+    }
+  }
+
   /// Choosing a meal moves the time to that meal's (see [timeForMeal]).
   Future<void> _chooseMeal(String m) async {
     setState(() => meal = m);
@@ -439,7 +471,10 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
       at,
       isoDate(day ?? widget.now),
     );
-    if (mounted && meal == m) setState(() => at = t);
+    if (mounted && meal == m) {
+      setState(() => at = t);
+      _loadDay();
+    }
   }
 
   @override
@@ -517,6 +552,15 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
           ],
         ),
         Muted(s.macroHint),
+        if (_diary != null)
+          AmountPreview(
+            rate: typedNutrients(Fmt.of(context).locale, fields),
+            amount: 1,
+            diary: _diary,
+            unit: '',
+            whole: true,
+            showAmount: false,
+          ),
         const SizedBox(height: 8),
         TextField(
           key: const ValueKey('quick-name'),
@@ -534,15 +578,21 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
         DayRow(
           value: day,
           today: widget.now,
-          onChanged: (d) => setState(() {
-            day = d;
-            at = onDay(d ?? widget.now, at);
-          }),
+          onChanged: (d) {
+            setState(() {
+              day = d;
+              at = onDay(d ?? widget.now, at);
+            });
+            _loadDay();
+          },
         ),
         TimeRow(
           label: s.time,
           value: at,
-          onChanged: (t) => setState(() => at = t),
+          onChanged: (t) {
+            setState(() => at = t);
+            _loadDay();
+          },
         ),
         if (problem != null) ProblemText(problem!),
       ],
@@ -1123,6 +1173,16 @@ final class _FoodAmountState extends State<_FoodAmount> {
   }
 }
 
+/// The numbers typed into quick-entry fields, by nutrient, for the preview;
+/// empty and unreadable fields are left out.
+Map<String, double> typedNutrients(
+  PresentationLocale locale,
+  Map<String, TextEditingController> fields,
+) => {
+  for (final MapEntry(:key, :value) in fields.entries)
+    key: ?double.tryParse(parseDecimal(locale, value.text.trim()) ?? ''),
+};
+
 /// The nutrients previewed while choosing an amount.
 const previewNutrients = ['energy', 'protein', 'carbohydrate', 'fat'];
 
@@ -1137,9 +1197,14 @@ final class AmountPreview extends StatelessWidget {
     required this.diary,
     required this.unit,
     required this.whole,
-    required this.onFill,
+    this.onFill,
     this.replaced = const {},
+    this.showAmount = true,
   });
+
+  /// Whether the amount's own values get a column; off when the values
+  /// are typed directly (quick entries), where only the day is new.
+  final bool showAmount;
 
   /// What the entry being edited already adds to the day's totals, so the
   /// day shows with the new amount in place of the saved one.
@@ -1157,7 +1222,9 @@ final class AmountPreview extends StatelessWidget {
 
   /// Whether suggested amounts are whole numbers (grams) or tenths.
   final bool whole;
-  final void Function(String amount) onFill;
+
+  /// Sets a suggested amount; without it no suggestions are offered.
+  final void Function(String amount)? onFill;
 
   @override
   Widget build(BuildContext context) {
@@ -1192,12 +1259,13 @@ final class AmountPreview extends StatelessWidget {
               'carbohydrate' => s.carbs,
               _ => s.fat,
             }),
-            Text(
-              now == null ? '—' : '${f.number(now, digits: digits)} $suffix',
-              key: ValueKey('this-$id'),
-              textAlign: TextAlign.end,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
+            if (showAmount)
+              Text(
+                now == null ? '—' : '${f.number(now, digits: digits)} $suffix',
+                key: ValueKey('this-$id'),
+                textAlign: TextAlign.end,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             Text(
               total == null
                   ? '—'
@@ -1212,7 +1280,11 @@ final class AmountPreview extends StatelessWidget {
         ),
       );
       final left = target == null ? null : target - (eaten ?? 0);
-      if (left != null && left > 0 && per != null && per > 0) {
+      if (onFill != null &&
+          left != null &&
+          left > 0 &&
+          per != null &&
+          per > 0) {
         final need = whole
             ? (left / per).ceilToDouble()
             : ((left / per) * 10).ceilToDouble() / 10;
@@ -1227,7 +1299,7 @@ final class AmountPreview extends StatelessWidget {
                 '${f.number(need, digits: 1)} $unit',
               ),
             ),
-            onPressed: () => onFill(text),
+            onPressed: () => onFill!(text),
           ),
         );
       }
@@ -1238,16 +1310,18 @@ final class AmountPreview extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Table(
-            columnWidths: const {
-              0: FlexColumnWidth(3),
-              1: FlexColumnWidth(3),
-              2: FlexColumnWidth(4),
-            },
+            columnWidths: showAmount
+                ? const {
+                    0: FlexColumnWidth(3),
+                    1: FlexColumnWidth(3),
+                    2: FlexColumnWidth(4),
+                  }
+                : const {0: FlexColumnWidth(3), 1: FlexColumnWidth(7)},
             children: [
               TableRow(
                 children: [
                   const SizedBox(),
-                  Muted(s.thisAmount, align: TextAlign.end),
+                  if (showAmount) Muted(s.thisAmount, align: TextAlign.end),
                   Muted(s.dayWithThis, align: TextAlign.end),
                 ],
               ),
