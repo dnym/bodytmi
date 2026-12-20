@@ -148,6 +148,7 @@ final class _DecisionRowState extends State<_DecisionRow> {
           '${c is Map ? c['id'] ?? c['level'] : c}',
     ];
     final now = isoInstant(DateTime.now());
+    final undecidable = status == 'pending' && proposal['outcome'] == 'unknown';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
@@ -180,7 +181,9 @@ final class _DecisionRowState extends State<_DecisionRow> {
           if (d != null) ...[
             if (proposal['reason'] != null) Muted('${proposal['reason']}'),
             Text(
-              status == 'declined'
+              undecidable
+                  ? s.nothingToDecide
+                  : status == 'declined'
                   ? s.targetsStay
                   : s.nextTargets(
                       nextSetsText(
@@ -204,7 +207,9 @@ final class _DecisionRowState extends State<_DecisionRow> {
                     ),
                 ],
               ),
-            if (status == 'pending')
+            // Without enough logged sets there is nothing to accept or
+            // decline; correcting the workout offers a new proposal.
+            if (status == 'pending' && (!undecidable || d['stale'] == true))
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [

@@ -1905,6 +1905,10 @@ abstract class S {
   String get enterBackoffSets;
   String get enterBackoffPercent;
   String get howMany;
+  String get backoffRestHelp;
+  String plusBackoff(int count);
+  String get noLibraryMatches;
+  String get nothingToDecide;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

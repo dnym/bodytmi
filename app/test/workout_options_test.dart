@@ -530,6 +530,8 @@ void main() {
         find.byKey(const ValueKey('backoff-reps-to')),
         '8',
       );
+      // The back-off sets may rest for less than the sets above.
+      await tester.enterText(find.byKey(const ValueKey('backoff-rest')), '90');
       await settle(tester);
       expect(find.text('Add weight at the top of the range'), findsOneWidget);
       // The step is the exercise's; without equipment nothing else to ask.
@@ -571,6 +573,7 @@ void main() {
           contains('"role":"backoff"'),
           contains('"factor":"0.9"'),
           contains('"count":2'),
+          contains('"restBetweenSeconds":90'),
         ),
       );
       expect(slot['targets'], containsPair('reps', containsPair('value', '4')));

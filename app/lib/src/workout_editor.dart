@@ -1283,6 +1283,14 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   final backRepsTo = TextEditingController();
   late String? backRpe = widget.backoff?.rpe;
 
+  /// Rest between the back-off sets; empty means the rest of the sets above.
+  late final backRest = TextEditingController(
+    text:
+        widget.backoff == null || '${widget.backoff!.restBetween}' == rest.text
+        ? ''
+        : '${widget.backoff!.restBetween}',
+  );
+
   /// The sheet shows back-off sets it can read: none yet, or one group at
   /// a share of the first work set.
   bool get _backoffHere {
@@ -1514,6 +1522,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     sets.dispose();
     rest.dispose();
     backSets.dispose();
+    backRest.dispose();
     backPercent.dispose();
     backReps.dispose();
     backRepsTo.dispose();
@@ -1801,6 +1810,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     var backCount = 0;
     String? backFactor;
     (int, int?)? backRange;
+    int? backPause;
     if (backHere && _backoffAsked) {
       final n = int.tryParse(backSets.text.trim());
       if (n == null || n < 1 || n > 20) {
@@ -1814,6 +1824,13 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       }
       backRange = _range(backReps, backRepsTo, s.enterReps, s.enterRepRange);
       if (backRange == null) return;
+      if (backRest.text.trim().isNotEmpty) {
+        backPause = int.tryParse(backRest.text.trim());
+        if (backPause == null || backPause < 0 || backPause > 3600) {
+          setState(() => problem = s.enterRestSeconds);
+          return;
+        }
+      }
       backCount = n;
       backFactor = (p / 100)
           .toStringAsFixed(4)
@@ -1928,7 +1945,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       }
       b
         ..count = backCount
-        ..restBetween = pause!
+        ..restBetween = backPause ?? pause!
         ..rpe = backEffort;
       if (backCount > 1) b.bare = false;
       b.targets
@@ -2305,11 +2322,29 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                 ),
               ],
             ),
-            EffortTargetField(
-              key: ValueKey('backoff-effort/$backRpe'),
-              value: backRpe,
-              plain: true,
-              onChanged: (v) => setState(() => backRpe = v),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 2,
+                  child: CountField(
+                    key: const ValueKey('backoff-rest'),
+                    controller: backRest,
+                    label: s.restSecondsField,
+                    helper: s.backoffRestHelp,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 3,
+                  child: EffortTargetField(
+                    key: ValueKey('backoff-effort/$backRpe'),
+                    value: backRpe,
+                    plain: true,
+                    onChanged: (v) => setState(() => backRpe = v),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -2592,6 +2627,10 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
   List<(String, String)> groups = [];
   String? group;
   List<Map<String, Object?>> library = [];
+
+  /// The query the library results answer, to tell "no match" from "still
+  /// searching".
+  String searched = '';
   bool adopting = false;
   int _search = 0;
 
@@ -2655,12 +2694,13 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
             'limit': q.isEmpty ? 1000 : 60,
           });
       if (!mounted || n != _search) return;
-      setState(
-        () => library = [
+      setState(() {
+        searched = q;
+        library = [
           for (final x in (r['results'] as List?) ?? const [])
             (x as Map).cast<String, Object?>(),
-        ],
-      );
+        ];
+      });
     } on Object {
       if (mounted) setState(() => library = []);
     }
@@ -2858,6 +2898,13 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                             ),
                       ],
                     ),
+                    if (library.isEmpty &&
+                        searched == query.text.trim() &&
+                        searched.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Muted(s.noLibraryMatches),
+                      ),
                     for (final item in library)
                       ListTile(
                         title: Text('${item['name']}'),

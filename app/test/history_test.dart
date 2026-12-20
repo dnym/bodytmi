@@ -35,7 +35,7 @@ void main() {
       await tester.tap(find.text('Train'));
       // The next workout shows what progression prescribes, not the
       // authored starting targets.
-      await waitFor(tester, find.text('75 kg × 3'));
+      await waitFor(tester, find.text('75 kg × 3 · 5 sets'));
       await waitFor(tester, find.text('PROGRESS'));
       await waitFor(tester, find.text('One arm row'));
       // The row moved from 22 to 24.5 kg through its double progression.

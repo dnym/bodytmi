@@ -261,7 +261,12 @@ void main() {
       await settle(tester);
       await settle(tester);
       expect(find.text('PROGRESSION'), findsOneWidget);
-      expect(find.text('Godkänn'), findsWidgets);
+      // One logged set is not enough to judge: nothing to accept.
+      expect(
+        find.text('Inget att besluta: målen är kvar som de är.'),
+        findsWidgets,
+      );
+      expect(find.text('Godkänn'), findsNothing);
     } finally {
       await tester.runAsync(() async {
         await tester.pumpWidget(const SizedBox());

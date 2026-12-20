@@ -3072,4 +3072,14 @@ final class StringsSv extends S {
       'Ange nedtrappningsvikten som en procentsats över 0 (högst 200).';
   @override
   String get howMany => 'Antal';
+  @override
+  String get backoffRestHelp => 'Tomt: samma som ovan';
+  @override
+  String plusBackoff(int count) => '+ $count nedtrappning';
+  @override
+  String get noLibraryMatches =>
+      'Inget i biblioteket med det namnet. Prova färre eller kortare ord, '
+      'eller lägg till det som en ny övning.';
+  @override
+  String get nothingToDecide => 'Inget att besluta: målen är kvar som de är.';
 }

@@ -2986,4 +2986,15 @@ final class StringsEn extends S {
       'Enter the back-off weight as a percentage above 0 (at most 200).';
   @override
   String get howMany => 'How many';
+  @override
+  String get backoffRestHelp => 'Empty: same as above';
+  @override
+  String plusBackoff(int count) => '+ $count back-off';
+  @override
+  String get noLibraryMatches =>
+      'Nothing in the library by that name. Try fewer or shorter words, or '
+      'add it as a new exercise.';
+  @override
+  String get nothingToDecide =>
+      'Nothing to decide: the targets stay as they are.';
 }

@@ -234,7 +234,15 @@ final class TrainScreen extends StatelessWidget {
                               ),
                             ),
                           ),
-                          Muted(_targets(f, slot['targets'])),
+                          Muted(
+                            _summary(
+                              f,
+                              slot['targets'],
+                              _setCounts(
+                                at(n.workout, ['plan']),
+                              )['${slot['id']}'],
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -319,6 +327,47 @@ final class TrainScreen extends StatelessWidget {
       );
     },
   );
+
+  /// Sets per exercise in a plan: (work, back-off and drop sets). Warm-ups
+  /// are not counted.
+  static Map<String, (int, int)> _setCounts(Object? plan) {
+    final out = <String, (int, int)>{};
+    void walk(Object? node, int times) {
+      if (node is! Map) return;
+      switch (node['type']) {
+        case 'effort':
+          final (work, after) = out['${node['slot']}'] ?? (0, 0);
+          final role = node['role'] ?? 'work';
+          out['${node['slot']}'] = (
+            work + (role == 'work' ? times : 0),
+            after + (role == 'backoff' || role == 'drop' ? times : 0),
+          );
+        case 'repeat':
+          walk(node['child'], times * ((node['count'] as num?)?.toInt() ?? 1));
+        default:
+          for (final child in (node['children'] as List?) ?? const []) {
+            walk(child, times);
+          }
+          if (node['child'] != null) walk(node['child'], times);
+      }
+    }
+
+    walk(plan, 1);
+    return out;
+  }
+
+  /// `100 kg × 3 · 3 sets + 2 back-off`: the first set and how many follow.
+  static String _summary(Fmt f, Object? targets, (int, int)? counts) {
+    final first = _targets(f, targets);
+    final (work, after) = counts ?? (0, 0);
+    return [
+      [
+        first,
+        if (work > 1) f.s.sets(work),
+      ].where((t) => t.isNotEmpty).join(' · '),
+      if (after > 0) f.s.plusBackoff(after),
+    ].where((t) => t.isNotEmpty).join(' ');
+  }
 
   static String _targets(Fmt f, Object? targets) {
     if (targets is! Map) return '';
