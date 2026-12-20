@@ -164,7 +164,13 @@ final class _DecisionRowState extends State<_DecisionRow> {
               if (d != null)
                 Pill(
                   status == 'pending'
-                      ? s.outcome('${proposal['outcome']}')
+                      ? (proposal['outcome'] == 'increaseObjective' &&
+                                !const {
+                                  null,
+                                  'rep',
+                                }.contains(at(d, ['rule', 'lower', 'unit']))
+                            ? s.addTime
+                            : s.outcome('${proposal['outcome']}'))
                       : s.decisionStatus(status),
                   warn: status == 'pending' && d['stale'] == true,
                 ),

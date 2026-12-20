@@ -631,6 +631,9 @@ final class _PresetSheetState extends State<_PresetSheet> {
   late final low = TextEditingController(text: timed ? '30' : '8');
   late final high = TextEditingController(text: timed ? '60' : '12');
   final more = TextEditingController(text: '5');
+
+  /// The target stays at the bottom of the range (a time range only).
+  bool fixed = false;
   final name = TextEditingController();
   String? problem;
   bool busy = false;
@@ -653,7 +656,10 @@ final class _PresetSheetState extends State<_PresetSheet> {
   }
 
   String _defaultName(S s) => timed
-      ? s.timeRangeName(low.text.trim(), high.text.trim())
+      ? (fixed ? s.fixedTimeName : s.timeRangeName)(
+          low.text.trim(),
+          high.text.trim(),
+        )
       : s.rangeName(low.text.trim(), high.text.trim());
 
   Future<void> _save() async {
@@ -665,7 +671,7 @@ final class _PresetSheetState extends State<_PresetSheet> {
       setState(() => problem = timed ? s.enterTimeRange : s.enterRepRange);
       return;
     }
-    if (timed && (by == null || by < 1 || by > hi - lo)) {
+    if (timed && (fixed ? false : by == null || by < 1 || by > hi - lo)) {
       setState(() => problem = s.enterTimeStep);
       return;
     }
@@ -683,7 +689,7 @@ final class _PresetSheetState extends State<_PresetSheet> {
           'rule': {
             'lower': {'value': '$lo', 'unit': unit},
             'upper': {'value': '$hi', 'unit': unit},
-            if (timed) 'step': {'value': '$by', 'unit': unit},
+            if (timed) 'step': {'value': fixed ? '0' : '$by', 'unit': unit},
           },
         },
         'expectedRevision': 0,
@@ -730,7 +736,9 @@ final class _PresetSheetState extends State<_PresetSheet> {
               }),
             ),
           ),
-        Muted(timed ? s.timeRangeNote : s.rangeNote),
+        Muted(
+          timed ? (fixed ? s.fixedTimeNote : s.timeRangeNote) : s.rangeNote,
+        ),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -753,6 +761,15 @@ final class _PresetSheetState extends State<_PresetSheet> {
           ],
         ),
         if (timed)
+          SwitchListTile(
+            key: const ValueKey('range-fixed'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.fixedTarget),
+            subtitle: Text(s.fixedTargetHelp),
+            value: fixed,
+            onChanged: (v) => setState(() => fixed = v),
+          ),
+        if (timed && !fixed)
           CountField(
             key: const ValueKey('range-step'),
             controller: more,

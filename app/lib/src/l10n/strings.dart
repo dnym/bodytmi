@@ -1870,6 +1870,12 @@ abstract class S {
   String targetAt(String time);
   String targetReached(String time);
   String topReached(String time);
+  String get fixedTarget;
+  String get fixedTargetHelp;
+  String fixedTimeName(String low, String high);
+  String ruleFixedTime(String low, String high);
+  String get fixedTimeNote;
+  String get addTime;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

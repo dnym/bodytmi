@@ -595,6 +595,43 @@ void slotProgressionTests() {
       final next = (at(jump, ['proposal', 'nextSets'])! as List).first;
       equal(at(next, ['mass', 'value']), '28');
       equal(at(next, ['duration', 'value']), '30');
+
+      // A step of zero: the target stays at the bottom, anything from there
+      // up is good, and only the top moves the weight.
+      final fixed = DoubleProgressionRule.fromJson(
+        DoubleRange.fromJson({
+          'lower': _q('30', 's'),
+          'upper': _q('60', 's'),
+          'step': _q('0', 's'),
+        }).compose(
+          objective: 'duration',
+          lever: 'mass',
+          step: Quantity('4', 'kg'),
+        ),
+      );
+      Metrics held(int seconds) => {
+        'mass': Quantity('20', 'kg'),
+        'duration': Quantity('$seconds', 's'),
+      };
+      DoubleProgressionProposal after(int left, int right) => fixed.evaluate(
+        currentSets: [held(30), held(30)],
+        results: [held(left), held(right)],
+        failedSessions: 1,
+      );
+      equal(after(45, 59).outcome, 'hold');
+      equal(after(45, 59).failedSessions, 0);
+      equal(after(45, 59).nextSets.first['duration']!.enteredValue, '30');
+      equal(after(25, 59).outcome, 'failed');
+      equal(after(70, 60).outcome, 'increaseLever');
+      equal(after(70, 60).nextSets.first['mass']!.enteredValue, '24');
+      equal(after(70, 60).nextSets.first['duration']!.enteredValue, '30');
+      rejects(
+        () => DoubleRange.fromJson({
+          'lower': _q('30', 's'),
+          'upper': _q('60', 's'),
+          'step': _q('-5', 's'),
+        }),
+      );
     } finally {
       await dir.delete(recursive: true);
     }

@@ -845,6 +845,13 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('new-rule')));
       await settle(tester);
       expect(find.text('From (seconds)'), findsOneWidget);
+      // The target can stay at the bottom: no seconds are added then.
+      await tester.tap(find.byKey(const ValueKey('range-fixed')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('range-step')), findsNothing);
+      expect(find.text('At least 30 s; more weight at 60 s'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('range-fixed')));
+      await settle(tester);
       await tester.enterText(
         find.descendant(
           of: find.byKey(const ValueKey('range-step')),

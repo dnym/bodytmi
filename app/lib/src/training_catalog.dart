@@ -31,6 +31,11 @@ String ruleSummary(S s, Fmt f, Map<String, Object?> preset) {
               '${at(rule, ['lower', 'value'])}',
               '${at(rule, ['upper', 'value'])}',
             )
+          : double.tryParse('${at(rule, ['step', 'value'])}') == 0
+          ? s.ruleFixedTime(
+              f.quantity(rule['lower']! as Map<String, Object?>, digits: 3),
+              f.quantity(rule['upper']! as Map<String, Object?>, digits: 3),
+            )
           : s.ruleTimeRange(
               f.quantity(rule['lower']! as Map<String, Object?>, digits: 3),
               f.quantity(rule['upper']! as Map<String, Object?>, digits: 3),

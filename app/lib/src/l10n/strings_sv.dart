@@ -2991,4 +2991,20 @@ final class StringsSv extends S {
   String targetReached(String time) => 'mål $time nått';
   @override
   String topReached(String time) => 'intervallets topp, $time, nådd';
+  @override
+  String get fixedTarget => 'Behåll målet längst ned';
+  @override
+  String get fixedTargetHelp =>
+      'All tid från intervallets botten räknas; målet höjs inte mellan passen.';
+  @override
+  String fixedTimeName(String low, String high) =>
+      'Minst $low s; mer vikt vid $high s';
+  @override
+  String ruleFixedTime(String low, String high) =>
+      'Minst $low per set; när alla set når $high ökar vikten';
+  @override
+  String get fixedTimeNote =>
+      'Målet ligger kvar längst ned i intervallet: att hålla varje set minst så länge är ett bra pass. När alla set når toppen av intervallet ökar vikten. Hur mycket vikten ökar, och eventuell avlastning, ställs in på varje övning.';
+  @override
+  String get addTime => 'Mer tid';
 }

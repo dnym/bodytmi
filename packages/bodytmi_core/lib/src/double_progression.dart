@@ -85,7 +85,7 @@ final class DoubleProgressionRule {
     if (lower.compareTo(upper) > 0 ||
         objectiveStep.dimension != lower.dimension ||
         lower.value.compareTo(Decimal.zero) <= 0 ||
-        objectiveStep.value.compareTo(Decimal.zero) <= 0 ||
+        objectiveStep.value.compareTo(Decimal.zero) < 0 ||
         leverStep.value.compareTo(Decimal.zero) <= 0 ||
         leverStep.dimension == Dimension.count) {
       invalid('Invalid double-progression range or increments.');
@@ -277,6 +277,14 @@ final class DoubleProgressionRule {
         0,
       );
     }
+    if (objectiveStep.value.compareTo(Decimal.zero) == 0)
+      return proposal(
+        'hold',
+        'All prescribed targets met; they stay until every set reaches the '
+            'upper bound.',
+        currentSets,
+        0,
+      );
     final next = [
       for (final set in currentSets)
         <String, Quantity>{
@@ -343,16 +351,19 @@ final class DoubleRange {
     final step = stated
         ? Quantity.fromJson(json['step'])
         : Quantity('1', lower.unit.name);
-    if (step.unit != lower.unit || step.value.compareTo(Decimal.zero) <= 0)
+    if (step.unit != lower.unit || step.value.compareTo(Decimal.zero) < 0)
       invalid(
-        'A double progression step is positive and in the unit of its range.',
+        'A double progression step is in the unit of its range and not '
+        'negative.',
       );
     return DoubleRange._(lower, upper, step, stated);
   }
 
   final Quantity lower, upper;
 
-  /// How much the objective goes up per successful workout.
+  /// How much the objective goes up per successful workout. Zero keeps the
+  /// target at the bottom of the range: any result from there up is good,
+  /// and the lever moves once every set reaches the top.
   final Quantity step;
   final bool _stated;
 

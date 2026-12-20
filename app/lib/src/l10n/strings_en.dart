@@ -2904,4 +2904,20 @@ final class StringsEn extends S {
   String targetReached(String time) => 'target $time reached';
   @override
   String topReached(String time) => 'top of the range, $time, reached';
+  @override
+  String get fixedTarget => 'Keep the target at the bottom';
+  @override
+  String get fixedTargetHelp =>
+      'Any time from the bottom of the range counts; the target does not rise between workouts.';
+  @override
+  String fixedTimeName(String low, String high) =>
+      'At least $low s; more weight at $high s';
+  @override
+  String ruleFixedTime(String low, String high) =>
+      'At least $low each set; when every set reaches $high the weight goes up';
+  @override
+  String get fixedTimeNote =>
+      'The target stays at the bottom of the range: holding every set at least that long is a good workout. When every set reaches the top of the range, the weight goes up. How much the weight goes up, and any deload, is set on each exercise.';
+  @override
+  String get addTime => 'Add time';
 }
