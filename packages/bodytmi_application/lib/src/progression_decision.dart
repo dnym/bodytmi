@@ -475,7 +475,8 @@ bool presetGivesRule(
   final range = DoubleRange.fromJson(preset);
   final frozen = DoubleProgressionRule.fromJson(rule);
   return frozen.lower.compareTo(range.lower) == 0 &&
-      frozen.upper.compareTo(range.upper) == 0;
+      frozen.upper.compareTo(range.upper) == 0 &&
+      frozen.objectiveStep.compareTo(range.step) == 0;
 }
 
 /// Whether a track resolved under [before] continues under [rule] without
@@ -558,10 +559,11 @@ bool sameTrackRule(
   final step = p.step;
   if (step == null)
     invalid('Slot ${slot.id}: a double progression moves one lever by step.');
+  final range = DoubleRange.fromJson(preset.rule);
   return (
     ruleType: 'double',
-    rule: DoubleRange.fromJson(preset.rule).compose(
-      objective: p.objectiveOf(slot.targets),
+    rule: range.compose(
+      objective: p.objectiveOf(slot.targets, range.lower.dimension),
       lever: p.leverOf(slot.targets),
       step: step,
       equipmentStep: p.equipmentStep,

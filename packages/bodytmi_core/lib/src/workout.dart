@@ -293,9 +293,14 @@ final class SlotProgression {
     return keys.single;
   }
 
-  String objectiveOf(Metrics targets) =>
+  /// The metric worked through a double progression's range, which is
+  /// measured in [dimension] (a count unless the range is a duration).
+  String objectiveOf(
+    Metrics targets, [
+    Dimension dimension = Dimension.count,
+  ]) =>
       objective ??
-      _only(targets, (q) => q.dimension == Dimension.count, 'count');
+      _only(targets, (q) => q.dimension == dimension, dimension.name);
 
   String leverOf(Metrics targets) =>
       lever ?? _only(targets, (q) => q.dimension == step!.dimension, 'lever');
@@ -319,11 +324,15 @@ final class SlotProgression {
     final l = leverOf(targets);
     // Only a double progression counts an objective; it checks its own.
     final o = objective;
-    if ((o != null && targets[o]?.dimension != Dimension.count) ||
+    final measured = o == null ? null : targets[o]?.dimension;
+    if ((o != null &&
+            measured != Dimension.count &&
+            measured != Dimension.duration) ||
+        o == l ||
         targets[l]?.dimension != step!.dimension)
       invalid(
-        'progression counts a count target and moves a target measured '
-        'like its step.',
+        'progression works a count or duration target through its range '
+        'and moves another target measured like its step.',
       );
   }
 

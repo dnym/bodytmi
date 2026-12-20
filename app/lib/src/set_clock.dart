@@ -51,6 +51,20 @@ final class SetClock extends ChangeNotifier {
         (plan['restMilliseconds'] as int? ?? 0);
   }
 
+  /// A timed set whose clock counts on past its target until it is ended.
+  bool get overruns =>
+      plan['overrun'] == 'continue' &&
+      plan['openEnded'] != true &&
+      plan['restOnly'] != true;
+
+  /// Milliseconds of effort so far (after any preparation).
+  int get effortElapsed =>
+      max(0, elapsed - (plan['preparationMilliseconds'] as int? ?? 0));
+
+  /// Whether an overrunning set has reached its target.
+  bool get pastTarget =>
+      overruns && effortElapsed >= (plan['effortMilliseconds'] as int? ?? 0);
+
   /// Clock time now: the last sample plus the stopwatch since it.
   int get elapsed => running
       ? _sampledElapsed + (_watch.elapsedMilliseconds - _sampledAt)
@@ -70,7 +84,9 @@ final class SetClock extends ChangeNotifier {
     final e = elapsed;
     if (plan['restOnly'] == true) return 'rest';
     if (e < prep) return 'preparation';
-    if (plan['openEnded'] == true || e < prep + effort) return 'effort';
+    if (plan['openEnded'] == true || overruns || e < prep + effort) {
+      return 'effort';
+    }
     return 'rest';
   }
 
@@ -119,6 +135,7 @@ final class SetClock extends ChangeNotifier {
   }
 
   int? _lastTempo;
+  bool _wasPast = false;
 
   /// The tempo phase now: (index, phase id, milliseconds left in it), or
   /// null without a tempo or outside the effort.
@@ -161,6 +178,11 @@ final class SetClock extends ChangeNotifier {
       HapticFeedback.selectionClick();
     }
     _lastTempo = tempo;
+    // The target of a set that counts on: a cue, and the clock keeps going.
+    if (pastTarget != _wasPast) {
+      if (pastTarget) HapticFeedback.heavyImpact();
+      _wasPast = pastTarget;
+    }
     final due =
         _watch.elapsedMilliseconds - _sampledAt >= 1000 ||
         (remaining != null && remaining == 0);

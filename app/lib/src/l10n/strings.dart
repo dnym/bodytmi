@@ -1856,6 +1856,19 @@ abstract class S {
   String deleteBlueprintProgramBody(int workouts, int rules);
   String allExercises(int n);
   String allWorkouts(int n);
+  String get timedWithWeight;
+  String get timedWithWeightNote;
+  String get timeAndWeight;
+  String timeRangeName(String low, String high);
+  String ruleTimeRange(String low, String high, String step);
+  String get timeRangeNote;
+  String get enterTimeRange;
+  String get enterTimeStep;
+  String get secondsFrom;
+  String get secondsTo;
+  String get secondsMore;
+  String targetAt(String time);
+  String targetReached(String time);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

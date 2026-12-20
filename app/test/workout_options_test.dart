@@ -352,6 +352,93 @@ void main() {
     }
   });
 
+  testWidgets('a timed set that counts on logs the time actually held', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-overrun-');
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+      await profile.write('store publish', {
+        'definition': {
+          'id': 'carries',
+          'name': 'Carries',
+          'slots': [
+            {
+              'id': 'carry',
+              'exercise': 'suitcase-carry',
+              'implementation': 'kettlebell',
+              'targets': {
+                'mass': {'value': '20', 'unit': 'kg'},
+                'duration': {'value': '1', 'unit': 's'},
+              },
+              'timing': {'metric': 'duration', 'overrun': 'continue'},
+            },
+          ],
+          'plan': {'id': 'set', 'type': 'effort', 'slot': 'carry'},
+        },
+        'expectedRevision': 0,
+      });
+      await profile.write('store start', {
+        'id': 'today',
+        'templateId': 'carries',
+        'revision': 1,
+        'startedAt': isoInstant(
+          DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+      });
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile));
+      await tester.pump(const Duration(milliseconds: 300));
+      openSession(tester.element(find.byType(Scaffold).first), 'today');
+      await waitFor(tester, find.text('Start timer'));
+      await tester.tap(find.text('Start timer'));
+      await waitFor(tester, find.text('End set'));
+      // The target passes and the clock keeps going.
+      await waitFor(tester, find.textContaining('target 0:01 reached'));
+      for (var i = 0; i < 15; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.text('End set'), findsOneWidget);
+      await tester.tap(find.text('End set'));
+      await waitFor(tester, find.text('As planned'));
+      expect(find.text('Set ended'), findsWidgets);
+      await tester.tap(find.text('As planned'));
+      Map set = const {};
+      for (var i = 0; i < 20; i++) {
+        await settle(tester);
+        set =
+            ((await pumped(
+                          tester,
+                          profile.call<Map<String, Object?>>('store show', {
+                            'id': 'today',
+                          }),
+                        ))['sets']!
+                        as List)
+                    .single
+                as Map;
+        if (set['status'] == 'completed') break;
+      }
+      expect(set['status'], 'completed');
+      final actuals = set['actuals']! as Map;
+      expect((actuals['mass']! as Map)['value'], '20');
+      // Longer than the one-second target.
+      expect(
+        double.parse('${(actuals['duration']! as Map)['value']}'),
+        greaterThan(1.5),
+      );
+    } finally {
+      await close(tester);
+    }
+  });
+
   testWidgets('a new double progression for an exercise', (tester) async {
     await tester.runAsync(() async {
       dir = await Directory.systemTemp.createTemp('bodytmi-preset-');
@@ -685,6 +772,101 @@ void main() {
       expect(progression['step'], containsPair('value', '5'));
       expect(progression['deload'], 'after-3-drop-10');
       expect(progression.containsKey('objective'), isFalse);
+    } finally {
+      await close(tester);
+    }
+  });
+  testWidgets('a timed exercise with a weight progresses through a time range', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-timerange-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('Upper A'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Upper A').last);
+      await tester.tap(find.text('Upper A').last);
+      await waitFor(tester, find.text('BENCH PRESS'));
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await settle(tester);
+      await settle(tester);
+      // Time, held with a weight.
+      await tester.tap(inSheet(find.text('Time')));
+      await settle(tester);
+      expect(find.byKey(const ValueKey('new-rule')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('with-weight')));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Duration (seconds)'),
+        '30',
+      );
+      // A new rule here is a range of time.
+      await tester.ensureVisible(find.byKey(const ValueKey('new-rule')));
+      await tester.tap(find.byKey(const ValueKey('new-rule')));
+      await settle(tester);
+      expect(find.text('From (seconds)'), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('range-step')),
+          matching: find.byType(TextField),
+        ),
+        '10',
+      );
+      await tester.tap(find.text('Save').last);
+      await settle(tester);
+      await settle(tester);
+      expect(find.text('30–60 s, then more weight'), findsWidgets);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('progression-step')),
+          matching: find.byType(TextField),
+        ),
+        '4',
+      );
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'upper-a',
+        }),
+      );
+      expect(saved['revision'], 2);
+      final slot = ((saved['definition']! as Map)['slots']! as List)
+          .cast<Map>()
+          .firstWhere((s) => s['id'] == 'bench');
+      expect((slot['targets']! as Map).keys.toSet(), {'duration', 'mass'});
+      final progression = slot['progression']! as Map;
+      expect(progression['step'], containsPair('value', '4'));
+      // The clock counts on past the target, so a longer hold is logged.
+      expect((slot['timing']! as Map)['overrun'], 'continue');
+      final rule = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('preset show', {
+          'presetId': (progression['preset']! as Map)['id'],
+        }),
+      );
+      final range = (rule['preset']! as Map)['rule']! as Map;
+      expect(
+        [
+          for (final key in ['lower', 'upper', 'step'])
+            '${(range[key]! as Map)['value']} ${(range[key]! as Map)['unit']}',
+        ],
+        ['30 s', '60 s', '10 s'],
+      );
     } finally {
       await close(tester);
     }

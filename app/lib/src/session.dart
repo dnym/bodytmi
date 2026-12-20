@@ -310,7 +310,9 @@ final class _SessionScreenState extends State<SessionScreen>
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text(
-          c.clock['termination'] == 'manual' ? s.setEnded : s.timesUp,
+          const {'manual', 'overrun'}.contains(c.clock['termination'])
+              ? s.setEnded
+              : s.timesUp,
         ),
         content: Text(s.timesUpBody),
         actions: [
@@ -984,7 +986,9 @@ final class _SessionScreenState extends State<SessionScreen>
           children: [
             Expanded(
               child: big(
-                c.clock['termination'] == 'manual' ? s.setEnded : s.timesUp,
+                const {'manual', 'overrun'}.contains(c.clock['termination'])
+                    ? s.setEnded
+                    : s.timesUp,
                 s.reviewTheSet,
               ),
             ),
@@ -1002,17 +1006,26 @@ final class _SessionScreenState extends State<SessionScreen>
         _ => s.effort,
       };
       final tempo = c.tempoPhase;
-      final open = c.plan['openEnded'] == true;
+      final open = c.plan['openEnded'] == true || c.overruns;
+      // A set that counts on shows the time held, and its target.
+      final held = c.overruns && c.phase == 'effort';
+      final target = c.plan['effortMilliseconds'] as int? ?? 0;
       return Row(
         children: [
           Expanded(
             child: big(
               tempo != null
                   ? '${s.tempoPhaseName(tempo.$2)} ${countdown(tempo.$3)}'
+                  : held
+                  ? '$label ${countdown(c.effortElapsed)}'
                   : '$label ${countdown(c.remaining ?? c.elapsed)}',
               [
                 if (tempo != null)
                   '$label ${countdown(c.remaining ?? c.elapsed)}',
+                if (held)
+                  c.pastTarget
+                      ? s.targetReached(countdown(target))
+                      : s.targetAt(countdown(target)),
                 c.running ? s.timing : s.pausedLower,
               ].join(' · '),
             ),

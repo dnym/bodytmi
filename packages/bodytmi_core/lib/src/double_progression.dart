@@ -315,33 +315,51 @@ final class DoubleProgressionRule {
   }
 }
 
-/// The inputs a double progression has of its own: the count range worked
-/// through before the lever moves. Which metrics it reads, the lever step,
-/// any bound and any deload belong to the exercise that uses it.
+/// The inputs a double progression has of its own: the range worked through
+/// before the lever moves, a count (repetitions) or a duration (a hold or a
+/// carry), and for a duration how much is added per workout (a count goes
+/// up by one unless [step] says otherwise). Which metrics it reads, the
+/// lever step, any bound and any deload belong to the exercise that uses it.
 final class DoubleRange {
-  DoubleRange._(this.lower, this.upper);
+  DoubleRange._(this.lower, this.upper, this.step, this._stated);
 
   factory DoubleRange.fromJson(Object? input) {
     final json = jsonObject(input, 'double-progression range');
-    checkKeys(json, {'lower', 'upper'});
+    checkKeys(json, {'lower', 'upper', 'step'});
     final lower = Quantity.fromJson(json['lower']);
     final upper = Quantity.fromJson(json['upper']);
-    if (lower.dimension != Dimension.count ||
+    if ((lower.dimension != Dimension.count &&
+            lower.dimension != Dimension.duration) ||
         upper.unit != lower.unit ||
         lower.value.compareTo(Decimal.zero) <= 0 ||
         lower.compareTo(upper) > 0)
       invalid(
-        'A double progression is a lower and an upper count in one unit, '
-        'the lower one positive and not above the upper.',
+        'A double progression is a lower and an upper count or duration in '
+        'one unit, the lower one positive and not above the upper.',
       );
-    return DoubleRange._(lower, upper);
+    final stated = json['step'] != null;
+    if (!stated && lower.dimension != Dimension.count)
+      invalid('A double progression over a duration states its step.');
+    final step = stated
+        ? Quantity.fromJson(json['step'])
+        : Quantity('1', lower.unit.name);
+    if (step.unit != lower.unit || step.value.compareTo(Decimal.zero) <= 0)
+      invalid(
+        'A double progression step is positive and in the unit of its range.',
+      );
+    return DoubleRange._(lower, upper, step, stated);
   }
 
   final Quantity lower, upper;
 
+  /// How much the objective goes up per successful workout.
+  final Quantity step;
+  final bool _stated;
+
   Map<String, Object?> toJson() => {
     'lower': lower.toJson(),
     'upper': upper.toJson(),
+    if (_stated) 'step': step.toJson(),
   };
 
   /// The complete rule an exercise progresses with: this range over
@@ -359,7 +377,7 @@ final class DoubleRange {
       'lever': lever,
       'lower': lower.toJson(),
       'upper': upper.toJson(),
-      'objectiveStep': {'value': '1', 'unit': lower.unit.name},
+      'objectiveStep': this.step.toJson(),
       'leverStep': step.toJson(),
       if (equipmentStep) 'equipmentStep': true,
       if (equipmentMaximum) 'equipmentMaximum': true,

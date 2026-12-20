@@ -611,22 +611,26 @@ Future<Map<String, Object?>?> newDeload(
   builder: (_) => _DeloadSheet(taken: taken),
 );
 
-/// A new double progression: reps go up by one per workout within a range;
-/// when every set reaches the top, the weight goes up and reps go back to
-/// the bottom. The rule is only that range: how much the weight goes up,
-/// what bounds it and any deload are set on each exercise. Publishes it and
-/// returns its `preset list` row.
+/// A new double progression: a range of reps (one more per workout) or of
+/// time (some seconds more per workout); when every set reaches the top,
+/// the weight goes up and the range starts again at the bottom. The rule is
+/// only that range: how much the weight goes up, what bounds it and any
+/// deload are set on each exercise. Publishes it and returns its
+/// `preset list` row. With [timed] null the sheet asks which it is.
 final class _PresetSheet extends StatefulWidget {
-  const _PresetSheet({required this.taken});
+  const _PresetSheet({required this.taken, this.timed});
   final Set<String> taken;
+  final bool? timed;
 
   @override
   State<_PresetSheet> createState() => _PresetSheetState();
 }
 
 final class _PresetSheetState extends State<_PresetSheet> {
-  final low = TextEditingController(text: '8');
-  final high = TextEditingController(text: '12');
+  late bool timed = widget.timed ?? false;
+  late final low = TextEditingController(text: timed ? '30' : '8');
+  late final high = TextEditingController(text: timed ? '60' : '12');
+  final more = TextEditingController(text: '5');
   final name = TextEditingController();
   String? problem;
   bool busy = false;
@@ -642,25 +646,33 @@ final class _PresetSheetState extends State<_PresetSheet> {
 
   @override
   void dispose() {
-    for (final c in [low, high, name]) {
+    for (final c in [low, high, more, name]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  String _defaultName(S s) => s.rangeName(low.text.trim(), high.text.trim());
+  String _defaultName(S s) => timed
+      ? s.timeRangeName(low.text.trim(), high.text.trim())
+      : s.rangeName(low.text.trim(), high.text.trim());
 
   Future<void> _save() async {
     final s = S.of(context);
     final lo = int.tryParse(low.text.trim());
     final hi = int.tryParse(high.text.trim());
+    final by = int.tryParse(more.text.trim());
     if (lo == null || hi == null || lo < 1 || hi <= lo) {
-      setState(() => problem = s.enterRepRange);
+      setState(() => problem = timed ? s.enterTimeRange : s.enterRepRange);
+      return;
+    }
+    if (timed && (by == null || by < 1 || by > hi - lo)) {
+      setState(() => problem = s.enterTimeStep);
       return;
     }
     final title = name.text.trim().isEmpty ? _defaultName(s) : name.text.trim();
     final profile = ProfileScope.of(context);
     final navigator = Navigator.of(context);
+    final unit = timed ? 's' : 'rep';
     setState(() => busy = true);
     try {
       final row = await profile.write<Map<String, Object?>>('preset publish', {
@@ -669,8 +681,9 @@ final class _PresetSheetState extends State<_PresetSheet> {
           'name': title,
           'ruleType': 'double',
           'rule': {
-            'lower': {'value': '$lo', 'unit': 'rep'},
-            'upper': {'value': '$hi', 'unit': 'rep'},
+            'lower': {'value': '$lo', 'unit': unit},
+            'upper': {'value': '$hi', 'unit': unit},
+            if (timed) 'step': {'value': '$by', 'unit': unit},
           },
         },
         'expectedRevision': 0,
@@ -694,20 +707,57 @@ final class _PresetSheetState extends State<_PresetSheet> {
       action: s.save,
       onAction: busy ? null : _save,
       children: [
-        Muted(s.rangeNote),
+        if (widget.timed == null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: SegmentedButton<bool>(
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(s.repsAndWeight, key: const ValueKey('by-reps')),
+                ),
+                ButtonSegment(
+                  value: true,
+                  label: Text(s.timeAndWeight, key: const ValueKey('by-time')),
+                ),
+              ],
+              selected: {timed},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() {
+                timed = v.single;
+                low.text = timed ? '30' : '8';
+                high.text = timed ? '60' : '12';
+              }),
+            ),
+          ),
+        Muted(timed ? s.timeRangeNote : s.rangeNote),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: CountField(controller: low, label: s.repsFrom),
+              child: CountField(
+                key: const ValueKey('range-from'),
+                controller: low,
+                label: timed ? s.secondsFrom : s.repsFrom,
+              ),
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: CountField(controller: high, label: s.repsTo),
+              child: CountField(
+                key: const ValueKey('range-to'),
+                controller: high,
+                label: timed ? s.secondsTo : s.repsTo,
+              ),
             ),
           ],
         ),
+        if (timed)
+          CountField(
+            key: const ValueKey('range-step'),
+            controller: more,
+            label: s.secondsMore,
+          ),
         TextField(
           controller: name,
           decoration: InputDecoration(

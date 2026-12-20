@@ -2957,4 +2957,36 @@ final class StringsSv extends S {
   String allExercises(int n) => 'Alla övningar ($n)';
   @override
   String allWorkouts(int n) => 'Alla pass ($n)';
+  @override
+  String get timedWithWeight => 'Med vikt';
+  @override
+  String get timedWithWeightNote =>
+      'För håll och bärövningar med vikt, till exempel resväskebärning.';
+  @override
+  String get timeAndWeight => 'Tid och vikt';
+  @override
+  String timeRangeName(String low, String high) =>
+      '$low–$high s, sedan mer vikt';
+  @override
+  String ruleTimeRange(String low, String high, String step) =>
+      '$low till $high, $step mer varje pass, sedan ökar vikten';
+  @override
+  String get timeRangeNote =>
+      'Dubbel progression på tid: varje pass hålls varje set lite längre. När alla set når toppen av intervallet ökar vikten och tiden börjar om längst ned. Hur mycket vikten ökar, och eventuell avlastning, ställs in på varje övning.';
+  @override
+  String get enterTimeRange =>
+      'Ange ett intervall i sekunder, t.ex. 30 till 60.';
+  @override
+  String get enterTimeStep =>
+      'Ange hur många sekunder som läggs till varje pass, högst intervallets bredd.';
+  @override
+  String get secondsFrom => 'Från (sekunder)';
+  @override
+  String get secondsTo => 'Till (sekunder)';
+  @override
+  String get secondsMore => 'Lägg till varje pass (sekunder)';
+  @override
+  String targetAt(String time) => 'mål $time';
+  @override
+  String targetReached(String time) => 'mål $time nått';
 }

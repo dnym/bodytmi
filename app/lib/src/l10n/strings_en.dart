@@ -2871,4 +2871,35 @@ final class StringsEn extends S {
   String allExercises(int n) => 'All exercises ($n)';
   @override
   String allWorkouts(int n) => 'All workouts ($n)';
+  @override
+  String get timedWithWeight => 'With a weight';
+  @override
+  String get timedWithWeightNote =>
+      'For holds and carries with a weight, such as a suitcase carry.';
+  @override
+  String get timeAndWeight => 'Time & weight';
+  @override
+  String timeRangeName(String low, String high) =>
+      '$low–$high s, then more weight';
+  @override
+  String ruleTimeRange(String low, String high, String step) =>
+      '$low to $high, $step more each workout, then the weight goes up';
+  @override
+  String get timeRangeNote =>
+      'Double progression on time: each workout, every set is held a little longer. When every set reaches the top of the range, the weight goes up and the time starts again at the bottom. How much the weight goes up, and any deload, is set on each exercise.';
+  @override
+  String get enterTimeRange => 'Enter a range in seconds, e.g. 30 to 60.';
+  @override
+  String get enterTimeStep =>
+      'Enter how many seconds to add each workout, no more than the range is wide.';
+  @override
+  String get secondsFrom => 'From (seconds)';
+  @override
+  String get secondsTo => 'To (seconds)';
+  @override
+  String get secondsMore => 'Add each workout (seconds)';
+  @override
+  String targetAt(String time) => 'target $time';
+  @override
+  String targetReached(String time) => 'target $time reached';
 }

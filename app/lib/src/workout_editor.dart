@@ -1065,10 +1065,15 @@ final class _ExerciseResult {
 }
 
 /// What a set is measured by.
-enum TargetKind { repsWeight, reps, time, other }
+enum TargetKind { repsWeight, reps, time, timeWeight, other }
 
 TargetKind targetKind(Map<String, QuantityJson> t) {
-  if (t.containsKey('duration')) return TargetKind.time;
+  if (t.containsKey('duration')) {
+    // Time with a weight held or carried.
+    return t.containsKey('mass') || t.containsKey('load')
+        ? TargetKind.timeWeight
+        : TargetKind.time;
+  }
   if (t.containsKey('reps') &&
       (t.containsKey('mass') || t.containsKey('load'))) {
     return TargetKind.repsWeight;
@@ -1144,7 +1149,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       : at(widget.data.presets[preset], ['preset', 'ruleType']) as String?;
 
   /// Whether the exercise gives the chosen rule its weight step here: a
-  /// double or threshold progression on reps with a weight. A rule that
+  /// double or threshold progression on reps with a weight, or a double
+  /// progression on time with a weight. A rule that
   /// moves other levers keeps the steps the workout already has.
   /// A rule saved before rules were reduced to their scheme holds its own
   /// step and deload, and takes nothing from the exercise.
@@ -1159,7 +1165,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   bool get _double =>
       !_completeRule &&
       (_ruleType == 'double' || _ruleType == 'threshold') &&
-      kind == TargetKind.repsWeight &&
+      (kind == TargetKind.repsWeight ||
+          (kind == TargetKind.timeWeight && _ruleType == 'double')) &&
       (widget.existing?.preset?.id != preset ||
           widget.existing?.progress['steps'] == null);
 
@@ -1376,14 +1383,20 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     TargetKind.repsWeight => {'reps', massKey},
     TargetKind.reps => {'reps'},
     TargetKind.time => {'duration'},
+    TargetKind.timeWeight => {'duration', massKey},
     TargetKind.other => widget.existing!.targets.keys.toSet(),
   };
 
-  // A double progression is only a rep range: it fits reps with a weight.
+  // A double progression is only a range, of reps or of time: it fits
+  // those with a weight to raise.
   List<MapEntry<String, Map<String, Object?>>> get _presets => [
     for (final e in widget.data.presets.entries)
       if (switch (at(e.value, ['preset', 'ruleType'])) {
-        'double' => kind == TargetKind.repsWeight,
+        'double' =>
+          kind ==
+              (at(e.value, ['preset', 'rule', 'lower', 'unit']) == 'rep'
+                  ? TargetKind.repsWeight
+                  : TargetKind.timeWeight),
         // A threshold rule needs a step from the exercise, which this
         // sheet gives for reps with a weight; one already chosen stays.
         'threshold' =>
@@ -1530,6 +1543,26 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           'preparationMilliseconds': seconds * 1000,
         };
       }
+      // Working through a range of time: the clock counts on past the
+      // target until the set is ended, so a longer hold is what is logged.
+      final ranged =
+          row != null && _ruleType == 'double' && kind == TargetKind.timeWeight;
+      final now = (draft.extra['timing'] as Map?)?.cast<String, Object?>();
+      if (ranged) {
+        draft.extra['timing'] = {
+          'metric': 'duration',
+          ...?now,
+          'overrun': 'continue',
+        }..remove('confirmOnTarget');
+      } else if (now != null && now['overrun'] == 'continue') {
+        now.remove('overrun');
+        if (now.keys.every((k) => k == 'metric') ||
+            (now.length == 2 && now['preparationMilliseconds'] == 0)) {
+          draft.extra.remove('timing');
+        } else {
+          draft.extra['timing'] = now;
+        }
+      }
     }
     Navigator.pop(context, _ExerciseResult(draft, customName));
   }
@@ -1627,9 +1660,22 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                 ButtonSegment(value: TargetKind.reps, label: Text(s.repsOnly)),
                 ButtonSegment(value: TargetKind.time, label: Text(s.timed)),
               ],
-              selected: {kind},
+              selected: {
+                kind == TargetKind.timeWeight ? TargetKind.time : kind,
+              },
               showSelectedIcon: false,
               onSelectionChanged: (v) => setState(() => kind = v.single),
+            ),
+          ),
+        if (kind == TargetKind.time || kind == TargetKind.timeWeight)
+          SwitchListTile(
+            key: const ValueKey('with-weight'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.timedWithWeight),
+            subtitle: Text(s.timedWithWeightNote),
+            value: kind == TargetKind.timeWeight,
+            onChanged: (v) => setState(
+              () => kind = v ? TargetKind.timeWeight : TargetKind.time,
             ),
           ),
         Muted(s.workTargetsNote),
@@ -1835,16 +1881,20 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               label: Text(s.newDeloadEllipsis),
             ),
           ),
-        if (kind == TargetKind.repsWeight)
+        if (kind == TargetKind.repsWeight || kind == TargetKind.timeWeight)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
+              key: const ValueKey('new-rule'),
               onPressed: () async {
+                final timed = kind == TargetKind.timeWeight;
                 final row = await showModalBottomSheet<Map<String, Object?>>(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) =>
-                      _PresetSheet(taken: widget.data.presets.keys.toSet()),
+                  builder: (_) => _PresetSheet(
+                    taken: widget.data.presets.keys.toSet(),
+                    timed: timed,
+                  ),
                 );
                 if (row == null) return;
                 final id = '${at(row, ['preset', 'id'])}';
@@ -1859,9 +1909,10 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                   preset = id;
                   _loadSteps();
                   // Start inside the range: at its bottom unless already in.
-                  final now = int.tryParse(reps.text.trim());
+                  final field = timed ? duration : reps;
+                  final now = int.tryParse(field.text.trim());
                   if (now == null || now < low || now > high) {
-                    reps.text = '$low';
+                    field.text = '$low';
                   }
                 });
               },

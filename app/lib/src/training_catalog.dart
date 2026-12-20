@@ -26,10 +26,16 @@ String ruleSummary(S s, Fmt f, Map<String, Object?> preset) {
   switch (preset['ruleType']) {
     case 'double':
       // A range only; the step and any deload are the exercise's.
-      return s.ruleRange(
-        '${at(rule, ['lower', 'value'])}',
-        '${at(rule, ['upper', 'value'])}',
-      );
+      return at(rule, ['lower', 'unit']) == 'rep'
+          ? s.ruleRange(
+              '${at(rule, ['lower', 'value'])}',
+              '${at(rule, ['upper', 'value'])}',
+            )
+          : s.ruleTimeRange(
+              f.quantity(rule['lower']! as Map<String, Object?>, digits: 3),
+              f.quantity(rule['upper']! as Map<String, Object?>, digits: 3),
+              f.quantity(rule['step']! as Map<String, Object?>, digits: 3),
+            );
     case 'ordinal':
       return s.ruleOrdinal;
     default:

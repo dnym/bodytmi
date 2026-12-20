@@ -365,6 +365,241 @@ void slotProgressionTests() {
     }
   });
 
+  test('a range of time works like a range of reps', () async {
+    // A carry held 30 to 60 seconds a side, five more each workout; at the
+    // top the weight goes up and the time starts over.
+    rejects(
+      () => DoubleRange.fromJson({
+        'lower': _q('30', 's'),
+        'upper': _q('60', 's'),
+      }),
+    );
+    rejects(
+      () => DoubleRange.fromJson({
+        'lower': _q('30', 's'),
+        'upper': _q('60', 's'),
+        'step': _q('1', 'rep'),
+      }),
+    );
+    rejects(
+      () => DoubleRange.fromJson({
+        'lower': _q('30', 'm'),
+        'upper': _q('60', 'm'),
+        'step': _q('5', 'm'),
+      }),
+    );
+    final dir = await Directory.systemTemp.createTemp('bodytmi-timerange-');
+    final db = '${dir.path}/db.sqlite';
+    Future<Object?> run(String command, Map<String, Object?> fields) async =>
+        (await executeCommand(command, {
+          'schemaVersion': 1,
+          'database': db,
+          ...fields,
+        }))['data'];
+    try {
+      final rule = {
+        'lower': _q('30', 's'),
+        'upper': _q('60', 's'),
+        'step': _q('15', 's'),
+      };
+      final saved = await run('preset publish', {
+        'preset': {'id': 'hold-30-60', 'ruleType': 'double', 'rule': rule},
+        'expectedRevision': 0,
+      });
+      jsonEqual(at(saved, ['preset', 'rule']), rule);
+      await run('store publish', {
+        'definition': {
+          'id': 'carries',
+          'name': 'Carries',
+          'slots': [
+            {
+              'id': 'carry',
+              'exercise': 'suitcase-carry',
+              'implementation': 'kettlebell',
+              'targets': {'mass': _q('20', 'kg'), 'duration': _q('30', 's')},
+              // The clock counts on past the target until the set is ended.
+              'timing': {'metric': 'duration', 'overrun': 'continue'},
+              'progression': {
+                'preset': {'id': 'hold-30-60', 'revision': 1},
+                'step': _q('4', 'kg'),
+              },
+            },
+          ],
+          'plan': {
+            'id': 'pair',
+            'type': 'sequence',
+            'children': [
+              {'id': 'left', 'type': 'effort', 'slot': 'carry', 'side': 'left'},
+              {
+                'id': 'right',
+                'type': 'effort',
+                'slot': 'carry',
+                'side': 'right',
+              },
+            ],
+          },
+        },
+        'expectedRevision': 0,
+      });
+      var day = 0;
+      // One workout: both sides held for [held] seconds (the target when
+      // null); returns what it started from and the accepted proposal.
+      Future<({String mass, String seconds, String outcome})> workout([
+        int? held,
+      ]) async {
+        day++;
+        final date = '2026-10-${'$day'.padLeft(2, '0')}';
+        var session =
+            await run('store start', {
+                  'id': 's$day',
+                  'templateId': 'carries',
+                  'revision': 1,
+                  'startedAt': '${date}T12:00:00Z',
+                })
+                as Map<String, Object?>;
+        final first = (session['sets']! as List).first as Map;
+        for (final set
+            in (session['sets']! as List).cast<Map<String, Object?>>()) {
+          session =
+              await run('store complete', {
+                    'id': 's$day',
+                    'expectedVersion': session['contentVersion'],
+                    'setId': set['id'],
+                    if (held == null)
+                      'acceptSuggested': true
+                    else
+                      'actuals': {
+                        'mass': at(set, ['suggested', 'mass']),
+                        'duration': _q('$held', 's'),
+                      },
+                  })
+                  as Map<String, Object?>;
+        }
+        await run('store finish', {
+          'id': 's$day',
+          'expectedVersion': session['contentVersion'],
+          'finishedAt': '${date}T13:00:00Z',
+        });
+        final decision =
+            await run('progression propose', {
+                  'sessionId': 's$day',
+                  'slotId': 'carry',
+                })
+                as Map<String, Object?>;
+        equal(at(decision, ['rule', 'objective']), 'duration');
+        equal(at(decision, ['rule', 'lever']), 'mass');
+        await run('progression accept', {
+          'sessionId': 's$day',
+          'slotId': 'carry',
+          'expectedVersion': decision['version'],
+          'acceptedAt': '${date}T14:00:00Z',
+        });
+        return (
+          mass: '${at(first, ['suggested', 'mass', 'value'])}',
+          seconds: '${at(first, ['suggested', 'duration', 'value'])}',
+          outcome: '${at(decision, ['proposal', 'outcome'])}',
+        );
+      }
+
+      var w = await workout();
+      equal((w.mass, w.seconds, w.outcome), ('20', '30', 'increaseObjective'));
+      w = await workout();
+      equal((w.mass, w.seconds, w.outcome), ('20', '45', 'increaseObjective'));
+      // Cut short on a side: the targets stay.
+      w = await workout(40);
+      equal((w.mass, w.seconds, w.outcome), ('20', '60', 'failed'));
+      // Both sides at the top: heavier, and back to the bottom of the range.
+      w = await workout();
+      equal((w.mass, w.seconds, w.outcome), ('20', '60', 'increaseLever'));
+      w = await workout();
+      equal((w.mass, w.seconds, w.outcome), ('24', '30', 'increaseObjective'));
+
+      // Timed well past the top of the range while the target is still
+      // low: the weight goes up at once, without working up the range.
+      var session =
+          await run('store start', {
+                'id': 'timed',
+                'templateId': 'carries',
+                'revision': 1,
+                'startedAt': '2026-10-20T12:00:00Z',
+              })
+              as Map<String, Object?>;
+      const at_ = '2026-10-20T12:10:00Z';
+      for (final set
+          in (session['sets']! as List).cast<Map<String, Object?>>()) {
+        equal(at(set, ['suggested', 'duration', 'value']), '45');
+        final id =
+            'clock-${'${set['id']}'.replaceAll(RegExp('[^a-z0-9]'), '-')}';
+        var clock =
+            await run('timer start', {
+                  'id': id,
+                  'sessionId': 'timed',
+                  'setId': set['id'],
+                  'at': at_,
+                })
+                as Map<String, Object?>;
+        equal(at(clock, ['plan', 'overrun']), 'continue');
+        clock =
+            await run('timer resume', {
+                  'id': id,
+                  'expectedVersion': clock['version'],
+                  'ownerId': 'test',
+                  'at': at_,
+                })
+                as Map<String, Object?>;
+        final paused =
+            await run('timer pause', {
+                  'id': id,
+                  'expectedVersion': clock['version'],
+                  'ownerId': 'test',
+                  'elapsedMilliseconds': 70000,
+                  'at': at_,
+                })
+                as Map<String, Object?>;
+        clock = (paused['timer'] ?? paused) as Map<String, Object?>;
+        equal(clock['status'], 'paused');
+        clock =
+            await run('timer end-effort', {
+                  'id': id,
+                  'expectedVersion': clock['version'],
+                  'at': at_,
+                })
+                as Map<String, Object?>;
+        equal(clock['termination'], 'overrun');
+        await run('timer confirm', {
+          'id': id,
+          'expectedVersion': clock['version'],
+          'expectedSessionVersion': session['contentVersion'],
+          'at': at_,
+          'acceptSuggested': true,
+        });
+        session =
+            await run('store show', {'id': 'timed'}) as Map<String, Object?>;
+      }
+      equal(
+        at((session['sets']! as List).first, ['actuals', 'duration', 'value']),
+        '70',
+      );
+      await run('store finish', {
+        'id': 'timed',
+        'expectedVersion': session['contentVersion'],
+        'finishedAt': '2026-10-20T13:00:00Z',
+      });
+      final jump =
+          await run('progression propose', {
+                'sessionId': 'timed',
+                'slotId': 'carry',
+              })
+              as Map<String, Object?>;
+      equal(at(jump, ['proposal', 'outcome']), 'increaseLever');
+      final next = (at(jump, ['proposal', 'nextSets'])! as List).first;
+      equal(at(next, ['mass', 'value']), '28');
+      equal(at(next, ['duration', 'value']), '30');
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('a threshold preset is its rule without the exercise settings', () {
     final preset = <String, Object?>{
       'metric': 'reps',
