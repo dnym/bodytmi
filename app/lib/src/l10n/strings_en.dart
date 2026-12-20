@@ -2864,4 +2864,7 @@ final class StringsEn extends S {
   @override
   String get ladderDeloadHelp =>
       'On a level ladder a deload goes back to the level the rule names; the percentage is not used.';
+  @override
+  String deleteBlueprintProgramBody(int workouts, int rules) =>
+      'This deletes the program together with what its blueprint created for it: $workouts workouts and $rules progression rules. Nothing was logged with them. The blueprint itself stays.';
 }

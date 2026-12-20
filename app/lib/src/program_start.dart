@@ -14,7 +14,7 @@ import 'profile.dart';
 import 'program_editor.dart';
 import 'program_share.dart';
 import 'quick_entry.dart' show ProblemText;
-import 'removal.dart' show backupBeforeDelete;
+import 'removal.dart' show CatalogRecordMenu, backupBeforeDelete;
 import 'session.dart' show parseDecimal;
 import 'widgets.dart';
 import 'workout_editor.dart';
@@ -50,7 +50,9 @@ final class _StartData {
     this.gyms,
     this.runs, [
     this.archived = const [],
+    this.hiddenBlueprints = const [],
   ]);
+  final List<Map<String, Object?>> hiddenBlueprints; // archived blueprints
   final List<Map<String, Object?>> programs; // latest program revisions
   final List<Map<String, Object?>> archived; // archived programs
   final List<Map<String, Object?>> blueprints; // latest, with a programme
@@ -85,17 +87,25 @@ final class ProgramStartScreen extends StatelessWidget {
       );
     bool gone(Map<String, Object?> r) =>
         archived.contains('${at(r, ['definition', 'id'])}');
+    final hidden = {
+      for (final id in await p.call<List<Object?>>('blueprint archived', {}))
+        '$id',
+    };
+    bool hiddenBlueprint(Map<String, Object?> b) =>
+        hidden.contains('${at(b, ['blueprint', 'id'])}');
+    final withProgram = blueprints.values
+        .where((b) => at(b, ['blueprint', 'program']) != null)
+        .toList();
     return _StartData(
       sorted.where((r) => !gone(r)).toList(),
-      blueprints.values
-          .where((b) => at(b, ['blueprint', 'program']) != null)
-          .toList(),
+      withProgram.where((b) => !hiddenBlueprint(b)).toList(),
       _latest(await p.call<List<Object?>>('gym list'), 'gym').values.toList(),
       {
         for (final r in await p.call<List<Object?>>('run list'))
           '${(r! as Map)['id']}',
       },
       sorted.where(gone).toList(),
+      withProgram.where(hiddenBlueprint).toList(),
     );
   }
 
@@ -168,6 +178,42 @@ final class ProgramStartScreen extends StatelessWidget {
           'programId': _programId(p),
           'confirm': true,
           'withHistory': true,
+        });
+      } on BodyTmiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+    if (!canDelete && fromBlueprint == true && runs == 0) {
+      // Never run: the program goes with everything the blueprint
+      // created for it (workouts, rules), which nothing else uses.
+      final instance = '${(usage['blueprintInstances']! as List).first}';
+      final Map<String, Object?> receipt;
+      try {
+        receipt =
+            ((await profile.call<List<Object?>>('blueprint instances', {
+                      'name': instance,
+                    })).last!
+                    as Map)
+                .cast<String, Object?>();
+      } on BodyTmiException catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(e.message)));
+        return;
+      }
+      if (!context.mounted) return;
+      int count(String key) => (receipt[key] as Map?)?.length ?? 0;
+      if (!await confirmDeleteForGood(
+        context,
+        title: s.deleteWorkoutTitle(name),
+        body: s.deleteBlueprintProgramBody(count('workouts'), count('presets')),
+      )) {
+        return;
+      }
+      try {
+        await profile.write<Object?>('blueprint delete-instance', {
+          'name': instance,
+          'confirm': true,
+          'withContent': true,
         });
       } on BodyTmiException catch (e) {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -355,9 +401,10 @@ final class ProgramStartScreen extends StatelessWidget {
               children: [
                 // Shared programs are blueprints too; the starter
                 // catalog stays on offer until it has been added.
-                if (!d.blueprints.any(
-                  (b) => at(b, ['blueprint', 'id']) == 'gzclp',
-                ))
+                if (![
+                  ...d.blueprints,
+                  ...d.hiddenBlueprints,
+                ].any((b) => at(b, ['blueprint', 'id']) == 'gzclp'))
                   _CatalogImport(),
                 for (final b in d.blueprints)
                   ListTile(
@@ -368,7 +415,13 @@ final class ProgramStartScreen extends StatelessWidget {
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: const Icon(Icons.chevron_right),
+                    // Hide a blueprint you will not use, or delete it.
+                    trailing: CatalogRecordMenu(
+                      kind: 'blueprint',
+                      id: '${at(b, ['blueprint', 'id'])}',
+                      name: '${at(b, ['blueprint', 'name'])}',
+                      archived: false,
+                    ),
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => BlueprintScreen(
@@ -379,6 +432,26 @@ final class ProgramStartScreen extends StatelessWidget {
                         ),
                       ),
                     ),
+                  ),
+                if (d.hiddenBlueprints.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      S.of(context).archivedItems(d.hiddenBlueprints.length),
+                    ),
+                    children: [
+                      for (final b in d.hiddenBlueprints)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text('${at(b, ['blueprint', 'name'])}'),
+                          trailing: CatalogRecordMenu(
+                            kind: 'blueprint',
+                            id: '${at(b, ['blueprint', 'id'])}',
+                            name: '${at(b, ['blueprint', 'name'])}',
+                            archived: true,
+                          ),
+                        ),
+                    ],
                   ),
               ],
             ),

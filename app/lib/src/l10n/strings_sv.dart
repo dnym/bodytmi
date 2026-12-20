@@ -2950,4 +2950,7 @@ final class StringsSv extends S {
   @override
   String get ladderDeloadHelp =>
       'På en nivåstege går en avlastning tillbaka till nivån som regeln anger; procentsatsen används inte.';
+  @override
+  String deleteBlueprintProgramBody(int workouts, int rules) =>
+      'Detta tar bort programmet tillsammans med det som mallen skapade för det: $workouts pass och $rules progressionsregler. Inget har loggats med dem. Själva mallen finns kvar.';
 }

@@ -1853,6 +1853,7 @@ abstract class S {
   String get rangeNote;
   String progressionStepNote(String step);
   String get ladderDeloadHelp;
+  String deleteBlueprintProgramBody(int workouts, int rules);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
