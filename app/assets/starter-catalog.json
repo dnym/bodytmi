@@ -7631,11 +7631,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7658,11 +7661,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-dumbbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-dumbbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -7685,11 +7691,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7712,11 +7721,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -7739,11 +7751,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-5-8-barbell"
+                    "$presetId": "reps-5-8"
                   },
                   "revision": {
-                    "$presetRevision": "reps-5-8-barbell"
+                    "$presetRevision": "reps-5-8"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7766,11 +7781,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-barbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-barbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7792,11 +7810,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-barbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-barbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             }
@@ -7921,11 +7942,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7948,11 +7972,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -7975,11 +8002,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-10-15-machine"
+                    "$presetId": "reps-10-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-10-15-machine"
+                    "$presetRevision": "reps-10-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8001,11 +8031,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8027,11 +8060,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -8128,11 +8164,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -8155,11 +8194,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -8182,11 +8224,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8209,11 +8254,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -8236,11 +8284,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -8263,11 +8314,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -8290,11 +8344,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -8419,11 +8476,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -8446,11 +8506,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -8472,11 +8535,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-10-15-machine"
+                    "$presetId": "reps-10-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-10-15-machine"
+                    "$presetRevision": "reps-10-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8498,11 +8564,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-10-15-machine"
+                    "$presetId": "reps-10-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-10-15-machine"
+                    "$presetRevision": "reps-10-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8524,11 +8593,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -8551,11 +8623,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -8701,12 +8776,10 @@
         }
       },
       "presets": {
-        "reps-3-5-barbell": {
+        "reps-3-5": {
           "name": "3–5 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "3",
               "unit": "rep"
@@ -8714,23 +8787,13 @@
             "upper": {
               "value": "5",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-6-10-dumbbell": {
+        "reps-6-10": {
           "name": "6–10 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "6",
               "unit": "rep"
@@ -8738,47 +8801,13 @@
             "upper": {
               "value": "10",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-6-10-machine": {
-          "name": "6–10 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "6",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "10",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-5-8-barbell": {
+        "reps-5-8": {
           "name": "5–8 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "5",
               "unit": "rep"
@@ -8786,47 +8815,13 @@
             "upper": {
               "value": "8",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-6-10-barbell": {
-          "name": "6–10 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "6",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "10",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-10-15-machine": {
+        "reps-10-15": {
           "name": "10–15 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "10",
               "unit": "rep"
@@ -8834,23 +8829,13 @@
             "upper": {
               "value": "15",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-8-12-barbell": {
+        "reps-8-12": {
           "name": "8–12 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "8",
               "unit": "rep"
@@ -8858,63 +8843,7 @@
             "upper": {
               "value": "12",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-8-12-dumbbell": {
-          "name": "8–12 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "8",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-8-12-machine": {
-          "name": "8–12 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "8",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
+            }
           }
         }
       }
@@ -9416,11 +9345,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -9443,11 +9375,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-bodyweight"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-bodyweight"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "bodyweight-step"
                 }
               }
             },
@@ -9467,11 +9402,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-bodyweight"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-bodyweight"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "bodyweight-step"
                 }
               }
             },
@@ -9494,11 +9432,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-dumbbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-dumbbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -9521,11 +9462,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-bodyweight"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-bodyweight"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "bodyweight-step"
                 }
               }
             },
@@ -9548,11 +9492,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-dumbbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-dumbbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -9574,11 +9521,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-barbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-barbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -9600,11 +9550,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-barbell"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-barbell"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             }
@@ -9784,11 +9737,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-3-5-barbell"
+                    "$presetId": "reps-3-5"
                   },
                   "revision": {
-                    "$presetRevision": "reps-3-5-barbell"
+                    "$presetRevision": "reps-3-5"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -9810,11 +9766,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -9836,11 +9795,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -9863,11 +9825,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-5-8-barbell"
+                    "$presetId": "reps-5-8"
                   },
                   "revision": {
-                    "$presetRevision": "reps-5-8-barbell"
+                    "$presetRevision": "reps-5-8"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -9889,11 +9854,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -9915,11 +9883,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -9941,11 +9912,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-6-10-machine"
+                    "$presetId": "reps-6-10"
                   },
                   "revision": {
-                    "$presetRevision": "reps-6-10-machine"
+                    "$presetRevision": "reps-6-10"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -10120,11 +10094,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-bodyweight"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-bodyweight"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "bodyweight-step"
                 }
               }
             },
@@ -10147,11 +10124,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10174,11 +10154,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-dumbbell"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-dumbbell"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -10201,11 +10184,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10228,11 +10214,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -10254,11 +10243,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-barbell"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-barbell"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -10281,11 +10273,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-20-dumbbell"
+                    "$presetId": "reps-12-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-20-dumbbell"
+                    "$presetRevision": "reps-12-20"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             }
@@ -10486,11 +10481,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-machine"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-machine"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10513,11 +10511,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-machine"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-machine"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10539,11 +10540,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10566,11 +10570,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -10592,11 +10599,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-machine"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-machine"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10618,11 +10628,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10642,11 +10655,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-10-15-machine"
+                    "$presetId": "reps-10-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-10-15-machine"
+                    "$presetRevision": "reps-10-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10668,11 +10684,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -10893,11 +10912,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-dumbbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-dumbbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -10919,11 +10941,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-machine"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-machine"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10946,11 +10971,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -10972,11 +11000,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -10999,11 +11030,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-dumbbell"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-dumbbell"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -11026,11 +11060,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-dumbbell"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-dumbbell"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "dumbbell-step"
                 }
               }
             },
@@ -11052,11 +11089,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-8-12-barbell"
+                    "$presetId": "reps-8-12"
                   },
                   "revision": {
-                    "$presetRevision": "reps-8-12-barbell"
+                    "$presetRevision": "reps-8-12"
                   }
+                },
+                "step": {
+                  "$choice": "barbell-step"
                 }
               }
             },
@@ -11079,11 +11119,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-12-15-machine"
+                    "$presetId": "reps-12-15"
                   },
                   "revision": {
-                    "$presetRevision": "reps-12-15-machine"
+                    "$presetRevision": "reps-12-15"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             },
@@ -11106,11 +11149,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "reps-15-20-machine"
+                    "$presetId": "reps-15-20"
                   },
                   "revision": {
-                    "$presetRevision": "reps-15-20-machine"
+                    "$presetRevision": "reps-15-20"
                   }
+                },
+                "step": {
+                  "$choice": "machine-step"
                 }
               }
             }
@@ -11671,12 +11717,10 @@
         }
       },
       "presets": {
-        "reps-3-5-barbell": {
+        "reps-3-5": {
           "name": "3–5 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "3",
               "unit": "rep"
@@ -11684,23 +11728,13 @@
             "upper": {
               "value": "5",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-6-10-bodyweight": {
+        "reps-6-10": {
           "name": "6–10 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "6",
               "unit": "rep"
@@ -11708,119 +11742,13 @@
             "upper": {
               "value": "10",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "bodyweight-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-3-5-dumbbell": {
-          "name": "3–5 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "3",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "5",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-6-10-dumbbell": {
-          "name": "6–10 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "6",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "10",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-6-10-barbell": {
-          "name": "6–10 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "6",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "10",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-6-10-machine": {
-          "name": "6–10 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "6",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "10",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-5-8-barbell": {
+        "reps-5-8": {
           "name": "5–8 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "5",
               "unit": "rep"
@@ -11828,23 +11756,13 @@
             "upper": {
               "value": "8",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-8-12-bodyweight": {
+        "reps-8-12": {
           "name": "8–12 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "8",
               "unit": "rep"
@@ -11852,47 +11770,13 @@
             "upper": {
               "value": "12",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "bodyweight-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-8-12-machine": {
-          "name": "8–12 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "8",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-12-15-dumbbell": {
+        "reps-12-15": {
           "name": "12–15 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "12",
               "unit": "rep"
@@ -11900,23 +11784,13 @@
             "upper": {
               "value": "15",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-15-20-machine": {
+        "reps-15-20": {
           "name": "15–20 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "15",
               "unit": "rep"
@@ -11924,71 +11798,13 @@
             "upper": {
               "value": "20",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-8-12-dumbbell": {
-          "name": "8–12 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "8",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-12-15-barbell": {
-          "name": "12–15 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "15",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-12-20-dumbbell": {
+        "reps-12-20": {
           "name": "12–20 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "12",
               "unit": "rep"
@@ -11996,71 +11812,13 @@
             "upper": {
               "value": "20",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
+            }
           }
         },
-        "reps-12-15-machine": {
-          "name": "12–15 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "15",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-8-12-barbell": {
-          "name": "8–12 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "8",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "12",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "barbell-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-10-15-machine": {
+        "reps-10-15": {
           "name": "10–15 reps, then add weight",
           "ruleType": "double",
           "rule": {
-            "objective": "reps",
-            "lever": "load",
             "lower": {
               "value": "10",
               "unit": "rep"
@@ -12068,39 +11826,7 @@
             "upper": {
               "value": "15",
               "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "machine-step"
-            },
-            "deload": false
-          }
-        },
-        "reps-15-20-dumbbell": {
-          "name": "15–20 reps, then add weight",
-          "ruleType": "double",
-          "rule": {
-            "objective": "reps",
-            "lever": "load",
-            "lower": {
-              "value": "15",
-              "unit": "rep"
-            },
-            "upper": {
-              "value": "20",
-              "unit": "rep"
-            },
-            "objectiveStep": {
-              "value": "1",
-              "unit": "rep"
-            },
-            "leverStep": {
-              "$choice": "dumbbell-step"
-            },
-            "deload": false
+            }
           }
         }
       }

@@ -586,7 +586,14 @@ final class TrainingArchive {
     validateImplementationRevisions(implementations, exercises);
     validateProgressionPresetRevisions(presets);
     validatePresetProvenance(progressions, presets);
-    validateSlotPresets([for (final r in revisions) r.definition], presets);
+    validateSlotPresets(
+      [for (final r in revisions) r.definition],
+      presets,
+      deloads: [
+        for (final r in dietRecords)
+          if (r.kind == 'deload') DeloadRule.fromJson(r.snapshot),
+      ],
+    );
     validateBlueprintInstances(blueprintInstances, blueprints);
     validateBlueprintLineage(
       blueprintInstances,

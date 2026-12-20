@@ -172,10 +172,7 @@ void saveBackTests() {
       final proposed = await progression.propose(
         'a',
         'bench-heavy',
-        jsonObject(
-          jsonObject(example('progression-preset')['preset'], 'p')['rule'],
-          'rule',
-        ),
+        jsonObject(example('double-progression')['rule'], 'rule'),
       );
       await progression.accept(
         'a',

@@ -391,27 +391,42 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'From'), '4');
       await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
       await settle(tester);
-      expect(find.text('Double 4–6 reps, +2.5 kg'), findsOneWidget);
+      expect(find.text('4–6 reps, then more weight'), findsOneWidget);
+      // The rule asks only for its range.
+      expect(find.text('Weight step'), findsNothing);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await settle(tester);
       // Chosen, and the reps target moved into the range.
-      expect(find.text('Double 4–6 reps, +2.5 kg'), findsOneWidget);
+      expect(find.text('4–6 reps, then more weight'), findsOneWidget);
       expect(find.widgetWithText(TextField, '4'), findsWidgets);
+      // The step is the exercise's; without equipment nothing else to ask.
+      final step = find.byKey(const ValueKey('progression-step'));
+      expect(step, findsOneWidget);
+      expect(find.byKey(const ValueKey('step-by')), findsNothing);
+      expect(find.byKey(const ValueKey('equipment-maximum')), findsNothing);
+      await tester.enterText(
+        find.descendant(of: step, matching: find.byType(TextField)),
+        '5',
+      );
       await tester.tap(find.text('Done').last);
       await settle(tester);
       await tester.tap(find.text('Save workout'));
       await settle(tester);
 
-      final saved = await pumped(
-        tester,
-        profile.call<Map<String, Object?>>('store revision', {
-          'templateId': 'day-1',
-        }),
-      );
-      final slot =
-          ((saved['definition']! as Map)['slots']! as List).single as Map;
+      Future<Map> savedSlot() async {
+        final saved = await pumped(
+          tester,
+          profile.call<Map<String, Object?>>('store revision', {
+            'templateId': 'day-1',
+          }),
+        );
+        return ((saved['definition']! as Map)['slots']! as List).single as Map;
+      }
+
+      var slot = await savedSlot();
       expect(slot['targets'], containsPair('reps', containsPair('value', '4')));
-      final pinned = (slot['progression']! as Map)['preset']! as Map;
+      var progression = slot['progression']! as Map;
+      final pinned = progression['preset']! as Map;
       final presets = await pumped(
         tester,
         profile.call<List<Object?>>('preset list'),
@@ -420,43 +435,112 @@ void main() {
         (r) => (r['preset'] as Map)['id'] == pinned['id'],
       );
       expect(row['revision'], pinned['revision']);
-      final rule = (row['preset'] as Map)['rule'] as Map;
-      expect(rule['lower'], {'value': '4', 'unit': 'rep'});
-      expect(rule['upper'], {'value': '6', 'unit': 'rep'});
-      expect(rule['leverStep'], containsPair('value', '2.5'));
-      expect(rule['lever'], 'mass');
-      expect(rule['deloadAfter'], 3);
+      expect((row['preset'] as Map)['rule'], {
+        'lower': {'value': '4', 'unit': 'rep'},
+        'upper': {'value': '6', 'unit': 'rep'},
+      });
+      expect(progression['step'], containsPair('value', '5'));
+      expect(progression.containsKey('deload'), isFalse);
 
-      // A second progression without deload.
+      // A deload is its own record, made here and picked for the exercise.
       await tester.ensureVisible(find.text('Day 1').last);
       await tester.tap(find.text('Day 1').last);
       await waitFor(tester, find.text('BENCH'));
       await settle(tester);
       await tester.tap(find.byIcon(Icons.edit_outlined).first);
       await settle(tester);
-      await tester.ensureVisible(find.text('New progression…'));
-      await tester.tap(find.text('New progression…'));
+      expect(find.widgetWithText(TextField, '5'), findsWidgets);
+      await tester.ensureVisible(find.byKey(const ValueKey('new-deload')));
+      await tester.tap(find.byKey(const ValueKey('new-deload')));
       await settle(tester);
-      await tester.enterText(find.widgetWithText(TextField, 'From'), '4');
-      await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
-      await tester.tap(find.text('Deload after failed sessions'));
-      await settle(tester);
-      expect(find.text('Deload after'), findsNothing);
-      expect(find.text('Double 4–6 reps, +2.5 kg, no deload'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
       await settle(tester);
-      final all = await pumped(
+      expect(
+        find.text('After 3 failed workouts, 10 % lighter'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+      slot = await savedSlot();
+      progression = slot['progression']! as Map;
+      final deload = await pumped(
         tester,
-        profile.call<List<Object?>>('preset list'),
+        profile.call<Map<String, Object?>>('deload show', {
+          'deloadId': progression['deload'],
+        }),
       );
-      final plain = all.cast<Map>().firstWhere(
-        (r) =>
-            (r['preset'] as Map)['name'] ==
-            'Double 4–6 reps, +2.5 kg, no deload',
+      expect(deload['after'], 3);
+      expect(deload['percent'], '10');
+      expect(progression['step'], containsPair('value', '5'));
+    } finally {
+      await close(tester);
+    }
+  });
+
+  testWidgets('the equipment informs the weight step and the maximum', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-eqstep-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
       );
-      final noDeload = (plain['preset'] as Map)['rule'] as Map;
-      expect(noDeload['deload'], isFalse);
-      expect(noDeload.containsKey('deloadAfter'), isFalse);
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('Upper A'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Upper A').last);
+      await tester.tap(find.text('Upper A').last);
+      await waitFor(tester, find.text('LAT PULLDOWN'));
+      await settle(tester);
+      // The pulldown runs on the cable stack, which moves in 5 kg steps.
+      await tester.tap(find.byIcon(Icons.edit_outlined).at(2));
+      await settle(tester);
+      await settle(tester);
+      expect(
+        find.text('Cable tower: smallest step 5 kg, up to 100 kg'),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          '2.5 kg cannot be loaded on Cable tower, whose smallest step is 5 kg.',
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(find.byKey(const ValueKey('step-by')));
+      await tester.tap(find.byKey(const ValueKey('step-by')));
+      await settle(tester);
+      await tester.tap(find.text("The equipment's next setting").last);
+      await settle(tester);
+      expect(find.textContaining('cannot be loaded'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('equipment-maximum')));
+      await settle(tester);
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'upper-a',
+        }),
+      );
+      final slot = ((saved['definition']! as Map)['slots']! as List)
+          .cast<Map>()
+          .firstWhere((s) => s['id'] == 'pulldown');
+      final progression = slot['progression']! as Map;
+      expect(progression['equipmentStep'], isTrue);
+      expect(progression['equipmentMaximum'], isTrue);
+      expect(progression['deload'], 'after-3-drop-10');
+      expect(progression['step'], containsPair('value', '2.5'));
     } finally {
       await close(tester);
     }

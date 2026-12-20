@@ -119,6 +119,36 @@ ThresholdRule boundToInstance(
   return rule.bindInstanceScales({for (final m in metrics) m: positions});
 }
 
+/// The positions a double progression that follows the equipment steps and
+/// stops on: those of the instance next targets will be loaded on (chosen
+/// as for [boundToInstance]). Null, so that the rule's own step applies,
+/// when no one instance is known, when it declares no single set of
+/// positions measured like the lever, or when the mass is entered in
+/// another way than as the total those positions are.
+NumericScale? leverPositions(
+  DoubleProgressionRule rule,
+  TrainingSession session,
+  List<TrainingSet> sets,
+) {
+  if (!rule.usesEquipment || sets.isEmpty) return null;
+  final input = session.loadInputs[sets.first.slotId];
+  var instance = input?.instance;
+  if (instance == null) {
+    final used = {for (final set in sets) set.performedOn?.instanceId};
+    if (used.length != 1 || used.single == null) return null;
+    instance = sets.first.performedOn!;
+  }
+  final basis = input?.convention?.massBasis;
+  if (basis != null && basis != 'assembly-total' && basis != 'nominal-setting')
+    return null;
+  final snapshot = instance.snapshot;
+  if ((snapshot.scale == null) == (snapshot.loading == null)) return null;
+  final positions = instancePositions(snapshot);
+  return positions.unit.dimension == rule.leverStep.dimension
+      ? positions
+      : null;
+}
+
 /// Evaluation-only copies in which each substituted set reads as the slot's
 /// original prescription: its frozen original targets, and each controlled
 /// [levers] actual as that original target (the lever counted as done as

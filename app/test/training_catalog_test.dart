@@ -55,28 +55,52 @@ void main() {
     await open(tester);
     try {
       openProgressionRules(tester.element(find.byType(Scaffold).first));
-      await waitFor(tester, find.text('Strength 3–5 reps, +2.5 kg'));
-      expect(find.textContaining('3–5 reps, then +2.5 kg'), findsOneWidget);
+      await waitFor(tester, find.text('Strength 3–5 reps'));
+      // A rule is only its range; the deload is a record of its own.
       expect(
-        find.textContaining('10 % lighter after 3 missed workouts in a row'),
-        findsNWidgets(2),
+        find.textContaining('3–5 reps, then the weight goes up'),
+        findsOneWidget,
+      );
+      expect(find.text('After 3 failed workouts, drop 10 %'), findsOneWidget);
+      expect(
+        find.textContaining('After 3 failed workouts, 10 % lighter'),
+        findsOneWidget,
       );
       expect(
         find.textContaining('Used in: Lower A, Upper A'),
-        findsNWidgets(2),
+        findsNWidgets(3),
       );
 
       await tester.tap(find.byKey(const ValueKey('new-rule')));
       await settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await waitFor(tester, find.text('Double 8–12 reps, +2.5 kg'));
-      await settle(tester);
-      expect(find.textContaining('Not used in any workout.'), findsOneWidget);
+      // The sheet's name hint shows the same text, so wait for the list.
+      await waitFor(tester, find.textContaining('Not used in any workout.'));
+      expect(find.text('8–12 reps, then more weight'), findsOneWidget);
       final rules = await pumped(
         tester,
         profile.call<List<Object?>>('preset list'),
       );
       expect(rules, hasLength(3));
+      expect(
+        (((rules.last! as Map)['preset']! as Map)['rule']! as Map).keys,
+        unorderedEquals(['lower', 'upper']),
+      );
+
+      await tester.ensureVisible(find.byKey(const ValueKey('new-deload')));
+      await tester.tap(find.byKey(const ValueKey('new-deload')));
+      await settle(tester);
+      await tester.enterText(find.byKey(const ValueKey('deload-after')), '2');
+      await settle(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await waitFor(tester, find.text('After 2 failed workouts, 10 % lighter'));
+      await settle(tester);
+      final deloads = await pumped(
+        tester,
+        profile.call<List<Object?>>('deload list'),
+      );
+      expect(deloads, hasLength(2));
+      expect(deloads.cast<Map>().map((d) => d['after']), containsAll([2, 3]));
     } finally {
       await close(tester);
     }

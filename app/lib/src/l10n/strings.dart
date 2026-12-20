@@ -1371,21 +1371,13 @@ abstract class S {
   // New progression preset (workout_options.dart).
   String get newProgression;
   String get newProgressionEllipsis;
-  String get doubleNote;
-  String doubleName(String low, String high, String step);
   String get weightStep;
   String get enterWeightStep;
   String get deloadAfterLabel;
   String get deloadAfterHelp;
   String get deloadPercentLabel;
   String get enterDeload;
-  String get maximumWeight;
-  String get maximumWeightHelp;
   String get progressionName;
-  String get deloadSwitch;
-  String get deloadOnNote;
-  String get deloadOffNote;
-  String withoutDeload(String name);
 
   // Rest by outcome.
   String hardRest(String rest);
@@ -1734,9 +1726,6 @@ abstract class S {
   String get noProgressionRules;
   String get rulesNote;
   String get newRule;
-  String ruleDouble(String low, String high, String step);
-  String ruleDeload(String percent, String after);
-  String get ruleNoDeload;
   String get ruleThreshold;
   String get ruleOrdinal;
   String usedInWorkouts(String names);
@@ -1842,6 +1831,27 @@ abstract class S {
   String targetAtLeast(String v);
   String targetAtMost(String v);
   String targetWithin(String a, String b);
+  String get stepBy;
+  String get stepFixed;
+  String get stepEquipment;
+  String get stepEquipmentHelp;
+  String get equipmentMaximum;
+  String get equipmentMaximumHelp;
+  String equipmentSteps(String name, String step, String highest);
+  String stepNotLoadable(String step, String name, String smallest);
+  String get deloadField;
+  String get noDeload;
+  String get newDeload;
+  String get newDeloadEllipsis;
+  String get deloadNote;
+  String deloadName(String after, String percent);
+  String get deloadsTitle;
+  String get noDeloads;
+  String get deloadsNote;
+  String rangeName(String low, String high);
+  String ruleRange(String low, String high);
+  String get rangeNote;
+  String progressionStepNote(String step);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

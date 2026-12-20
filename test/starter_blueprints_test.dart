@@ -242,22 +242,23 @@ void starterBlueprintTests() {
         return s.finish(instant(2).add(const Duration(hours: 1)));
       });
       Future<ProgressionDecision> propose(String slot, String preset) async {
-        final p = await PresetService(store).revision('phul-$preset');
+        final p = await progression.slotProgression('up', slot);
+        equal(p.preset.id, 'phul-$preset');
         return progression.propose(
           'up',
           slot,
-          p.preset.rule,
-          ruleType: p.preset.ruleType,
-          preset: (id: p.preset.id, revision: p.number),
+          p.rule,
+          ruleType: p.ruleType,
+          preset: p.preset,
         );
       }
 
       // Bench (3-5) topped out: more weight, back to three reps.
-      final bench = await propose('bench', 'reps-3-5-barbell');
+      final bench = await propose('bench', 'reps-3-5');
       equal(bench.proposal.nextSets.first['load']!.enteredValue, '42.5');
       equal(bench.proposal.nextSets.first['reps']!.enteredValue, '3');
       // Pulldown (6-10) did 4 of 6 reps: no change.
-      final pulldown = await propose('pulldown', 'reps-6-10-machine');
+      final pulldown = await propose('pulldown', 'reps-6-10');
       equal(pulldown.proposal.nextSets.first['load']!.enteredValue, '40');
     });
   });

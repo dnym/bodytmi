@@ -21,11 +21,16 @@ const removableCatalogKinds = [
   'blueprint',
   'daytype',
   'cycle',
+  'deload',
 ];
 
 /// Kinds stored as diet records (numbered revisions per id) rather than in
 /// their own tables.
-const _dietRecordKinds = {'daytype': 'day-type', 'cycle': 'diet-cycle'};
+const _dietRecordKinds = {
+  'daytype': 'day-type',
+  'cycle': 'diet-cycle',
+  'deload': 'deload',
+};
 
 /// Diet-record kind of the archive marker for a catalog [kind].
 String catalogArchiveKind(String kind) => '$kind-archive';

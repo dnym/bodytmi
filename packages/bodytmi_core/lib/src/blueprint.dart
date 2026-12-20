@@ -241,6 +241,7 @@ String? _text(Map<String, Object?> j, String key, int max) {
 ///   revision a workout of this blueprint is published as;
 /// * `{"$presetId": key}` — a preset's published identity;
 /// * `{"$presetRevision": key}` — the revision it is published as;
+/// * `{"$deloadId": key}` — the identity a deload of `deloads` is saved as;
 /// * `{"$graphId": key}` / `{"$graphRevision": key}` — the same for a derived
 ///   target graph (programme days pin graph plans with them);
 /// * `{"$value": choice}` / `{"$unit": choice}` — the entered value string or
@@ -269,6 +270,7 @@ final class Blueprint {
     this.presets,
     this.instances,
     this.graphs,
+    this.deloads,
   );
 
   factory Blueprint.fromJson(Object? input) {
@@ -284,6 +286,7 @@ final class Blueprint {
       'presets',
       'instances',
       'graphs',
+      'deloads',
     });
     final choiceList = j['choices'] == null
         ? const <Object?>[]
@@ -315,6 +318,7 @@ final class Blueprint {
     final presets = documents('presets', 64);
     final instances = documents('instances', 64);
     final graphs = documents('graphs', 32);
+    final deloads = documents('deloads', 64);
     if (workouts.isEmpty && instances.isEmpty)
       invalid('A blueprint defines a workout or an equipment instance.');
     final program = j['program'] == null
@@ -333,6 +337,7 @@ final class Blueprint {
       presets,
       instances,
       graphs,
+      deloads,
     );
     final used = <String>{};
     for (final doc in [
@@ -340,6 +345,7 @@ final class Blueprint {
       ...presets.values,
       ...instances.values,
       ...graphs.values,
+      ...deloads.values,
       ?program,
     ]) {
       blueprint._walk(doc, (kind, argument) {
@@ -373,6 +379,9 @@ final class Blueprint {
           case r'$graphId' || r'$graphRevision':
             if (!graphs.containsKey(argument))
               invalid('Placeholder names undeclared graph $argument.');
+          case r'$deloadId':
+            if (!deloads.containsKey(argument))
+              invalid('Placeholder names undeclared deload $argument.');
           case r'$library':
             if (argument is! String || argument.isEmpty)
               invalid(r'$library names an exercise-library ID.');
@@ -392,6 +401,9 @@ final class Blueprint {
   final String? notes, source;
   final List<BlueprintChoice> choices;
   final Map<String, Map<String, Object?>> workouts, presets, instances, graphs;
+
+  /// Local keys to deload JSON without `id`, saved as `<name>-<key>`.
+  final Map<String, Map<String, Object?>> deloads;
   final Map<String, Object?>? program;
 
   /// Every choice value: supplied, else its default. Missing required
@@ -425,6 +437,7 @@ final class Blueprint {
     Map<String, Map<String, Object?>> presets,
     Map<String, Map<String, Object?>> instances,
     Map<String, Map<String, Object?>> graphs,
+    Map<String, Map<String, Object?>> deloads,
     Map<String, Object?>? program,
   })
   fill(
@@ -451,6 +464,7 @@ final class Blueprint {
         presetRevisions[argument] ??
             invalid('No revision for preset $argument.'),
       r'$graphId' => '$name-$argument',
+      r'$deloadId' => '$name-$argument',
       r'$graphRevision' =>
         graphRevisions[argument] ?? invalid('No revision for graph $argument.'),
       r'$value' => (resolved[argument]! as Map<String, Object?>)['value'],
@@ -476,6 +490,10 @@ final class Blueprint {
       },
       graphs: {
         for (final e in graphs.entries)
+          e.key: fillDoc(e.value, '$name-${e.key}'),
+      },
+      deloads: {
+        for (final e in deloads.entries)
           e.key: fillDoc(e.value, '$name-${e.key}'),
       },
       program: program == null ? null : fillDoc(program!, name),
@@ -521,6 +539,7 @@ final class Blueprint {
     if (presets.isNotEmpty) 'presets': presets,
     if (instances.isNotEmpty) 'instances': instances,
     if (graphs.isNotEmpty) 'graphs': graphs,
+    if (deloads.isNotEmpty) 'deloads': deloads,
   };
 }
 

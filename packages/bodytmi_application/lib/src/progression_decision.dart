@@ -324,6 +324,11 @@ final class ProgressionDecision implements ProgressionAnchor {
             s.eligibleForPerformance ? s.actuals : null,
         ],
         failedSessions: previousFailures,
+        positions: leverPositions(
+          DoubleProgressionRule.fromJson(rule),
+          session,
+          sets,
+        ),
       ),
     ),
   };
@@ -425,29 +430,125 @@ void validatePresetProvenance(
     if (match.isEmpty)
       invalid('Progression decision names an unpublished preset revision.');
     if (match.single.preset.ruleType != decision.ruleType ||
-        canonicalJson(match.single.preset.rule) != canonicalJson(decision.rule))
+        !presetGivesRule(
+          decision.ruleType,
+          match.single.preset.rule,
+          decision.rule,
+        ))
       invalid('Progression decision rule does not match its preset revision.');
   }
 }
 
-/// Every slot naming a progression preset must name a published revision.
-/// [notFound] reports a missing one as not_found (publishing) instead of a
-/// validation error (archives and backups).
+/// Whether [rule], frozen by a decision, is what the preset payload
+/// [preset] of [ruleType] gives: verbatim, or for a double progression the
+/// same range (the rest belongs to the exercise).
+bool presetGivesRule(
+  String ruleType,
+  Map<String, Object?> preset,
+  Map<String, Object?> rule,
+) {
+  if (ruleType != 'double') return canonicalJson(preset) == canonicalJson(rule);
+  final range = DoubleRange.fromJson(preset);
+  final frozen = DoubleProgressionRule.fromJson(rule);
+  return frozen.lower.compareTo(range.lower) == 0 &&
+      frozen.upper.compareTo(range.upper) == 0;
+}
+
+/// Whether a track resolved under [before] continues under [rule] without
+/// reconciliation. A double progression keeps its track through changes of
+/// its exercise settings (step, bound, equipment use, deload): the targets
+/// and the failure count mean the same under them.
+bool sameTrackRule(
+  String ruleType,
+  Map<String, Object?> before,
+  Map<String, Object?> rule,
+) {
+  if (ruleType != 'double') return canonicalJson(before) == canonicalJson(rule);
+  Map<String, Object?> identity(Map<String, Object?> r) => {
+    for (final e in r.entries)
+      if (!doubleRuleSettings.contains(e.key)) e.key: e.value,
+  };
+  return canonicalJson(identity(before)) == canonicalJson(identity(rule));
+}
+
+/// The complete rule [slot] progresses with under its pinned [preset]: the
+/// preset's own rule, or for a double progression its range with the
+/// slot's step, equipment use and [deload].
+({String ruleType, Map<String, Object?> rule}) slotRule(
+  ExerciseSlot slot,
+  ProgressionPreset preset,
+  DeloadRule? deload,
+) {
+  final p = slot.progression!;
+  if (preset.ruleType != 'double') {
+    if (p.hasSettings)
+      invalid(
+        'Slot ${slot.id}: only a double progression takes a step, equipment '
+        'use or a deload from the exercise.',
+      );
+    return (ruleType: preset.ruleType, rule: preset.rule);
+  }
+  final step = p.step;
+  if (step == null)
+    invalid(
+      'Slot ${slot.id}: a double progression needs progression.step on the '
+      'exercise.',
+    );
+  if ((p.deload == null) != (deload == null) || deload?.id != p.deload)
+    invalid('Slot ${slot.id}: the deload does not match the one named.');
+  return (
+    ruleType: 'double',
+    rule: DoubleRange.fromJson(preset.rule).compose(
+      objective: p.objectiveOf(slot.targets),
+      lever: p.leverOf(slot.targets),
+      step: step,
+      equipmentStep: p.equipmentStep,
+      equipmentMaximum: p.equipmentMaximum,
+      deload: deload,
+    ),
+  );
+}
+
+/// Every slot naming a progression preset must name a published revision
+/// and, for a double progression, carry its step; a named deload must
+/// exist when [deloads] is given. [notFound] reports a missing record as
+/// not_found (publishing) instead of a validation error (archives and
+/// backups).
 void validateSlotPresets(
   Iterable<WorkoutDefinition> definitions,
   Iterable<ProgressionPresetRevision> presets, {
+  Iterable<DeloadRule>? deloads,
   bool notFound = false,
 }) {
-  final published = {for (final p in presets) '${p.preset.id}@${p.number}'};
+  final published = {
+    for (final p in presets) '${p.preset.id}@${p.number}': p.preset,
+  };
+  final saved = deloads == null ? null : {for (final d in deloads) d.id: d};
   for (final definition in definitions) {
     for (final slot in definition.slots) {
       final p = slot.progression;
-      if (p == null || published.contains('${p.id}@${p.revision}')) continue;
-      final message =
+      if (p == null) continue;
+      Never missing(String message) => notFound
+          ? throw BodyTmiException('not_found', message)
+          : invalid(message);
+      final preset = published['${p.id}@${p.revision}'];
+      if (preset == null)
+        missing(
           'Slot ${slot.id} names unpublished progression preset '
-          '${p.id} revision ${p.revision}.';
-      if (notFound) throw BodyTmiException('not_found', message);
-      invalid(message);
+          '${p.id} revision ${p.revision}.',
+        );
+      final deload = p.deload == null ? null : saved?[p.deload];
+      if (p.deload != null && saved != null && deload == null)
+        missing('Slot ${slot.id} names unknown deload ${p.deload}.');
+      if (preset.ruleType == 'double' && p.deload != null && saved == null) {
+        if (p.step == null)
+          invalid(
+            'Slot ${slot.id}: a double progression needs progression.step '
+            'on the exercise.',
+          );
+        continue;
+      }
+      slotRule(slot, preset, deload);
     }
   }
 }
@@ -572,7 +673,7 @@ void validateProgressionDecisions(
           !sameAnchorContext(d, before) ||
           d.previousSequence != before.sequence ||
           d.ruleType != before.ruleType ||
-          canonicalJson(d.rule) != canonicalJson(before.rule))
+          !sameTrackRule(d.ruleType, before.rule, d.rule))
         invalid('Progression lineage is inconsistent.');
       if (link == null) {
         if (d.previousFailures != before.failedSessions ||

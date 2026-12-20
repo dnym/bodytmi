@@ -23,10 +23,7 @@ void countSubstitutesTests() {
       try {
         final training = StoredTrainingService(store);
         final progression = StoredProgressionService(store);
-        final rule = jsonObject(
-          jsonObject(example('progression-preset')['preset'], 'preset')['rule'],
-          'rule',
-        );
+        final rule = jsonObject(example('double-progression')['rule'], 'rule');
         await training.publish(definition(), 0);
         var s = await training.start('s1', definition().id, 1, instant(1));
         // The benches are taken: dumbbells at 22 kg for every heavy set.

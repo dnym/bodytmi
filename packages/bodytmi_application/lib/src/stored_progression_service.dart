@@ -1,3 +1,4 @@
+import 'deload_service.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'lever_link.dart';
 import 'link_retirement.dart';
@@ -158,7 +159,7 @@ final class StoredProgressionService {
     );
     if (before != null &&
         (before.ruleType != ruleType ||
-            canonicalJson(before.rule) != canonicalJson(rule) ||
+            !sameTrackRule(ruleType, before.rule, rule) ||
             !matchesSessionProgressionBaseline(
               session,
               slotId,
@@ -432,6 +433,61 @@ final class StoredProgressionService {
     };
   });
 
+  /// The rule the slot of a session progresses with under the preset it
+  /// pins ([named] must be that preset when given): the preset's own rule,
+  /// or for a double progression its range with the exercise's step,
+  /// equipment use and deload. A preset the slot does not pin can still be
+  /// [named] when it holds a complete rule.
+  Future<({String ruleType, Map<String, Object?> rule, PresetReference preset})>
+  slotProgression(
+    String sessionId,
+    String slotId, {
+    PresetReference? named,
+  }) async {
+    final session = await StoredTrainingService(repository).session(sessionId);
+    final slot = session.definition.slots
+        .where((s) => s.id == slotId)
+        .firstOrNull;
+    final own = slot?.progression;
+    if (named == null && own == null)
+      invalid(
+        'Slot $slotId names no progression preset; supply rule or preset.',
+      );
+    final reference = named ?? (id: own!.id, revision: own.revision);
+    final preset =
+        (await repository.progressionPresetRevisions())
+            .where(
+              (p) =>
+                  p.preset.id == reference.id && p.number == reference.revision,
+            )
+            .firstOrNull
+            ?.preset ??
+        (throw const BodyTmiException(
+          'not_found',
+          'Progression preset revision not found.',
+        ));
+    if (preset.ruleType != 'double')
+      return (ruleType: preset.ruleType, rule: preset.rule, preset: reference);
+    if (slot == null ||
+        own == null ||
+        own.id != reference.id ||
+        own.step == null)
+      invalid(
+        'A double progression preset holds only its range; the step comes '
+        'from progression on the exercise that pins it, or supply a '
+        'complete rule.',
+      );
+    final deload = own.deload == null
+        ? null
+        : await DeloadService(repository).deload(own.deload!);
+    final composed = slotRule(slot, preset, deload);
+    return (
+      ruleType: composed.ruleType,
+      rule: composed.rule,
+      preset: reference,
+    );
+  }
+
   Future<ProgressionDecision> propose(
     String sessionId,
     String slotId,
@@ -454,7 +510,7 @@ final class StoredProgressionService {
           'Progression preset revision not found.',
         );
       if (published.single.preset.ruleType != ruleType ||
-          canonicalJson(published.single.preset.rule) != canonicalJson(rule))
+          !presetGivesRule(ruleType, published.single.preset.rule, rule))
         invalid('The proposed rule does not match the named preset revision.');
     }
     if (ruleType == 'double') {
@@ -558,7 +614,7 @@ final class StoredProgressionService {
     }
     if (before != null &&
         (before.ruleType != ruleType ||
-            canonicalJson(before.rule) != canonicalJson(rule) ||
+            !sameTrackRule(ruleType, before.rule, rule) ||
             !matchesSessionProgressionBaseline(
               session,
               slotId,

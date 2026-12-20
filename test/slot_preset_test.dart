@@ -47,13 +47,16 @@ void slotPresetTests() {
         'preset': preset['preset'],
         'expectedRevision': 0,
       });
-      Map<String, Object?> workout(int presetRevision) {
+      Map<String, Object?> workout(int presetRevision, {String? deload}) {
         final d = copyJson(
           jsonObject(example('upper-a')['definition'], 'definition'),
         );
         final slots = (d['slots']! as List).cast<Map<String, Object?>>();
         slots.first['progression'] = {
           'preset': {'id': 'double-8-12', 'revision': presetRevision},
+          'step': {'value': '2.5', 'unit': 'kg'},
+          'equipmentMaximum': true,
+          'deload': ?deload,
         };
         return d;
       }
@@ -93,8 +96,43 @@ void slotPresetTests() {
             as Map)['progression'],
         {
           'preset': {'id': 'double-8-12', 'revision': 1},
+          'step': {
+            'value': '2.5',
+            'unit': 'kg',
+            'entered': {'value': '2.5', 'unit': 'kg'},
+          },
+          'equipmentMaximum': true,
         },
       );
+      // A double progression needs the exercise's step, and its settings
+      // need the step; a named deload must exist.
+      for (final progression in <Map<String, Object?>>[
+        {
+          'preset': {'id': 'double-8-12', 'revision': 1},
+        },
+        {
+          'preset': {'id': 'double-8-12', 'revision': 1},
+          'equipmentStep': true,
+        },
+        {
+          'preset': {'id': 'double-8-12', 'revision': 1},
+          'step': {'value': '2', 'unit': 'rep'},
+        },
+      ]) {
+        final d = workout(1);
+        ((d['slots']! as List).first as Map)['progression'] = progression;
+        final refused = await fails('store publish', {
+          'definition': {...d, 'id': 'other'},
+          'expectedRevision': 0,
+        });
+        equal(refused.code, 'validation');
+      }
+      final unknown = await fails('store publish', {
+        'definition': {...workout(1, deload: 'after-3-drop-10'), 'id': 'other'},
+        'expectedRevision': 0,
+      });
+      equal(unknown.code, 'not_found');
+      check(unknown.message.contains('unknown deload'), unknown.message);
       // store list returns every published workout revision.
       final listed = await run('store list', {});
       jsonEqual(
@@ -143,6 +181,14 @@ void slotPresetTests() {
         'slotId': 'bench-heavy',
       });
       jsonEqual(at(decision, ['preset']), {'id': 'double-8-12', 'revision': 1});
+      // The frozen rule is the preset's range with the exercise's settings.
+      final rule = at(decision, ['rule']) as Map;
+      equal(at(rule, ['leverStep', 'value']), '2.5');
+      equal(rule['equipmentMaximum'], true);
+      equal(rule['deload'], false);
+      equal(rule['objective'], 'reps');
+      equal(rule['lever'], 'mass');
+      equal(at(rule, ['upper', 'value']), '12');
       final unbound = await fails('progression propose', {
         'sessionId': 's1',
         'slotId': 'bench-light',

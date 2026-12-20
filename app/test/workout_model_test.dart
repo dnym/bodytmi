@@ -282,6 +282,24 @@ void main() {
     );
   });
 
+  test('an exercise keeps its own progression settings', () {
+    final def = example('upper-a.json');
+    ((def['slots']! as List).first as Map)['progression'] = {
+      'preset': {'id': 'double-8-12', 'revision': 1},
+      'step': {'value': '2.5', 'unit': 'kg'},
+      'equipmentStep': true,
+      'equipmentMaximum': true,
+      'deload': 'after-3-drop-10',
+    };
+    final draft = decodeWorkout(def);
+    final first = draft.blocks.first.exercises.first;
+    expect(first.preset, (id: 'double-8-12', revision: 1));
+    expect(first.progress['deload'], 'after-3-drop-10');
+    expect(first.progress['equipmentStep'], isTrue);
+    expect(first.copy().progress, first.progress);
+    expect(stored(encodeWorkout(draft)), stored(def));
+  });
+
   test('a single-block plan with each-side sets is editable', () {
     final def = example('unilateral-row.json');
     final draft = decodeWorkout(def);

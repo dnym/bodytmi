@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "database": "path/to/profile.sqlite",
+  "deload": {
+    "id": "after-3-drop-10",
+    "name": "After 3 failed workouts, drop 10 %",
+    "after": 3,
+    "percent": "10"
+  }
+}

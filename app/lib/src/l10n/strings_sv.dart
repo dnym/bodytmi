@@ -1979,10 +1979,6 @@ final class StringsSv extends S {
   // New progression preset (workout_options.dart).
   String get newProgression => 'Ny progression';
   String get newProgressionEllipsis => 'Ny progression…';
-  String get doubleNote =>
-      'Dubbel progression: varje pass en rep till på varje set. När alla set når toppen av intervallet ökar vikten och repsen börjar om längst ned. Du godkänner eller avböjer varje ändring efter passet.';
-  String doubleName(String low, String high, String step) =>
-      'Dubbel $low–$high reps, +$step';
   String get weightStep => 'Viktökning';
   String get enterWeightStep => 'Ange hur mycket vikten ökar.';
   String get deloadAfterLabel => 'Avlasta efter';
@@ -1990,16 +1986,7 @@ final class StringsSv extends S {
   String get deloadPercentLabel => 'Minska med';
   String get enterDeload =>
       'Ange misslyckade pass före avlastning och procentsatsen (0–100).';
-  String get maximumWeight => 'Maxvikt (valfritt)';
-  String get maximumWeightHelp =>
-      'Vikten går aldrig över detta, t.ex. den tyngsta hanteln';
   String get progressionName => 'Namn (valfritt)';
-  String get deloadSwitch => 'Avlasta efter misslyckade pass';
-  String get deloadOnNote =>
-      'Efter så många misslyckade pass i rad minskar vikten och repsen börjar om.';
-  String get deloadOffNote =>
-      'Misslyckade pass räknas och visas ändå, men vikten minskas aldrig.';
-  String withoutDeload(String name) => '$name, ingen avlastning';
 
   // Rest by outcome.
   String hardRest(String rest) => 'tungt $rest';
@@ -2658,14 +2645,6 @@ final class StringsSv extends S {
   @override
   String get newRule => 'Ny regel';
   @override
-  String ruleDouble(String low, String high, String step) =>
-      '$low–$high reps, sedan +$step';
-  @override
-  String ruleDeload(String percent, String after) =>
-      '$percent % lättare efter $after missade pass i rad';
-  @override
-  String get ruleNoDeload => 'ingen deload';
-  @override
   String get ruleThreshold => 'Tröskelregel';
   @override
   String get ruleOrdinal => 'Nivåstege';
@@ -2916,4 +2895,56 @@ final class StringsSv extends S {
   String targetAtMost(String v) => 'högst $v';
   @override
   String targetWithin(String a, String b) => '$a till $b';
+  @override
+  String get stepBy => 'Vikten ökar med';
+  @override
+  String get stepFixed => 'Ett fast steg';
+  @override
+  String get stepEquipment => 'Utrustningens nästa läge';
+  @override
+  String get stepEquipmentHelp =>
+      'Använder nästa vikt som passets valda utrustning kan lastas med. Steget ovan används när ingen utrustning är vald.';
+  @override
+  String get equipmentMaximum => 'Stanna vid utrustningens tyngsta vikt';
+  @override
+  String get equipmentMaximumHelp =>
+      'Vikten går aldrig över vad den använda utrustningen kan lastas med.';
+  @override
+  String equipmentSteps(String name, String step, String highest) =>
+      '$name: minsta steg $step, upp till $highest';
+  @override
+  String stepNotLoadable(String step, String name, String smallest) =>
+      '$step går inte att lasta på $name, vars minsta steg är $smallest.';
+  @override
+  String get deloadField => 'Avlastning';
+  @override
+  String get noDeload => 'Ingen (misslyckade pass räknas bara)';
+  @override
+  String get newDeload => 'Ny avlastning';
+  @override
+  String get newDeloadEllipsis => 'Ny avlastning…';
+  @override
+  String get deloadNote =>
+      'Efter så här många misslyckade pass i rad på en övning minskar vikten och repsen börjar om. Du godkänner eller avböjer det efter passet.';
+  @override
+  String deloadName(String after, String percent) =>
+      'Efter $after misslyckade pass, $percent % lättare';
+  @override
+  String get deloadsTitle => 'Avlastningar';
+  @override
+  String get noDeloads => 'Inga avlastningar än.';
+  @override
+  String get deloadsNote =>
+      'En sparad avlastning ändras aldrig, eftersom pass hänvisar till den; en annan är en ny avlastning.';
+  @override
+  String rangeName(String low, String high) =>
+      '$low–$high reps, sedan mer vikt';
+  @override
+  String ruleRange(String low, String high) =>
+      '$low–$high reps, sedan ökar vikten';
+  @override
+  String get rangeNote =>
+      'Dubbel progression: varje pass en rep till på varje set. När alla set når toppen av intervallet ökar vikten och repsen börjar om längst ned. Hur mycket vikten ökar, och eventuell avlastning, ställs in på varje övning.';
+  @override
+  String progressionStepNote(String step) => '+$step';
 }

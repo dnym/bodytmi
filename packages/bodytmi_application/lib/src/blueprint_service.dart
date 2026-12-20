@@ -1,3 +1,4 @@
+import 'deload_service.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'catalog_removal_service.dart';
 import 'catalog_service.dart';
@@ -54,6 +55,7 @@ typedef FilledBlueprint = ({
   Map<String, ProgressionPreset> presets,
   Map<String, EquipmentInstance> instances,
   Map<String, DerivedTargetGraph> graphs,
+  Map<String, DeloadRule> deloads,
   ProgramDefinition? program,
 });
 
@@ -140,6 +142,19 @@ final class BlueprintService {
           deleted.add('$kind ${name(key)}');
         }
       }
+      // Its deloads are not in the receipt: the blueprint names them.
+      final blueprint = (await revision(
+        head.blueprintId,
+        head.blueprintRevision,
+      )).blueprint;
+      final saved = {
+        for (final d in await DeloadService(repository).deloads()) d.id,
+      };
+      for (final key in blueprint.deloads.keys) {
+        if (!saved.contains('$id-$key')) continue;
+        await removal.delete('deload', '$id-$key', confirm: true);
+        deleted.add('deload $id-$key');
+      }
     }
     try {
       await StoredTrainingService(repository).exportArchive();
@@ -209,6 +224,10 @@ final class BlueprintService {
       graphs: {
         for (final e in docs.graphs.entries)
           e.key: DerivedTargetGraph.fromJson(e.value),
+      },
+      deloads: {
+        for (final e in docs.deloads.entries)
+          e.key: DeloadRule.fromJson(e.value),
       },
       program: docs.program == null
           ? null
@@ -302,6 +321,10 @@ final class BlueprintService {
       if (filled.presets.isNotEmpty)
         'presets': {
           for (final e in filled.presets.entries) e.key: e.value.toJson(),
+        },
+      if (filled.deloads.isNotEmpty)
+        'deloads': {
+          for (final e in filled.deloads.entries) e.key: e.value.toJson(),
         },
       if (filled.instances.isNotEmpty)
         'instances': {
@@ -446,6 +469,10 @@ final class BlueprintService {
         e.value,
         presetHeads[e.key]!,
       )).number;
+    }
+    // Deloads too: slots name them. One already saved must be the same.
+    for (final deload in filled.deloads.values) {
+      await DeloadService(repository).save(deload);
     }
     final training = StoredTrainingService(repository);
     final workouts = <String, int>{};

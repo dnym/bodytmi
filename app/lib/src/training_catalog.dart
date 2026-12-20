@@ -8,7 +8,7 @@ import 'profile.dart';
 import 'quick_entry.dart';
 import 'removal.dart';
 import 'widgets.dart';
-import 'workout_editor.dart' show latestRows, newProgressionRule;
+import 'workout_editor.dart' show latestRows, newDeload, newProgressionRule;
 import 'workout_model.dart' show freshId;
 
 // ------------------------------------------------------ progression rules
@@ -25,21 +25,11 @@ String ruleSummary(S s, Fmt f, Map<String, Object?> preset) {
   final rule = (preset['rule'] as Map?)?.cast<String, Object?>() ?? const {};
   switch (preset['ruleType']) {
     case 'double':
-      String entered(Object? q) =>
-          f.quantity((q as Map?)?['entered'] ?? q, digits: 3);
-      return [
-        s.ruleDouble(
-          '${at(rule, ['lower', 'value'])}',
-          '${at(rule, ['upper', 'value'])}',
-          entered(rule['leverStep']),
-        ),
-        rule['deload'] == false
-            ? s.ruleNoDeload
-            : s.ruleDeload(
-                '${rule['deloadPercent'] ?? '10'}',
-                '${rule['deloadAfter'] ?? 3}',
-              ),
-      ].join(' · ');
+      // A range only; the step and any deload are the exercise's.
+      return s.ruleRange(
+        '${at(rule, ['lower', 'value'])}',
+        '${at(rule, ['upper', 'value'])}',
+      );
     case 'ordinal':
       return s.ruleOrdinal;
     default:
@@ -53,16 +43,19 @@ typedef _RuleRow = ({
   List<String> usedIn,
 });
 
+typedef _Rules = ({List<_RuleRow> rules, List<_RuleRow> deloads});
+
 final class ProgressionRulesScreen extends StatelessWidget {
   const ProgressionRulesScreen({super.key});
 
-  static Future<List<_RuleRow>> _load(ProfileClient p) async {
+  static Future<_Rules> _load(ProfileClient p) async {
     final archived = {
       for (final id in await p.call<List<Object?>>('preset archived', {}))
         '$id',
     };
     // The workouts (latest revisions) whose exercises name each rule.
     final usedIn = <String, List<String>>{};
+    final deloadIn = <String, List<String>>{};
     final workouts = latestRows(
       await p.call<List<Object?>>('store list'),
       'definition',
@@ -70,11 +63,15 @@ final class ProgressionRulesScreen extends StatelessWidget {
     for (final row in workouts.values) {
       final def = row['definition']! as Map;
       for (final slot in (def['slots'] as List?) ?? const []) {
-        final id = at(slot, ['progression', 'preset', 'id']);
-        if (id == null) continue;
-        final names = usedIn.putIfAbsent('$id', () => []);
         final name = '${def['name'] ?? def['id']}';
-        if (!names.contains(name)) names.add(name);
+        for (final (id, uses) in [
+          (at(slot, ['progression', 'preset', 'id']), usedIn),
+          (at(slot, ['progression', 'deload']), deloadIn),
+        ]) {
+          if (id == null) continue;
+          final names = uses.putIfAbsent('$id', () => []);
+          if (!names.contains(name)) names.add(name);
+        }
       }
     }
     final rows = [
@@ -91,7 +88,22 @@ final class ProgressionRulesScreen extends StatelessWidget {
     String name(_RuleRow r) =>
         '${r.preset['name'] ?? r.preset['id']}'.toLowerCase();
     rows.sort((a, b) => name(a).compareTo(name(b)));
-    return rows;
+    final archivedDeloads = {
+      for (final id in await p.call<List<Object?>>('deload archived', {}))
+        '$id',
+    };
+    final deloads = [
+      for (final d in [
+        for (final d in await p.call<List<Object?>>('deload list'))
+          (d! as Map).cast<String, Object?>(),
+      ])
+        (
+          preset: d,
+          archived: archivedDeloads.contains(d['id']),
+          usedIn: (deloadIn['${d['id']}'] ?? [])..sort(),
+        ),
+    ]..sort((a, b) => name(a).compareTo(name(b)));
+    return (rules: rows, deloads: deloads);
   }
 
   @override
@@ -113,9 +125,10 @@ final class ProgressionRulesScreen extends StatelessWidget {
         icon: const Icon(Icons.add),
         label: Text(s.newRule),
       ),
-      body: ProfileLoader<List<_RuleRow>>(
+      body: ProfileLoader<_Rules>(
         load: _load,
-        builder: (context, rows) {
+        builder: (context, data) {
+          final rows = data.rules;
           final f = Fmt.of(context);
           Widget tile(_RuleRow r) => ListTile(
             contentPadding: EdgeInsets.zero,
@@ -134,6 +147,27 @@ final class ProgressionRulesScreen extends StatelessWidget {
               id: '${r.preset['id']}',
               name: '${r.preset['name'] ?? r.preset['id']}',
               archived: r.archived,
+            ),
+          );
+          Widget deloadTile(_RuleRow d) => ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(
+              '${d.preset['name'] ?? s.deloadName('${d.preset['after']}', '${d.preset['percent']}')}',
+            ),
+            subtitle: Text(
+              [
+                s.deloadName('${d.preset['after']}', '${d.preset['percent']}'),
+                d.usedIn.isEmpty
+                    ? s.notUsedInWorkouts
+                    : s.usedInWorkouts(d.usedIn.join(', ')),
+              ].join('\n'),
+            ),
+            isThreeLine: true,
+            trailing: CatalogRecordMenu(
+              kind: 'deload',
+              id: '${d.preset['id']}',
+              name: '${d.preset['name'] ?? d.preset['id']}',
+              archived: d.archived,
             ),
           );
           final active = [
@@ -158,6 +192,48 @@ final class ProgressionRulesScreen extends StatelessWidget {
                   tilePadding: EdgeInsets.zero,
                   title: Text(s.archivedItems(archived.length)),
                   children: [for (final r in archived) tile(r)],
+                ),
+              const SizedBox(height: 12),
+              // Deloads are records of their own, picked per exercise.
+              SectionCard(
+                title: s.deloadsTitle,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (!data.deloads.any((d) => !d.archived))
+                      EmptyNote(s.noDeloads),
+                    for (final d in data.deloads)
+                      if (!d.archived) deloadTile(d),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        key: const ValueKey('new-deload'),
+                        onPressed: () => newDeload(
+                          context,
+                          taken: {
+                            for (final d in data.deloads) '${d.preset['id']}',
+                          },
+                        ),
+                        icon: const Icon(Icons.add),
+                        label: Text(s.newDeloadEllipsis),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Muted(s.deloadsNote),
+              if (data.deloads.any((d) => d.archived))
+                ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(
+                    s.archivedItems(
+                      data.deloads.where((d) => d.archived).length,
+                    ),
+                  ),
+                  children: [
+                    for (final d in data.deloads)
+                      if (d.archived) deloadTile(d),
+                  ],
                 ),
             ],
           );

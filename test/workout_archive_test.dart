@@ -134,10 +134,7 @@ void workoutArchiveTests() {
     try {
       final training = StoredTrainingService(store);
       final progression = StoredProgressionService(store);
-      final rule = jsonObject(
-        jsonObject(example('progression-preset')['preset'], 'preset')['rule'],
-        'rule',
-      );
+      final rule = jsonObject(example('double-progression')['rule'], 'rule');
       await training.publish(definition(), 0);
       Future<TrainingSession> finished(String id, int day) async {
         final s = await training.start(id, definition().id, 1, instant(day));

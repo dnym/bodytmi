@@ -72,19 +72,12 @@ Lift lift(
             )
           : quantityChoice(start, '${l.name} starting weight'),
     );
-    final preset = 'reps-${l.low}-${l.high}-${l.kind}';
+    // The rule is only its rep range; the weight step belongs to the lift.
+    final preset = 'reps-${l.low}-${l.high}';
     presets[preset] = {
       'name': '${l.low}–${l.high} reps, then add weight',
       'ruleType': 'double',
-      'rule': {
-        'objective': 'reps',
-        'lever': 'load',
-        'lower': reps(l.low),
-        'upper': reps(l.high),
-        'objectiveStep': reps(1),
-        'leverStep': choice('${l.kind}-step'),
-        'deload': false,
-      },
+      'rule': {'lower': reps(l.low), 'upper': reps(l.high)},
     };
     slots.add({
       'id': l.id,
@@ -94,7 +87,10 @@ Lift lift(
       'implementation': l.kind,
       'equipment': ?(l.equipment == '' ? null : l.equipment),
       'targets': {'load': choice(start), 'reps': reps(l.low)},
-      'progression': presetRef(preset),
+      'progression': {
+        ...presetRef(preset),
+        'step': choice('${l.kind}-step'),
+      },
     });
     if (restSeconds != null && plan.isNotEmpty)
       plan.add(rest('${l.id}-before', restSeconds, max: restMax));

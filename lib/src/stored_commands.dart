@@ -115,6 +115,10 @@ const storedCommandNames = [
   'preset publish',
   'preset show',
   'preset list',
+  'deload save',
+  'deload show',
+  'deload list',
+  'instance steps',
   'profile show',
   'profile set',
   'profile encryption',
@@ -710,6 +714,10 @@ Future<Map<String, Object?>> executeStored(
     'preset publish' => {'preset', 'expectedRevision'},
     'preset show' => {'presetId', 'revision'},
     'preset list' => <String>{},
+    'deload save' => {'deload'},
+    'deload show' => {'deloadId'},
+    'deload list' => <String>{},
+    'instance steps' => {'instanceId', 'revision'},
     'profile show' => <String>{},
     'profile set' => {'profile', 'expectedRevision'},
     'body source' => {'from', 'source', 'expectedRevision'},
@@ -2339,33 +2347,22 @@ Future<Map<String, Object?>> executeStored(
         final role = request.containsKey('role')
             ? requiredString(request, 'role')
             : 'work';
-        // A preset supplies the rule from one explicit published revision.
-        ProgressionPresetRevision? preset;
-        if (command == 'progression propose' && request.containsKey('preset')) {
-          if (request.containsKey('rule') || request.containsKey('ruleType'))
+        // A preset supplies the rule: the one named, else the slot's own.
+        ({String ruleType, Map<String, Object?> rule, PresetReference preset})?
+        composed;
+        if (command == 'progression propose') {
+          final named = request.containsKey('preset');
+          if (named &&
+              (request.containsKey('rule') || request.containsKey('ruleType')))
             invalid('preset replaces rule and ruleType; supply only one.');
-          final reference = presetReferenceFromJson(request['preset']);
-          preset = await PresetService(
-            store,
-          ).revision(reference.id, reference.revision);
-        }
-        // Neither rule nor preset: the slot's own pinned preset, if any.
-        if (command == 'progression propose' &&
-            preset == null &&
-            !request.containsKey('rule') &&
-            !request.containsKey('ruleType')) {
-          final session = await StoredTrainingService(store).session(sessionId);
-          final slot = session.definition.slots
-              .where((s) => s.id == slotId)
-              .firstOrNull;
-          final bound = slot?.progression;
-          if (bound == null)
-            invalid(
-              'Slot $slotId names no progression preset; supply rule or preset.',
+          if (named ||
+              (!request.containsKey('rule') &&
+                  !request.containsKey('ruleType')))
+            composed = await progression.slotProgression(
+              sessionId,
+              slotId,
+              named: named ? presetReferenceFromJson(request['preset']) : null,
             );
-          preset = await PresetService(
-            store,
-          ).revision(bound.id, bound.revision);
         }
         // One transaction, so the staleness check shares decoded records.
         final (decision, changed) = await store.transaction(() async {
@@ -2373,16 +2370,14 @@ Future<Map<String, Object?>> executeStored(
             'progression propose' => await progression.propose(
               sessionId,
               slotId,
-              preset?.preset.rule ?? jsonObject(request['rule'], 'rule'),
+              composed?.rule ?? jsonObject(request['rule'], 'rule'),
               ruleType:
-                  preset?.preset.ruleType ??
+                  composed?.ruleType ??
                   (request.containsKey('ruleType')
                       ? requiredString(request, 'ruleType')
                       : 'double'),
               role: role,
-              preset: preset == null
-                  ? null
-                  : (id: preset.preset.id, revision: preset.number),
+              preset: composed?.preset,
               countSubstitutes: flag('countSubstitutes'),
               countOtherInstance: flag('countOtherInstance'),
             ),
@@ -2991,6 +2986,49 @@ Future<Map<String, Object?>> executeStored(
           return id == 0 ? a.number.compareTo(b.number) : id;
         });
         data = [for (final p in presets) p.toJson()];
+      case 'deload save':
+        data = (await DeloadService(
+          store,
+        ).save(DeloadRule.fromJson(request['deload']))).toJson();
+      case 'deload show':
+        data = (await DeloadService(
+          store,
+        ).deload(identifier(request, 'deloadId'))).toJson();
+      case 'deload list':
+        data = [
+          for (final d in await DeloadService(store).deloads()) d.toJson(),
+        ];
+      case 'instance steps':
+        // What a progression following this instance can step through.
+        final revision = await EquipmentService(store).instanceRevision(
+          identifier(request, 'instanceId'),
+          request.containsKey('revision') ? integer('revision') : null,
+        );
+        final instance = revision.instance;
+        final known = (instance.scale == null) != (instance.loading == null);
+        final ticks = known ? instancePositions(instance).ticks : null;
+        Decimal? smallest;
+        if (ticks != null) {
+          for (var i = 1; i < ticks.length; i++) {
+            final gap = ticks[i].quantity.value - ticks[i - 1].quantity.value;
+            if (smallest == null || gap.compareTo(smallest) < 0) smallest = gap;
+          }
+        }
+        data = {
+          'instanceId': instance.id,
+          'instanceRevision': revision.number,
+          'equipmentId': instance.equipmentId,
+          'positions': ticks?.length,
+          'lowest': ticks?.first.quantity.toJson(),
+          'highest': ticks?.last.quantity.toJson(),
+          'smallestStep': smallest == null
+              ? null
+              : {'value': '$smallest', 'unit': ticks!.first.quantity.unit.name},
+          if (ticks == null)
+            'reason': instance.scale == null
+                ? 'The instance declares neither plates nor a selector scale.'
+                : 'The instance declares both plates and a selector scale.',
+        };
       case 'profile show':
         data = (await BodyService(store).profile())?.toJson();
       case 'profile set':

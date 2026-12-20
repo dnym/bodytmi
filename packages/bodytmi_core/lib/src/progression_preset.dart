@@ -20,6 +20,17 @@ void validateProgressionRulePayload(
   }
 }
 
+/// Validate what a preset of [ruleType] stores. A double progression is its
+/// count range only; the step, any bound and any deload belong to the
+/// exercise using it. Other types store their complete rule.
+void validatePresetRulePayload(String ruleType, Map<String, Object?> rule) {
+  if (ruleType == 'double') {
+    DoubleRange.fromJson(rule);
+  } else {
+    validateProgressionRulePayload(ruleType, rule);
+  }
+}
+
 /// Reusable named progression rule definition. A preset accelerates
 /// consistent authoring; it prescribes nothing by itself and records no
 /// application. Consumption always resolves an explicit revision.
@@ -41,7 +52,7 @@ final class ProgressionPreset {
       invalid('Progression preset notes exceed 4000 characters.');
     final ruleType = requiredString(json, 'ruleType');
     final rule = jsonObject(json['rule'], 'progression preset rule');
-    validateProgressionRulePayload(ruleType, rule);
+    validatePresetRulePayload(ruleType, rule);
     return ProgressionPreset._(
       identifier(json, 'id'),
       name as String?,

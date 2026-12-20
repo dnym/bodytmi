@@ -22,8 +22,10 @@ final class ExerciseDraft {
     Map<String, QuantityJson>? targets,
     List<String>? prefill,
     this.preset,
+    Map<String, Object?>? progress,
     Map<String, Object?>? extra,
   }) : targets = targets ?? {},
+       progress = progress ?? {},
        prefill = prefill ?? [],
        extra = extra ?? {};
 
@@ -39,6 +41,11 @@ final class ExerciseDraft {
   /// Pinned progression preset, `{id, revision}`.
   ({String id, int revision})? preset;
 
+  /// What the exercise itself gives its progression (used with [preset]):
+  /// `step` {value, unit}, `equipmentStep`, `equipmentMaximum`, `deload`
+  /// (a deload id), and `objective`/`lever` when the workout names them.
+  Map<String, Object?> progress;
+
   /// Slot fields the editor does not show (setup note, timing, convention
   /// …), kept as they are.
   Map<String, Object?> extra;
@@ -53,6 +60,7 @@ final class ExerciseDraft {
     },
     prefill: [...prefill],
     preset: preset,
+    progress: {...progress},
     extra: {...extra},
   );
 
@@ -72,6 +80,7 @@ final class ExerciseDraft {
     if (preset case final p?)
       'progression': {
         'preset': {'id': p.id, 'revision': p.revision},
+        ...progress,
       },
   };
 }
@@ -361,7 +370,8 @@ ExerciseDraft exerciseFromJson(Map<String, Object?> s) {
     ..remove('targets')
     ..remove('prefill')
     ..remove('progression');
-  final preset = (s['progression'] as Map?)?['preset'] as Map?;
+  final progression = (s['progression'] as Map?)?.cast<String, Object?>();
+  final preset = progression?['preset'] as Map?;
   return ExerciseDraft(
     slotId: '${s['id']}',
     exercise: '${s['exercise']}',
@@ -372,6 +382,7 @@ ExerciseDraft exerciseFromJson(Map<String, Object?> s) {
     preset: preset == null
         ? null
         : (id: '${preset['id']}', revision: preset['revision']! as int),
+    progress: {...?progression}..remove('preset'),
     extra: extra,
   );
 }

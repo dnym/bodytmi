@@ -374,6 +374,7 @@ final class _EditorData {
     this.implementations,
     this.equipment,
     this.presets,
+    this.deloads,
     this.templateIds,
     this.names,
   );
@@ -381,6 +382,7 @@ final class _EditorData {
   final Map<String, Map<String, Object?>> implementations;
   final Map<String, Map<String, Object?>> equipment;
   final Map<String, Map<String, Object?>> presets; // id → revision row
+  final Map<String, Map<String, Object?>> deloads; // id → deload, not archived
   final Set<String> templateIds;
   final CatalogNames names;
 
@@ -490,6 +492,19 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         'equipment',
       ),
       latestRows(await p.call('preset list'), 'preset'),
+      await () async {
+        final archived = {
+          for (final id in await p.call<List<Object?>>('deload archived', {}))
+            '$id',
+        };
+        return {
+          for (final d in [
+            for (final d in await p.call<List<Object?>>('deload list'))
+              (d! as Map).cast<String, Object?>(),
+          ])
+            if (!archived.contains(d['id'])) '${d['id']}': d,
+        };
+      }(),
       latestRows(await p.call('store list'), 'definition').keys.toSet(),
       await CatalogNames.load(p),
     );
@@ -931,6 +946,14 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         s.progressesWith(
           '${at(d.presets[e.preset!.id], ['preset', 'name']) ?? e.preset!.id}',
         ),
+      // The exercise's own step, beside the rule it is used with.
+      if (e.preset != null)
+        if (e.progress['step'] case final Map step)
+          e.progress['equipmentStep'] == true
+              ? s.stepEquipment
+              : s.progressionStepNote(
+                  f.quantity(step['entered'] ?? step, digits: 3),
+                ),
     ].join(' · ');
   }
 
@@ -1100,6 +1123,89 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       widget.existing == null || widget.existing!.prefill.contains(massKey);
   late String? preset = widget.existing?.preset?.id;
 
+  /// What the exercise gives a double progression: how much the weight
+  /// goes up, whether the equipment used gives the step and the heaviest
+  /// weight, and a deload.
+  final step = TextEditingController();
+  late bool equipmentStep = widget.existing?.progress['equipmentStep'] == true;
+  late bool equipmentMaximum =
+      widget.existing?.progress['equipmentMaximum'] == true;
+  late String? deload = widget.existing?.progress['deload'] as String?;
+
+  /// What the instances of the chosen equipment can load, for [_stepsFor].
+  List<
+    ({String name, Map<String, Object?> smallest, Map<String, Object?> highest})
+  >
+  _steps = const [];
+  String? _stepsFor;
+
+  bool get _double =>
+      preset != null &&
+      at(widget.data.presets[preset], ['preset', 'ruleType']) == 'double';
+
+  Future<void> _loadSteps() async {
+    final wanted = _double ? equipment : null;
+    if (wanted == _stepsFor) return;
+    _stepsFor = wanted;
+    if (wanted == null) {
+      if (mounted) setState(() => _steps = const []);
+      return;
+    }
+    final profile = ProfileScope.of(context);
+    final found =
+        <
+          ({
+            String name,
+            Map<String, Object?> smallest,
+            Map<String, Object?> highest,
+          })
+        >[];
+    try {
+      for (final row in await profile.call<List<Object?>>(
+        'instance inventory',
+      )) {
+        final instance = (row! as Map)['instance']! as Map;
+        if (instance['equipmentId'] != wanted) continue;
+        final steps = await profile.call<Map<String, Object?>>(
+          'instance steps',
+          {'instanceId': instance['id']},
+        );
+        if (steps['smallestStep'] case final Map<String, Object?> smallest) {
+          found.add((
+            name: '${instance['name'] ?? prettyId('${instance['id']}')}',
+            smallest: smallest,
+            highest: steps['highest']! as Map<String, Object?>,
+          ));
+        }
+      }
+    } on BodyTmiException {
+      // Shown without the equipment's steps.
+    }
+    if (mounted && _stepsFor == wanted) setState(() => _steps = found);
+  }
+
+  /// The instances the typed fixed step cannot be loaded on.
+  List<String> _notLoadable(S s, Fmt f) {
+    final typed = double.tryParse(
+      parseDecimal(f.locale, step.text.trim()) ?? '',
+    );
+    if (typed == null || typed <= 0 || equipmentStep) return const [];
+    final kilograms = unit == 'lb' ? typed * 0.45359237 : typed;
+    return [
+      for (final i in _steps)
+        if (double.tryParse('${i.smallest['value']}') case final smallest?
+            when smallest > 0 &&
+                ((kilograms / smallest) - (kilograms / smallest).round())
+                        .abs() >
+                    1e-6)
+          s.stepNotLoadable(
+            '${step.text.trim()} $unit',
+            i.name,
+            f.quantity(i.smallest, digits: 3),
+          ),
+    ];
+  }
+
   /// Slot fields edited under More options, and the metrics other than
   /// weight that start from last time.
   late Map<String, Object?> extra = {...?widget.existing?.extra};
@@ -1122,10 +1228,19 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     reps.text = shown(t['reps']);
     weight.text = shown(t[massKey]);
     duration.text = shown(t['duration']);
+    final own = widget.existing?.progress['step'] as Map?;
+    step.text = own == null
+        ? (unit == 'lb' ? '5' : '2.5')
+        : f.number(
+            (own['entered'] as Map?)?['value'] ?? own['value'],
+            digits: 3,
+          );
+    _loadSteps();
   }
 
   @override
   void dispose() {
+    step.dispose();
     reps.dispose();
     weight.dispose();
     duration.dispose();
@@ -1230,9 +1345,13 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     TargetKind.other => widget.existing!.targets.keys.toSet(),
   };
 
+  // A double progression is only a rep range: it fits reps with a weight.
   List<MapEntry<String, Map<String, Object?>>> get _presets => [
     for (final e in widget.data.presets.entries)
-      if (ruleMetrics(at(e.value, ['preset', 'rule'])).every(_metrics.contains))
+      if (at(e.value, ['preset', 'ruleType']) == 'double'
+          ? kind == TargetKind.repsWeight
+          : ruleMetrics(at(e.value, ['preset', 'rule']))
+                .every(_metrics.contains))
         e,
   ];
 
@@ -1281,6 +1400,25 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     final existing = widget.existing;
     final sameSlot = existing != null && existing.exercise == exercise;
     final row = preset == null ? null : widget.data.presets[preset];
+    final progress = <String, Object?>{};
+    if (row != null && _double) {
+      final by = decimal(step);
+      if (by == null || (double.tryParse(by) ?? 0) <= 0) {
+        setState(() => problem = s.enterWeightStep);
+        return;
+      }
+      progress.addAll({
+        // Metrics the workout names stay as long as they are targets.
+        for (final key in const ['objective', 'lever'])
+          if (existing?.progress[key] case final String metric
+              when targets.containsKey(metric))
+            key: metric,
+        'step': {'value': by, 'unit': unit},
+        if (equipment != null && equipmentStep) 'equipmentStep': true,
+        if (equipment != null && equipmentMaximum) 'equipmentMaximum': true,
+        'deload': ?deload,
+      });
+    }
     final pinned = row == null
         ? null
         : (existing?.preset?.id == preset
@@ -1297,6 +1435,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
           ..equipment = equipment
           ..targets = targets
           ..preset = pinned
+          ..progress = progress
           ..prefill = [
             if (prefill && targets.containsKey(massKey)) massKey,
             for (final p in otherPrefill)
@@ -1421,7 +1560,10 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                   child: Text(prettyId(equipment!)),
                 ),
             ],
-            onChanged: (v) => setState(() => equipment = v),
+            onChanged: (v) {
+              setState(() => equipment = v);
+              _loadSteps();
+            },
           ),
         ),
         if (kind != TargetKind.other)
@@ -1541,8 +1683,105 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                 child: Text('${at(p.value, ['preset', 'name']) ?? p.key}'),
               ),
           ],
-          onChanged: (v) => setState(() => preset = v),
+          onChanged: (v) {
+            setState(() => preset = v);
+            _loadSteps();
+          },
         ),
+        if (_double) ...[
+          const SizedBox(height: 10),
+          DecimalField(
+            key: const ValueKey('progression-step'),
+            controller: step,
+            label: s.weightStep,
+            suffix: unit,
+          ),
+          if (equipment != null) ...[
+            DropdownButtonFormField<bool>(
+              isExpanded: true,
+              key: const ValueKey('step-by'),
+              initialValue: equipmentStep,
+              decoration: InputDecoration(
+                labelText: s.stepBy,
+                helperText: equipmentStep ? s.stepEquipmentHelp : null,
+                helperMaxLines: 4,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: false, child: Text(s.stepFixed)),
+                DropdownMenuItem(value: true, child: Text(s.stepEquipment)),
+              ],
+              onChanged: (v) => setState(() => equipmentStep = v ?? false),
+            ),
+            for (final i in _steps)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Muted(
+                  s.equipmentSteps(
+                    i.name,
+                    Fmt.of(context).quantity(i.smallest, digits: 3),
+                    Fmt.of(context).quantity(i.highest, digits: 3),
+                  ),
+                ),
+              ),
+            for (final warning in _notLoadable(s, Fmt.of(context)))
+              ProblemText(warning),
+            CheckboxListTile(
+              key: const ValueKey('equipment-maximum'),
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              title: Text(s.equipmentMaximum),
+              subtitle: Text(s.equipmentMaximumHelp),
+              value: equipmentMaximum,
+              onChanged: (v) => setState(() => equipmentMaximum = v ?? false),
+            ),
+          ],
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            key: ValueKey('deload/$deload'),
+            initialValue: deload,
+            decoration: InputDecoration(
+              labelText: s.deloadField,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.noDeload)),
+              for (final d in {
+                ...widget.data.deloads,
+                // One archived since stays shown while it is the choice.
+                if (deload != null && !widget.data.deloads.containsKey(deload))
+                  deload!: <String, Object?>{'id': deload},
+              }.entries)
+                DropdownMenuItem(
+                  value: d.key,
+                  child: Text(
+                    '${d.value['name'] ?? (d.value['after'] == null ? prettyId(d.key) : s.deloadName('${d.value['after']}', '${d.value['percent']}'))}',
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => deload = v),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('new-deload'),
+              onPressed: () async {
+                final saved = await newDeload(
+                  context,
+                  taken: widget.data.deloads.keys.toSet(),
+                );
+                if (saved == null) return;
+                setState(() {
+                  widget.data.deloads['${saved['id']}'] = saved;
+                  deload = '${saved['id']}';
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: Text(s.newDeloadEllipsis),
+            ),
+          ),
+        ],
         if (kind == TargetKind.repsWeight)
           Align(
             alignment: Alignment.centerLeft,
@@ -1551,11 +1790,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                 final row = await showModalBottomSheet<Map<String, Object?>>(
                   context: context,
                   isScrollControlled: true,
-                  builder: (_) => _PresetSheet(
-                    massKey: massKey,
-                    unit: unit,
-                    taken: widget.data.presets.keys.toSet(),
-                  ),
+                  builder: (_) =>
+                      _PresetSheet(taken: widget.data.presets.keys.toSet()),
                 );
                 if (row == null) return;
                 final id = '${at(row, ['preset', 'id'])}';
@@ -1568,6 +1804,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
                 setState(() {
                   widget.data.presets[id] = row;
                   preset = id;
+                  _loadSteps();
                   // Start inside the range: at its bottom unless already in.
                   final now = int.tryParse(reps.text.trim());
                   if (now == null || now < low || now > high) {

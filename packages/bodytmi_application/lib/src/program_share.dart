@@ -7,6 +7,7 @@ import 'blueprint_service.dart';
 import 'canonical_json.dart';
 import 'catalog_import_service.dart';
 import 'derived_target_graph_service.dart';
+import 'deload_service.dart';
 import 'preset_service.dart';
 import 'program_service.dart';
 import 'training_repository.dart';
@@ -61,6 +62,7 @@ final class ProgramShareService {
     // (id, revision) → local key, in the order first met.
     final workoutKeys = <(String, int), String>{};
     final presetKeys = <(String, int), String>{};
+    final deloadKeys = <String, String>{}; // id → local key
     final graphKeys = <(String, int), String>{};
     // A record named after the program (`<program>-<key>`, as a filled
     // blueprint names them) keeps only its own part, so the receiver's
@@ -158,15 +160,28 @@ final class ProgramShareService {
             }
             final item = equipment[out['equipment']]?.equipment;
             if (item != null) sharedEquipment[item.id] = item;
-            if (out['progression'] case {
-              'preset': {'id': final String id, 'revision': final int n},
-            }) {
+            if (out['progression'] case final Map<String, Object?> own) {
+              final pinned = own['preset']! as Map<String, Object?>;
+              final id = pinned['id']! as String;
+              final n = pinned['revision']! as int;
               final preset = key(presetKeys, id, n);
               out['progression'] = {
+                ...own,
                 'preset': {
                   'id': {r'$presetId': preset},
                   'revision': {r'$presetRevision': preset},
                 },
+                if (own['deload'] case final String deload)
+                  'deload': {
+                    r'$deloadId': deloadKeys.putIfAbsent(
+                      deload,
+                      () =>
+                          deload.startsWith('$programId-') &&
+                              deload.length > programId.length + 1
+                          ? deload.substring(programId.length + 1)
+                          : deload,
+                    ),
+                  },
               };
             }
             return out;
@@ -193,6 +208,12 @@ final class ProgramShareService {
       )..remove('id');
     }
 
+    final deloads = <String, Map<String, Object?>>{
+      for (final e in deloadKeys.entries)
+        e.value: Map<String, Object?>.of(
+          (await DeloadService(repository).deload(e.key)).toJson(),
+        )..remove('id'),
+    };
     if (workouts.length > 32 || presets.length > 64 || graphs.length > 32)
       invalid(
         'A shared program has at most 32 workouts, 64 progression '
@@ -204,6 +225,7 @@ final class ProgramShareService {
       'program': program,
       if (presets.isNotEmpty) 'presets': presets,
       if (graphs.isNotEmpty) 'graphs': graphs,
+      if (deloads.isNotEmpty) 'deloads': deloads,
     };
     final digest = sha256
         .convert(utf8.encode(canonicalJson(content)))

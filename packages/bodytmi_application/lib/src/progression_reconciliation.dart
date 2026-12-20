@@ -419,7 +419,7 @@ List<ReconciliationBlocker> _reconciliationBlockers(
   final proposedRule = candidate.rule;
   if (proposedRule != null &&
       (candidate.ruleType != track.ruleType ||
-          canonicalJson(proposedRule) != canonicalJson(track.rule))) {
+          !sameTrackRule(track.ruleType, track.rule, proposedRule))) {
     blockers.add(
       ReconciliationBlocker('rule', {
         'priorRuleType': track.ruleType,

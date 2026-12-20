@@ -1895,10 +1895,6 @@ final class StringsEn extends S {
   // New progression preset (workout_options.dart).
   String get newProgression => 'New progression';
   String get newProgressionEllipsis => 'New progression…';
-  String get doubleNote =>
-      'Double progression: each session, one more rep on every set. When every set reaches the top of the range, the weight goes up and reps start again at the bottom. You accept or decline each change after the workout.';
-  String doubleName(String low, String high, String step) =>
-      'Double $low–$high reps, +$step';
   String get weightStep => 'Weight step';
   String get enterWeightStep => 'Enter how much the weight goes up.';
   String get deloadAfterLabel => 'Deload after';
@@ -1906,16 +1902,7 @@ final class StringsEn extends S {
   String get deloadPercentLabel => 'Deload by';
   String get enterDeload =>
       'Enter the failed sessions before a deload and its percentage (0–100).';
-  String get maximumWeight => 'Maximum weight (optional)';
-  String get maximumWeightHelp =>
-      'The weight never goes above this, e.g. the heaviest dumbbell';
   String get progressionName => 'Name (optional)';
-  String get deloadSwitch => 'Deload after failed sessions';
-  String get deloadOnNote =>
-      'After this many failed sessions in a row, the weight goes down and reps start over.';
-  String get deloadOffNote =>
-      'Failed sessions are still counted and shown, but the weight is never reduced.';
-  String withoutDeload(String name) => '$name, no deload';
 
   // Rest by outcome.
   String hardRest(String rest) => 'hard $rest';
@@ -2572,14 +2559,6 @@ final class StringsEn extends S {
   @override
   String get newRule => 'New rule';
   @override
-  String ruleDouble(String low, String high, String step) =>
-      '$low–$high reps, then +$step';
-  @override
-  String ruleDeload(String percent, String after) =>
-      '$percent % lighter after $after missed workouts in a row';
-  @override
-  String get ruleNoDeload => 'no deload';
-  @override
   String get ruleThreshold => 'Threshold rule';
   @override
   String get ruleOrdinal => 'Level ladder';
@@ -2830,4 +2809,56 @@ final class StringsEn extends S {
   String targetAtMost(String v) => 'at most $v';
   @override
   String targetWithin(String a, String b) => '$a to $b';
+  @override
+  String get stepBy => 'Weight goes up by';
+  @override
+  String get stepFixed => 'A fixed step';
+  @override
+  String get stepEquipment => "The equipment's next setting";
+  @override
+  String get stepEquipmentHelp =>
+      'Uses the next weight the equipment chosen for the workout can load. The step above is used when no equipment is chosen.';
+  @override
+  String get equipmentMaximum => "Stop at the equipment's heaviest weight";
+  @override
+  String get equipmentMaximumHelp =>
+      'The weight never goes above what the equipment used can load.';
+  @override
+  String equipmentSteps(String name, String step, String highest) =>
+      '$name: smallest step $step, up to $highest';
+  @override
+  String stepNotLoadable(String step, String name, String smallest) =>
+      '$step cannot be loaded on $name, whose smallest step is $smallest.';
+  @override
+  String get deloadField => 'Deload';
+  @override
+  String get noDeload => 'None (failed workouts are only counted)';
+  @override
+  String get newDeload => 'New deload';
+  @override
+  String get newDeloadEllipsis => 'New deload…';
+  @override
+  String get deloadNote =>
+      'After this many failed workouts in a row on an exercise, its weight goes down and reps start over. You accept or decline it after the workout.';
+  @override
+  String deloadName(String after, String percent) =>
+      'After $after failed workouts, $percent % lighter';
+  @override
+  String get deloadsTitle => 'Deloads';
+  @override
+  String get noDeloads => 'No deloads yet.';
+  @override
+  String get deloadsNote =>
+      'A saved deload never changes, because workouts refer to it; a different one is a new deload.';
+  @override
+  String rangeName(String low, String high) =>
+      '$low–$high reps, then more weight';
+  @override
+  String ruleRange(String low, String high) =>
+      '$low–$high reps, then the weight goes up';
+  @override
+  String get rangeNote =>
+      'Double progression: each workout, one more rep on every set. When every set reaches the top of the range, the weight goes up and reps start again at the bottom. How much the weight goes up, and any deload, is set on each exercise.';
+  @override
+  String progressionStepNote(String step) => '+$step';
 }

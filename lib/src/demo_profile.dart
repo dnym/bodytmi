@@ -196,8 +196,8 @@ Future<void> buildDemoProfile(String database, {DateTime? now}) async {
   // Training: a looping upper/lower program with two finished sessions.
   // Double progression: reps rise to the top of the range, then weight.
   for (final (id, name, lower, upper) in [
-    ('strength-3-5', 'Strength 3–5 reps, +2.5 kg', '3', '5'),
-    ('volume-10-15', 'Volume 10–15 reps, +2.5 kg', '10', '15'),
+    ('strength-3-5', 'Strength 3–5 reps', '3', '5'),
+    ('volume-10-15', 'Volume 10–15 reps', '10', '15'),
   ]) {
     await run('preset publish', {
       'expectedRevision': 0,
@@ -205,19 +205,19 @@ Future<void> buildDemoProfile(String database, {DateTime? now}) async {
         'id': id,
         'name': name,
         'ruleType': 'double',
-        'rule': {
-          'objective': 'reps',
-          'lever': 'mass',
-          'lower': q(lower, 'rep'),
-          'upper': q(upper, 'rep'),
-          'objectiveStep': q('1', 'rep'),
-          'leverStep': q('2.5', 'kg'),
-          'deloadAfter': 3,
-          'deloadPercent': '10',
-        },
+        'rule': {'lower': q(lower, 'rep'), 'upper': q(upper, 'rep')},
       },
     });
   }
+  // The deload is its own record, shared by every exercise.
+  await run('deload save', {
+    'deload': {
+      'id': 'after-3-drop-10',
+      'name': 'After 3 failed workouts, drop 10 %',
+      'after': 3,
+      'percent': '10',
+    },
+  });
   Map<String, Object?> slot(
     String id,
     String exercise,
@@ -235,6 +235,8 @@ Future<void> buildDemoProfile(String database, {DateTime? now}) async {
         'id': int.parse(reps) <= 5 ? 'strength-3-5' : 'volume-10-15',
         'revision': 1,
       },
+      'step': q('2.5', 'kg'),
+      'deload': 'after-3-drop-10',
     },
     'targets': {'mass': q(mass, 'kg'), 'reps': q(reps, 'rep')},
     'prefill': ['mass'],

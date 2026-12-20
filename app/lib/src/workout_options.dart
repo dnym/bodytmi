@@ -590,28 +590,34 @@ final class _LeverSheetState extends State<_LeverSheet> {
   }
 }
 
-/// Opens the new-rule sheet on its own (weight in kg on the `mass`
-/// metric); returns the saved `preset list` row, or null when cancelled.
+/// Opens the new-rule sheet on its own; returns the saved `preset list`
+/// row, or null when cancelled.
 Future<Map<String, Object?>?> newProgressionRule(
   BuildContext context, {
   required Set<String> taken,
 }) => showModalBottomSheet<Map<String, Object?>>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _PresetSheet(massKey: 'mass', unit: 'kg', taken: taken),
+  builder: (_) => _PresetSheet(taken: taken),
 );
 
-/// A new double-progression preset: reps go up by one per session within
-/// a range; when every set reaches the top, the weight goes up and reps go
-/// back to the bottom. Publishes it and returns its `preset list` row.
+/// Opens the new-deload sheet; returns the saved deload, or null.
+Future<Map<String, Object?>?> newDeload(
+  BuildContext context, {
+  required Set<String> taken,
+}) => showModalBottomSheet<Map<String, Object?>>(
+  context: context,
+  isScrollControlled: true,
+  builder: (_) => _DeloadSheet(taken: taken),
+);
+
+/// A new double progression: reps go up by one per workout within a range;
+/// when every set reaches the top, the weight goes up and reps go back to
+/// the bottom. The rule is only that range: how much the weight goes up,
+/// what bounds it and any deload are set on each exercise. Publishes it and
+/// returns its `preset list` row.
 final class _PresetSheet extends StatefulWidget {
-  const _PresetSheet({
-    required this.massKey,
-    required this.unit,
-    required this.taken,
-  });
-  final String massKey;
-  final String unit;
+  const _PresetSheet({required this.taken});
   final Set<String> taken;
 
   @override
@@ -621,16 +627,6 @@ final class _PresetSheet extends StatefulWidget {
 final class _PresetSheetState extends State<_PresetSheet> {
   final low = TextEditingController(text: '8');
   final high = TextEditingController(text: '12');
-  late final step = TextEditingController(
-    text: widget.unit == 'lb' ? '5' : '2.5',
-  );
-  final after = TextEditingController(text: '3');
-  final percent = TextEditingController(text: '10');
-
-  /// Deload after failed sessions in a row; off keeps counting failures
-  /// but never reduces the weight.
-  bool deload = true;
-  final maximum = TextEditingController();
   final name = TextEditingController();
   String? problem;
   bool busy = false;
@@ -638,54 +634,28 @@ final class _PresetSheetState extends State<_PresetSheet> {
   @override
   void initState() {
     super.initState();
-    // The suggested name follows the range and step as they are typed.
-    for (final c in [low, high, step]) {
+    // The suggested name follows the range as it is typed.
+    for (final c in [low, high]) {
       c.addListener(() => setState(() {}));
     }
   }
 
   @override
   void dispose() {
-    for (final c in [low, high, step, after, percent, maximum, name]) {
+    for (final c in [low, high, name]) {
       c.dispose();
     }
     super.dispose();
   }
 
-  String _defaultName(S s) {
-    final name = s.doubleName(
-      low.text.trim(),
-      high.text.trim(),
-      '${step.text.trim()} ${widget.unit}',
-    );
-    return deload ? name : s.withoutDeload(name);
-  }
+  String _defaultName(S s) => s.rangeName(low.text.trim(), high.text.trim());
 
   Future<void> _save() async {
     final s = S.of(context);
-    final locale = Fmt.of(context).locale;
     final lo = int.tryParse(low.text.trim());
     final hi = int.tryParse(high.text.trim());
-    final by = parseDecimal(locale, step.text.trim());
-    final n = int.tryParse(after.text.trim());
-    final pct = parseDecimal(locale, percent.text.trim());
-    final max = maximum.text.trim().isEmpty
-        ? null
-        : parseDecimal(locale, maximum.text.trim());
     if (lo == null || hi == null || lo < 1 || hi <= lo) {
       setState(() => problem = s.enterRepRange);
-      return;
-    }
-    if (by == null || (double.tryParse(by) ?? 0) <= 0) {
-      setState(() => problem = s.enterWeightStep);
-      return;
-    }
-    if (deload && (n == null || n < 1 || pct == null)) {
-      setState(() => problem = s.enterDeload);
-      return;
-    }
-    if (maximum.text.trim().isNotEmpty && max == null) {
-      setState(() => problem = s.enterWeightTarget);
       return;
     }
     final title = name.text.trim().isEmpty ? _defaultName(s) : name.text.trim();
@@ -699,20 +669,8 @@ final class _PresetSheetState extends State<_PresetSheet> {
           'name': title,
           'ruleType': 'double',
           'rule': {
-            'objective': 'reps',
-            'lever': widget.massKey,
             'lower': {'value': '$lo', 'unit': 'rep'},
             'upper': {'value': '$hi', 'unit': 'rep'},
-            'objectiveStep': {'value': '1', 'unit': 'rep'},
-            'leverStep': {'value': by, 'unit': widget.unit},
-            'maximumLever': ?(max == null
-                ? null
-                : {'value': max, 'unit': widget.unit}),
-            if (deload) ...{
-              'deloadAfter': n,
-              'deloadPercent': pct,
-            } else
-              'deload': false,
           },
         },
         'expectedRevision': 0,
@@ -736,7 +694,7 @@ final class _PresetSheetState extends State<_PresetSheet> {
       action: s.save,
       onAction: busy ? null : _save,
       children: [
-        Muted(s.doubleNote),
+        Muted(s.rangeNote),
         const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -750,44 +708,125 @@ final class _PresetSheetState extends State<_PresetSheet> {
             ),
           ],
         ),
-        DecimalField(
-          controller: step,
-          label: s.weightStep,
-          suffix: widget.unit,
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.deloadSwitch),
-          subtitle: Text(deload ? s.deloadOnNote : s.deloadOffNote),
-          value: deload,
-          onChanged: (v) => setState(() => deload = v),
-        ),
-        if (deload)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: CountField(
-                  controller: after,
-                  label: s.deloadAfterLabel,
-                  helper: s.deloadAfterHelp,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: DecimalField(
-                  controller: percent,
-                  label: s.deloadPercentLabel,
-                  suffix: '%',
-                ),
-              ),
-            ],
+        TextField(
+          controller: name,
+          decoration: InputDecoration(
+            labelText: s.progressionName,
+            hintText: _defaultName(s),
+            border: const OutlineInputBorder(),
           ),
-        DecimalField(
-          controller: maximum,
-          label: s.maximumWeight,
-          suffix: widget.unit,
-          helper: s.maximumWeightHelp,
+        ),
+        if (problem != null) ProblemText(problem!),
+      ],
+    );
+  }
+}
+
+/// A new deload: after so many failed workouts in a row, the weight drops
+/// by a percentage. Saved once under its own name and picked per exercise.
+final class _DeloadSheet extends StatefulWidget {
+  const _DeloadSheet({required this.taken});
+  final Set<String> taken;
+
+  @override
+  State<_DeloadSheet> createState() => _DeloadSheetState();
+}
+
+final class _DeloadSheetState extends State<_DeloadSheet> {
+  final after = TextEditingController(text: '3');
+  final percent = TextEditingController(text: '10');
+  final name = TextEditingController();
+  String? problem;
+  bool busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [after, percent]) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in [after, percent, name]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  String _defaultName(S s) =>
+      s.deloadName(after.text.trim(), percent.text.trim());
+
+  Future<void> _save() async {
+    final s = S.of(context);
+    final n = int.tryParse(after.text.trim());
+    final pct = parseDecimal(Fmt.of(context).locale, percent.text.trim());
+    final value = pct == null ? null : double.tryParse(pct);
+    if (n == null ||
+        n < 1 ||
+        n > 100 ||
+        value == null ||
+        value <= 0 ||
+        value >= 100) {
+      setState(() => problem = s.enterDeload);
+      return;
+    }
+    final title = name.text.trim().isEmpty ? _defaultName(s) : name.text.trim();
+    final profile = ProfileScope.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => busy = true);
+    try {
+      final saved = await profile.write<Map<String, Object?>>('deload save', {
+        'deload': {
+          'id': freshId(title, widget.taken, fallback: 'deload'),
+          'name': title,
+          'after': n,
+          'percent': pct,
+        },
+      });
+      navigator.pop(saved);
+    } on BodyTmiException catch (e) {
+      if (mounted) {
+        setState(() {
+          busy = false;
+          problem = e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return EntrySheet(
+      title: s.newDeload,
+      action: s.save,
+      onAction: busy ? null : _save,
+      children: [
+        Muted(s.deloadNote),
+        const SizedBox(height: 10),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: CountField(
+                key: const ValueKey('deload-after'),
+                controller: after,
+                label: s.deloadAfterLabel,
+                helper: s.deloadAfterHelp,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: DecimalField(
+                key: const ValueKey('deload-percent'),
+                controller: percent,
+                label: s.deloadPercentLabel,
+                suffix: '%',
+              ),
+            ),
+          ],
         ),
         TextField(
           controller: name,

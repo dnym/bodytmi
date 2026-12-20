@@ -232,10 +232,12 @@ void blueprintTests() {
           'cable-row',
         );
         final preset = await PresetService(store).revision('mine-lower');
-        equal(
-          jsonObject(preset.preset.rule['leverStep'], 'step')['value'],
-          '2.5',
-        );
+        jsonEqual(preset.preset.rule.keys.toList(), ['lower', 'upper']);
+        // The step and the deload belong to the exercise.
+        final progression = dayA.definition.slots.single.progression!;
+        equal(progression.step!.enteredValue, '2.5');
+        equal(progression.deload, 'mine-standard');
+        equal((await DeloadService(store).deload('mine-standard')).after, 3);
         // The programme runs like any other.
         final run = await programs.create(
           'r',

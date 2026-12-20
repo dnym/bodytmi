@@ -362,6 +362,10 @@ final class StoredTrainingService {
     validateSlotPresets(
       [definition],
       await repository.progressionPresetRevisions(),
+      deloads: [
+        for (final r in await repository.dietRecords(kind: 'deload'))
+          DeloadRule.fromJson(r.snapshot),
+      ],
       notFound: true,
     );
     // Every authored AMRAP loop must be startable by the repeat engine.

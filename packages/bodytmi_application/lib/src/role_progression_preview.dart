@@ -60,6 +60,11 @@ final class RoleProgressionPreview {
               set.eligibleForPerformance ? set.actuals : null,
           ],
           failedSessions: failedSessions,
+          positions: leverPositions(
+            DoubleProgressionRule.fromJson(rule),
+            session,
+            framed,
+          ),
         ),
       );
     }

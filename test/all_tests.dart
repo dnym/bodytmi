@@ -95,6 +95,7 @@ import 'program_share_test.dart';
 import 'starter_blueprints_test.dart';
 import 'training_max_test.dart';
 import 'slot_preset_test.dart';
+import 'slot_progression_test.dart';
 import 'units_test.dart';
 import 'measure_test.dart';
 import 'observation_test.dart';
@@ -234,6 +235,7 @@ Future<void> main() async {
   starterBlueprintTests();
   trainingMaxTests();
   slotPresetTests();
+  slotProgressionTests();
   unitTests();
   measureTests();
   observationTests();

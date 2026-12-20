@@ -55,6 +55,10 @@ final class ExerciseSlot {
       'progression',
     });
     final targets = metricsFromJson(json['targets']);
+    final progression = json['progression'] == null
+        ? null
+        : SlotProgression.fromJson(json['progression']);
+    progression?.check(targets);
     final prefill = json['prefill'] ?? <Object?>[];
     if (prefill is! List<Object?> ||
         prefill.any((key) => key is! String || !targets.containsKey(key))) {
@@ -95,16 +99,14 @@ final class ExerciseSlot {
           ? null
           : LoadConvention.fromJson(json['convention']),
       categories,
-      json['progression'] == null
-          ? null
-          : slotProgressionFromJson(json['progression']),
+      progression,
     );
   }
 
   /// The progression preset revision this slot's working sets progress
   /// with, when the workout names one; `progression propose` uses it when
   /// no rule is supplied. It prescribes nothing by itself.
-  final SlotPreset? progression;
+  final SlotProgression? progression;
 
   final String id;
   final String exerciseId;
@@ -165,25 +167,136 @@ final class ExerciseSlot {
       'categories': {
         for (final e in categories.entries) e.key: e.value.toJson(),
       },
-    if (progression case final p?)
-      'progression': {
-        'preset': {'id': p.id, 'revision': p.revision},
-      },
+    if (progression case final p?) 'progression': p.toJson(),
   };
 }
 
-/// A pinned progression preset revision named by a workout slot.
-typedef SlotPreset = ({String id, int revision});
+/// How a slot's working sets progress: a pinned progression preset revision
+/// and, for presets that hold only their own inputs (a double progression's
+/// range), what belongs to this exercise: the lever [step], whether the
+/// equipment used gives the step and the highest value, and a deload.
+final class SlotProgression {
+  SlotProgression._(
+    this.id,
+    this.revision,
+    this.objective,
+    this.lever,
+    this.step,
+    this.equipmentStep,
+    this.equipmentMaximum,
+    this.deload,
+  );
 
-SlotPreset slotProgressionFromJson(Object? input) {
-  final j = jsonObject(input, 'progression');
-  checkKeys(j, {'preset'});
-  final preset = jsonObject(j['preset'], 'progression.preset');
-  checkKeys(preset, {'id', 'revision'});
-  final revision = preset['revision'];
-  if (revision is! int || revision < 1)
-    invalid('progression.preset.revision must be a positive integer.');
-  return (id: identifier(preset, 'id'), revision: revision);
+  factory SlotProgression.fromJson(Object? input) {
+    final j = jsonObject(input, 'progression');
+    checkKeys(j, {
+      'preset',
+      'objective',
+      'lever',
+      'step',
+      'equipmentStep',
+      'equipmentMaximum',
+      'deload',
+    });
+    final preset = jsonObject(j['preset'], 'progression.preset');
+    checkKeys(preset, {'id', 'revision'});
+    final revision = preset['revision'];
+    if (revision is! int || revision < 1)
+      invalid('progression.preset.revision must be a positive integer.');
+    bool marker(String key) {
+      final v = j[key] ?? false;
+      if (v is! bool) invalid('progression.$key must be a boolean.');
+      return v;
+    }
+
+    final step = j['step'] == null ? null : Quantity.fromJson(j['step']);
+    if (step != null &&
+        (step.value.compareTo(Decimal.zero) <= 0 ||
+            step.dimension == Dimension.count))
+      invalid('progression.step is a positive quantity that is not a count.');
+    final result = SlotProgression._(
+      identifier(preset, 'id'),
+      revision,
+      j['objective'] == null ? null : identifier(j, 'objective'),
+      j['lever'] == null ? null : identifier(j, 'lever'),
+      step,
+      marker('equipmentStep'),
+      marker('equipmentMaximum'),
+      j['deload'] == null ? null : identifier(j, 'deload'),
+    );
+    if (step == null && result.hasSettings)
+      invalid(
+        'progression.objective, lever, equipmentStep, equipmentMaximum and '
+        'deload need progression.step.',
+      );
+    return result;
+  }
+
+  /// The pinned preset revision.
+  final String id;
+  final int revision;
+
+  /// The metric counted through the range and the one moved; null means the
+  /// slot's only count target and its only target measured like [step].
+  final String? objective, lever;
+  final Quantity? step;
+  final bool equipmentStep, equipmentMaximum;
+
+  /// The id of the deload used, if any.
+  final String? deload;
+
+  bool get hasSettings =>
+      step != null ||
+      objective != null ||
+      lever != null ||
+      equipmentStep ||
+      equipmentMaximum ||
+      deload != null;
+
+  static String _only(
+    Metrics targets,
+    bool Function(Quantity) test,
+    String what,
+  ) {
+    final keys = [
+      for (final e in targets.entries)
+        if (test(e.value)) e.key,
+    ];
+    if (keys.length != 1)
+      invalid(
+        'The slot needs exactly one $what target, or progression names it.',
+      );
+    return keys.single;
+  }
+
+  String objectiveOf(Metrics targets) =>
+      objective ??
+      _only(targets, (q) => q.dimension == Dimension.count, 'count');
+
+  String leverOf(Metrics targets) =>
+      lever ?? _only(targets, (q) => q.dimension == step!.dimension, 'lever');
+
+  /// With a step, the metrics must be targets of the slot.
+  void check(Metrics targets) {
+    if (step == null) return;
+    final o = objectiveOf(targets), l = leverOf(targets);
+    if (targets[o]?.dimension != Dimension.count ||
+        targets[l]?.dimension != step!.dimension)
+      invalid(
+        'progression counts a count target and moves a target measured '
+        'like its step.',
+      );
+  }
+
+  Map<String, Object?> toJson() => {
+    'preset': {'id': id, 'revision': revision},
+    'objective': ?objective,
+    'lever': ?lever,
+    'step': ?step?.toJson(),
+    if (equipmentStep) 'equipmentStep': true,
+    if (equipmentMaximum) 'equipmentMaximum': true,
+    'deload': ?deload,
+  };
 }
 
 final class WorkoutDefinition {

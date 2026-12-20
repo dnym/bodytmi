@@ -1,4 +1,5 @@
 import 'errors.dart';
+import 'numeric_scale.dart';
 import 'quantity.dart';
 
 /// Vector double progression: change every prescribed set together, not just the
@@ -37,6 +38,8 @@ final class DoubleProgressionRule {
     this.deloadAfter,
     this.deloadFactor,
     this.deloads,
+    this.equipmentStep,
+    this.equipmentMaximum,
   );
 
   factory DoubleProgressionRule.fromJson(Object? input) {
@@ -52,7 +55,19 @@ final class DoubleProgressionRule {
       'deloadAfter',
       'deloadPercent',
       'deload',
+      'equipmentStep',
+      'equipmentMaximum',
     });
+    bool marker(String key) {
+      final v = json[key] ?? false;
+      if (v is! bool) invalid('$key must be a boolean.');
+      return v;
+    }
+
+    final equipmentStep = marker('equipmentStep');
+    final equipmentMaximum = marker('equipmentMaximum');
+    if (equipmentMaximum && json['maximumLever'] != null)
+      invalid('equipmentMaximum replaces maximumLever; supply only one.');
     // deload:false never proposes a deload; failures are still counted.
     final deload = json['deload'] ?? true;
     if (deload is! bool) invalid('deload must be a boolean.');
@@ -100,6 +115,8 @@ final class DoubleProgressionRule {
       after,
       Decimal.parse('1') - percent * Decimal.parse('0.01'),
       deload,
+      equipmentStep,
+      equipmentMaximum,
     );
   }
 
@@ -116,11 +133,29 @@ final class DoubleProgressionRule {
   /// False: failed sessions are counted but a deload is never proposed.
   final bool deloads;
 
+  /// True: where the equipment used has known positions (plate totals or
+  /// selector markings), a lever increase moves to its next position and a
+  /// deload to a position at or under the reduced value; [leverStep] is the
+  /// step wherever no such equipment is known.
+  final bool equipmentStep;
+
+  /// True: the highest position of the equipment used bounds the lever.
+  final bool equipmentMaximum;
+
+  bool get usesEquipment => equipmentStep || equipmentMaximum;
+
   DoubleProgressionProposal evaluate({
     required List<Metrics> currentSets,
     required List<Metrics?> results,
     int failedSessions = 0,
+    NumericScale? positions,
   }) {
+    if (positions != null && positions.unit.dimension != leverStep.dimension)
+      invalid('The equipment positions do not measure the lever.');
+    final scale = equipmentStep ? positions : null;
+    final maximum = equipmentMaximum && positions != null
+        ? positions.ticks.last.quantity
+        : maximumLever;
     if (currentSets.isEmpty ||
         results.length != currentSets.length ||
         failedSessions < 0) {
@@ -191,10 +226,7 @@ final class DoubleProgressionRule {
           for (final set in currentSets)
             <String, Quantity>{
               ...set,
-              lever: Quantity(
-                (set[lever]!.value * deloadFactor).toString(),
-                set[lever]!.unit.name,
-              ),
+              lever: _eased(set[lever]!, scale),
               objective: lower,
             },
         ];
@@ -216,8 +248,19 @@ final class DoubleProgressionRule {
     if (results.every((result) => result![objective]!.compareTo(upper) >= 0)) {
       final next = <Metrics>[];
       for (final set in currentSets) {
-        final harder = set[lever]!.add(leverStep);
-        if (maximumLever != null && harder.compareTo(maximumLever!) > 0) {
+        final harder = scale == null
+            ? set[lever]!.add(leverStep)
+            : scale
+                  .resolve(
+                    set[lever]!,
+                    'atLeast',
+                    beyond: set[lever]!,
+                    direction: 'increase',
+                  )
+                  .tick
+                  ?.quantity;
+        if (harder == null ||
+            (maximum != null && harder.compareTo(maximum) > 0)) {
           return proposal(
             'blocked',
             'Lever bound blocks the entire transition.',
@@ -250,4 +293,145 @@ final class DoubleProgressionRule {
       0,
     );
   }
+
+  /// The deloaded lever: reduced by the deload percentage, and on equipment
+  /// with known positions moved to the highest one at or under that (the
+  /// lowest position when none is, as long as it is easier).
+  Quantity _eased(Quantity current, NumericScale? scale) {
+    final reduced = Quantity(
+      (current.value * deloadFactor).toString(),
+      current.unit.name,
+    );
+    if (scale == null) return reduced;
+    return scale
+            .resolve(reduced, 'atMost', beyond: current, direction: 'decrease')
+            .tick
+            ?.quantity ??
+        scale
+            .resolve(reduced, 'atLeast', beyond: current, direction: 'decrease')
+            .tick
+            ?.quantity ??
+        current;
+  }
+}
+
+/// The inputs a double progression has of its own: the count range worked
+/// through before the lever moves. Which metrics it reads, the lever step,
+/// any bound and any deload belong to the exercise that uses it.
+final class DoubleRange {
+  DoubleRange._(this.lower, this.upper);
+
+  factory DoubleRange.fromJson(Object? input) {
+    final json = jsonObject(input, 'double-progression range');
+    checkKeys(json, {'lower', 'upper'});
+    final lower = Quantity.fromJson(json['lower']);
+    final upper = Quantity.fromJson(json['upper']);
+    if (lower.dimension != Dimension.count ||
+        upper.unit != lower.unit ||
+        lower.value.compareTo(Decimal.zero) <= 0 ||
+        lower.compareTo(upper) > 0)
+      invalid(
+        'A double progression is a lower and an upper count in one unit, '
+        'the lower one positive and not above the upper.',
+      );
+    return DoubleRange._(lower, upper);
+  }
+
+  final Quantity lower, upper;
+
+  Map<String, Object?> toJson() => {
+    'lower': lower.toJson(),
+    'upper': upper.toJson(),
+  };
+
+  /// The complete rule an exercise progresses with: this range over
+  /// [objective], moving [lever] by [step].
+  Map<String, Object?> compose({
+    required String objective,
+    required String lever,
+    required Quantity step,
+    bool equipmentStep = false,
+    bool equipmentMaximum = false,
+    DeloadRule? deload,
+  }) {
+    final rule = <String, Object?>{
+      'objective': objective,
+      'lever': lever,
+      'lower': lower.toJson(),
+      'upper': upper.toJson(),
+      'objectiveStep': {'value': '1', 'unit': lower.unit.name},
+      'leverStep': step.toJson(),
+      if (equipmentStep) 'equipmentStep': true,
+      if (equipmentMaximum) 'equipmentMaximum': true,
+      if (deload == null)
+        'deload': false
+      else ...{
+        'deloadAfter': deload.after,
+        'deloadPercent': deload.percent,
+      },
+    };
+    DoubleProgressionRule.fromJson(rule);
+    return rule;
+  }
+}
+
+/// The parts of a double rule an exercise may change without starting a new
+/// track: targets and the failure count keep their meaning across them.
+const doubleRuleSettings = {
+  'leverStep',
+  'maximumLever',
+  'equipmentStep',
+  'equipmentMaximum',
+  'deload',
+  'deloadAfter',
+  'deloadPercent',
+};
+
+/// A named deload: after [after] failed workouts in a row, ease the
+/// progressed lever by [percent] per cent. Reusable across exercises and
+/// never changed once saved; a different deload is another record.
+final class DeloadRule {
+  DeloadRule._(this.id, this.name, this.notes, this.after, this.percent);
+
+  factory DeloadRule.fromJson(Object? input) {
+    final json = jsonObject(input, 'deload');
+    checkKeys(json, {'id', 'name', 'notes', 'after', 'percent'});
+    String? text(String key, int max) {
+      final v = json[key];
+      if (v == null) return null;
+      if (v is! String || v.trim().isEmpty || v.length > max)
+        invalid('Deload $key is nonempty text of at most $max characters.');
+      return v;
+    }
+
+    final after = json['after'];
+    if (after is! int || after < 1 || after > 100)
+      invalid('A deload comes after 1 to 100 failed workouts.');
+    final percent = json['percent'];
+    if (percent is! String) invalid('Deload percent is a decimal string.');
+    final parsed = Decimal.parse(percent);
+    if (parsed.compareTo(Decimal.zero) <= 0 ||
+        parsed.compareTo(Decimal.parse('100')) >= 0)
+      invalid('Deload percent is between 0 and 100.');
+    return DeloadRule._(
+      identifier(json, 'id'),
+      text('name', 200),
+      text('notes', 4000),
+      after,
+      percent,
+    );
+  }
+
+  final String id;
+  final String? name, notes;
+  final int after;
+  final String percent;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': ?name,
+    'notes': ?notes,
+    'after': after,
+    'percent': percent,
+  };
 }

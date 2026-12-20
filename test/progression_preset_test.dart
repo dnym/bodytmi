@@ -14,6 +14,28 @@ Map<String, Object?> _preset({String? name, Map<String, Object?>? rule}) => {
   'rule': ?rule,
 };
 
+/// The complete rule an exercise gets from the preset's range with its own
+/// step and a deload.
+Map<String, Object?> _rule({String step = '2.5'}) =>
+    DoubleRange.fromJson(_preset()['rule']).compose(
+      objective: 'reps',
+      lever: 'mass',
+      step: Quantity(step, 'kg'),
+      deload: DeloadRule.fromJson({'id': 'd', 'after': 3, 'percent': '10'}),
+    );
+
+/// upper-a with its first slot pinning the preset and carrying the step.
+WorkoutDefinition _pinned() {
+  final json = copyJson(
+    jsonObject(example('upper-a')['definition'], 'definition'),
+  );
+  ((json['slots']! as List).first as Map<String, Object?>)['progression'] = {
+    'preset': {'id': 'double-8-12', 'revision': 1},
+    'step': {'value': '2.5', 'unit': 'kg'},
+  };
+  return WorkoutDefinition.fromJson(json);
+}
+
 Future<BodyTmiException> _failure(Object? Function() action) async {
   try {
     await action();
@@ -60,6 +82,36 @@ void progressionPresetTests() {
     rejects(
       () => ProgressionPreset.fromJson(_preset(rule: {'objective': 'reps'})),
     );
+    // A double progression is its range only: no step, bound or deload.
+    rejects(() => ProgressionPreset.fromJson(_preset(rule: _rule())));
+    rejects(
+      () => ProgressionPreset.fromJson(
+        _preset(
+          rule: {
+            'lower': {'value': '12', 'unit': 'rep'},
+            'upper': {'value': '8', 'unit': 'rep'},
+          },
+        ),
+      ),
+    );
+    // The exercise supplies the rest; its settings do not start a new track.
+    DoubleProgressionRule.fromJson(_rule());
+    check(sameTrackRule('double', _rule(), _rule(step: '5')));
+    check(
+      !sameTrackRule('double', _rule(), {
+        ..._rule(),
+        'upper': {'value': '10', 'unit': 'rep'},
+      }),
+    );
+    final deload = DeloadRule.fromJson({
+      'id': 'after-3',
+      'name': 'After 3',
+      'after': 3,
+      'percent': '10',
+    });
+    jsonEqual(DeloadRule.fromJson(deload.toJson()).toJson(), deload.toJson());
+    rejects(() => DeloadRule.fromJson({...deload.toJson(), 'after': 0}));
+    rejects(() => DeloadRule.fromJson({...deload.toJson(), 'percent': '100'}));
     rejects(() => ProgressionPreset.fromJson(_preset(name: ' ')));
     rejects(() => ProgressionPreset.fromJson({..._preset(), 'extra': 1}));
     final first = ProgressionPresetRevision.publish(preset);
@@ -150,7 +202,7 @@ void progressionPresetTests() {
       await _finished(store, 'a', 1);
       final presets = PresetService(store);
       await presets.publish(ProgressionPreset.fromJson(_preset()), 0);
-      final rule = jsonObject(_preset()['rule'], 'rule');
+      final rule = _rule();
       final progression = StoredProgressionService(store);
       // The service re-checks the reference inside its transaction.
       equal(
@@ -171,7 +223,7 @@ void progressionPresetTests() {
             'bench-heavy',
             {
               ...rule,
-              'leverStep': {'value': '5', 'unit': 'kg'},
+              'upper': {'value': '10', 'unit': 'rep'},
             },
             preset: (id: 'double-8-12', revision: 1),
           ),
@@ -262,6 +314,7 @@ void progressionPresetTests() {
       await StoredTrainingService(store).publish(definition(), 0);
       await _finished(store, 'a', 1);
       await _finished(store, 'b', 2);
+      await _finished(store, 'c', 3);
       await store.close();
       Future<({int code, String output, String error})> cmd(
         String action,
@@ -290,8 +343,53 @@ void progressionPresetTests() {
       check(list.output.contains('"double-8-12"'));
       equal((await cmd('preset show', {'presetId': 'missing'})).code, 3);
 
+      // A double preset is only its range: an exercise that does not pin
+      // it with a step cannot be proposed from the preset alone.
+      final bare = await cmd('progression propose', {
+        'sessionId': 'c',
+        'slotId': 'bench-heavy',
+        'preset': {'id': 'double-8-12', 'revision': 1},
+      });
+      equal(bare.code, 2);
+      check(bare.error.contains('only its range'), bare.error);
+      final pinned = await cmd('store publish', {
+        'definition': _pinned().toJson(),
+        'expectedRevision': 1,
+      });
+      check(pinned.code == 0, pinned.error);
+      Future<Map<String, Object?>> sent(
+        String action,
+        Map<String, Object?> input,
+      ) async {
+        final result = await cmd(action, input);
+        check(result.code == 0, result.error);
+        return jsonObject(
+          jsonObject(jsonDecode(result.output), 'r')['data'],
+          'data',
+        );
+      }
+
+      var session = await sent('store start', {
+        'id': 'a2',
+        'templateId': 'upper-a',
+        'revision': 2,
+        'startedAt': '2026-10-04T12:00:00Z',
+      });
+      for (final set in jsonList(session, 'sets')) {
+        session = await sent('store complete', {
+          'id': 'a2',
+          'expectedVersion': session['contentVersion'],
+          'setId': (set! as Map)['id'],
+          'acceptSuggested': true,
+        });
+      }
+      await sent('store finish', {
+        'id': 'a2',
+        'expectedVersion': session['contentVersion'],
+        'finishedAt': '2026-10-04T13:00:00Z',
+      });
       final viaPreset = await cmd('progression propose', {
-        'sessionId': 'a',
+        'sessionId': 'a2',
         'slotId': 'bench-heavy',
         'preset': {'id': 'double-8-12', 'revision': 1},
       });
@@ -303,7 +401,7 @@ void progressionPresetTests() {
       jsonEqual(data['preset'], {'id': 'double-8-12', 'revision': 1});
       // The reference is persisted on the decision, not only echoed.
       final shown = await cmd('progression show', {
-        'sessionId': 'a',
+        'sessionId': 'a2',
         'slotId': 'bench-heavy',
       });
       check(shown.code == 0, shown.error);
@@ -318,8 +416,9 @@ void progressionPresetTests() {
       final inline = await cmd('progression propose', {
         'sessionId': 'b',
         'slotId': 'bench-heavy',
-        'rule': _preset()['rule'],
+        'rule': _rule(),
       });
+      check(inline.code == 0, inline.error);
       final inlineData = jsonObject(
         jsonObject(jsonDecode(inline.output), 'r')['data'],
         'data',

@@ -53,6 +53,7 @@ export 'src/diary_service.dart';
 export 'src/water_service.dart';
 export 'src/assistant_draft_service.dart';
 export 'src/assistant_service.dart';
+export 'src/deload_service.dart';
 export 'src/energy_calibration.dart';
 export 'src/reference_service.dart';
 export 'src/domain_stats.dart';

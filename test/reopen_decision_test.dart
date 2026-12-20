@@ -5,10 +5,8 @@ import 'package:bodytmi_storage/bodytmi_storage.dart';
 import 'fixtures.dart';
 import 'support.dart';
 
-Map<String, Object?> get _rule => jsonObject(
-  jsonObject(example('progression-preset')['preset'], 'preset')['rule'],
-  'rule',
-);
+Map<String, Object?> get _rule =>
+    jsonObject(example('double-progression')['rule'], 'rule');
 
 Future<String> _code(Future<Object?> Function() action) async {
   try {

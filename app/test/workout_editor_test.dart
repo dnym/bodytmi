@@ -316,6 +316,7 @@ void main() {
       await settle();
       expect(find.text('Redigera pass'), findsOneWidget);
       expect(tester.takeException(), isNull);
+      await waitFor(tester, find.text('1'));
       await tester.tap(find.text('1').first);
       await settle();
       expect(find.text('Duplicera'), findsOneWidget);
