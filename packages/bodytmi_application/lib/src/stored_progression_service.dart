@@ -466,22 +466,29 @@ final class StoredProgressionService {
           'not_found',
           'Progression preset revision not found.',
         ));
-    if (preset.ruleType == 'ordinal')
-      return (ruleType: preset.ruleType, rule: preset.rule, preset: reference);
-    if (slot == null ||
-        own == null ||
-        own.id != reference.id ||
-        (own.step == null && own.steps == null))
+    // A ladder named for an exercise that does not pin it: no deload.
+    if (preset.ruleType == 'ordinal' &&
+        (slot == null || own == null || own.id != reference.id))
+      return (
+        ruleType: 'ordinal',
+        rule: composeOrdinalRule(preset.rule),
+        preset: reference,
+      );
+    if (preset.ruleType != 'ordinal' &&
+        (slot == null ||
+            own == null ||
+            own.id != reference.id ||
+            (own.step == null && own.steps == null)))
       invalid(
         'A ${preset.ruleType} progression preset holds only its '
         '${preset.ruleType == 'double' ? 'range' : 'rule without steps'}; '
         'the step comes from progression on the exercise that pins it, or '
         'supply a complete rule.',
       );
-    final deload = own.deload == null
+    final deload = own!.deload == null
         ? null
         : await DeloadService(repository).deload(own.deload!);
-    final composed = slotRule(slot, preset, deload);
+    final composed = slotRule(slot!, preset, deload);
     return (
       ruleType: composed.ruleType,
       rule: composed.rule,

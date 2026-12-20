@@ -1156,6 +1156,15 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   bool get _ownDeload =>
       at(widget.data.presets[preset], ['preset', 'rule', 'stages']) == null;
 
+  /// A level ladder takes only a deload, when it names a level to go back
+  /// to.
+  bool get _ladderDeload =>
+      _ruleType == 'ordinal' &&
+      at(widget.data.presets[preset], ['preset', 'rule', 'deloadLevel']) !=
+          null;
+
+  bool get _deloadHere => (_double && _ownDeload) || _ladderDeload;
+
   Future<void> _loadSteps() async {
     final wanted = _double ? equipment : null;
     if (wanted == _stepsFor) return;
@@ -1440,6 +1449,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         if (equipment != null && equipmentMaximum) 'equipmentMaximum': true,
         if (_ownDeload) 'deload': ?deload,
       });
+    } else if (row != null && _ruleType == 'ordinal') {
+      if (_ladderDeload && deload != null) progress['deload'] = deload;
     } else if (row != null && existing?.preset?.id == preset) {
       // Steps this sheet does not edit (other levers) stay as they are.
       progress.addAll(existing!.progress);
@@ -1761,55 +1772,56 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               onChanged: (v) => setState(() => equipmentMaximum = v ?? false),
             ),
           ],
-          if (_ownDeload) const SizedBox(height: 10),
-          if (_ownDeload)
-            DropdownButtonFormField<String?>(
-              isExpanded: true,
-              key: ValueKey('deload/$deload'),
-              initialValue: deload,
-              decoration: InputDecoration(
-                labelText: s.deloadField,
-                border: const OutlineInputBorder(),
-              ),
-              items: [
-                DropdownMenuItem(value: null, child: Text(s.noDeload)),
-                for (final d in {
-                  ...widget.data.deloads,
-                  // One archived since stays shown while it is the choice.
-                  if (deload != null &&
-                      !widget.data.deloads.containsKey(deload))
-                    deload!: <String, Object?>{'id': deload},
-                }.entries)
-                  DropdownMenuItem(
-                    value: d.key,
-                    child: Text(
-                      '${d.value['name'] ?? (d.value['after'] == null ? prettyId(d.key) : s.deloadName('${d.value['after']}', '${d.value['percent']}'))}',
-                    ),
-                  ),
-              ],
-              onChanged: (v) => setState(() => deload = v),
-            ),
-          if (_ownDeload)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                key: const ValueKey('new-deload'),
-                onPressed: () async {
-                  final saved = await newDeload(
-                    context,
-                    taken: widget.data.deloads.keys.toSet(),
-                  );
-                  if (saved == null) return;
-                  setState(() {
-                    widget.data.deloads['${saved['id']}'] = saved;
-                    deload = '${saved['id']}';
-                  });
-                },
-                icon: const Icon(Icons.add),
-                label: Text(s.newDeloadEllipsis),
-              ),
-            ),
         ],
+        if (_deloadHere) const SizedBox(height: 10),
+        if (_deloadHere)
+          DropdownButtonFormField<String?>(
+            isExpanded: true,
+            key: ValueKey('deload/$deload'),
+            initialValue: deload,
+            decoration: InputDecoration(
+              labelText: s.deloadField,
+              helperText: _ruleType == 'ordinal' ? s.ladderDeloadHelp : null,
+              helperMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.noDeload)),
+              for (final d in {
+                ...widget.data.deloads,
+                // One archived since stays shown while it is the choice.
+                if (deload != null && !widget.data.deloads.containsKey(deload))
+                  deload!: <String, Object?>{'id': deload},
+              }.entries)
+                DropdownMenuItem(
+                  value: d.key,
+                  child: Text(
+                    '${d.value['name'] ?? (d.value['after'] == null ? prettyId(d.key) : s.deloadName('${d.value['after']}', '${d.value['percent']}'))}',
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() => deload = v),
+          ),
+        if (_deloadHere)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const ValueKey('new-deload'),
+              onPressed: () async {
+                final saved = await newDeload(
+                  context,
+                  taken: widget.data.deloads.keys.toSet(),
+                );
+                if (saved == null) return;
+                setState(() {
+                  widget.data.deloads['${saved['id']}'] = saved;
+                  deload = '${saved['id']}';
+                });
+              },
+              icon: const Icon(Icons.add),
+              label: Text(s.newDeloadEllipsis),
+            ),
+          ),
         if (kind == TargetKind.repsWeight)
           Align(
             alignment: Alignment.centerLeft,

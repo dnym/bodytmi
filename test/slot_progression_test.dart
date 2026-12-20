@@ -662,6 +662,142 @@ void slotProgressionTests() {
     },
   );
 
+  test('a level ladder takes only its deload from the exercise', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-slotord-');
+    final db = '${dir.path}/db.sqlite';
+    Future<Object?> run(String command, Map<String, Object?> fields) async =>
+        (await executeCommand(command, {
+          'schemaVersion': 1,
+          'database': db,
+          ...fields,
+        }))['data'];
+    try {
+      final full = jsonObject(example('ordinal-practice')['rule'], 'rule');
+      final ladder = {...full}..remove('deloadAfter');
+      Map<String, Object?> preset(Map<String, Object?> rule) => {
+        'preset': {'id': 'bands', 'ruleType': 'ordinal', 'rule': rule},
+        'expectedRevision': 0,
+      };
+      // How many failures bring a deload is not the ladder's to say.
+      try {
+        await run('preset publish', preset(full));
+        throw StateError('an ordinal preset with deloadAfter was accepted');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+      await run('preset publish', preset(ladder));
+      await run('deload save', {
+        'deload': {'id': 'two-fails', 'after': 2, 'percent': '10'},
+      });
+      Map<String, Object?> workout(Map<String, Object?> settings) {
+        final d = copyJson(
+          jsonObject(example('ordinal-practice')['definition'], 'definition'),
+        );
+        ((d['slots']! as List).single
+            as Map<String, Object?>)['progression'] = {
+          'preset': {'id': 'bands', 'revision': 1},
+          ...settings,
+        };
+        return d;
+      }
+
+      // A ladder has no step to take from the exercise.
+      try {
+        await run('store publish', {
+          'definition': workout({'step': _q('2.5', 'kg')}),
+          'expectedRevision': 0,
+        });
+        throw StateError('a step on a ladder was accepted');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+      await run('store publish', {
+        'definition': workout({'deload': 'two-fails'}),
+        'expectedRevision': 0,
+      });
+      var day = 0;
+      Future<Map<String, Object?>> done(
+        String id,
+        int revision,
+        int reps,
+      ) async {
+        day++;
+        final date = '2026-10-${'$day'.padLeft(2, '0')}';
+        var session =
+            await run('store start', {
+                  'id': id,
+                  'templateId': 'ordinal-practice',
+                  'revision': revision,
+                  'startedAt': '${date}T12:00:00Z',
+                })
+                as Map<String, Object?>;
+        for (final set
+            in (session['sets']! as List).cast<Map<String, Object?>>()) {
+          session =
+              await run('store complete', {
+                    'id': id,
+                    'expectedVersion': session['contentVersion'],
+                    'setId': set['id'],
+                    if (set['role'] == 'work')
+                      'actuals': {
+                        'mass': at(set, ['suggested', 'mass']),
+                        'reps': _q('$reps', 'rep'),
+                      }
+                    else
+                      'acceptSuggested': true,
+                  })
+                  as Map<String, Object?>;
+        }
+        await run('store finish', {
+          'id': id,
+          'expectedVersion': session['contentVersion'],
+          'finishedAt': '${date}T13:00:00Z',
+        });
+        final d =
+            await run('progression propose', {'sessionId': id, 'slotId': 'row'})
+                as Map<String, Object?>;
+        await run('progression accept', {
+          'sessionId': id,
+          'slotId': 'row',
+          'expectedVersion': d['version'],
+          'acceptedAt': '${date}T14:00:00Z',
+        });
+        return d;
+      }
+
+      String next(Map<String, Object?> d) =>
+          '${at((at(d, ['proposal', 'nextSets'])! as List).first, ['mass', 'value'])}';
+      var d = await done('s1', 1, 8);
+      equal(at(d, ['rule', 'deloadAfter']), 2);
+      equal(at(d, ['rule', 'deloadLevel']), 'band-a');
+      equal(at(d, ['preset', 'id']), 'bands');
+      equal(next(d), '22.5');
+      // Two failed workouts in a row: back to the level the ladder names.
+      d = await done('s2', 1, 3);
+      equal(at(d, ['proposal', 'outcome']), 'failed');
+      d = await done('s3', 1, 3);
+      equal(at(d, ['proposal', 'outcome']), 'deload');
+      equal(next(d), '20');
+      // Without a deload on the exercise nothing is ever reduced, and
+      // taking it away needs no reconciliation.
+      await run('store publish', {
+        'definition': workout({}),
+        'expectedRevision': 1,
+      });
+      d = await done('s4', 2, 8);
+      equal(next(d), '22.5');
+      check(!(d['rule']! as Map).containsKey('deloadLevel'), 'no deload');
+      for (final id in ['s5', 's6', 's7']) {
+        d = await done(id, 2, 3);
+        equal(at(d, ['proposal', 'outcome']), 'failed');
+        equal(next(d), '22.5');
+      }
+      await run('archive export', {'destination': '${dir.path}/out.json'});
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('a shared program brings its deloads along', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-sharedeload-');
     final theirs = await TrainingStore.open('${dir.path}/a.sqlite');

@@ -1,6 +1,6 @@
 DART ?= dart
 
-.PHONY: check format test analyze build simulate flutter-check android-check app-check release-apk demo-profile
+.PHONY: check check-fast format test analyze build simulate flutter-check android-check app-check release-apk demo-profile
 check: analyze test
 	$(DART) --suppress-analytics format --output=none --set-exit-if-changed bin lib packages test
 
@@ -12,6 +12,12 @@ analyze:
 
 test:
 	$(DART) --suppress-analytics test test/all_tests.dart
+
+# The same checks with the tests split over SHARDS parallel processes.
+SHARDS ?= 16
+check-fast: analyze
+	$(DART) --suppress-analytics format --output=none --set-exit-if-changed bin lib packages test
+	sh tool/test_shards.sh $(SHARDS)
 
 # Twelve-week usage simulation against the native CLI (about 8 minutes).
 # Writes build/simulation/journal.md, observations.md and calls.ndjson.
@@ -49,7 +55,8 @@ app-check:
 	cmp data/exercises/openexercisedb.json.gz app/assets/exercise-dataset.bin
 	cd app && $(FLUTTER) --suppress-analytics pub get
 	cd app && $(FLUTTER) --suppress-analytics analyze --fatal-infos
-	cd app && $(FLUTTER) --suppress-analytics test
+	# A failed step can leave a widget test waiting; give up after two minutes.
+	cd app && $(FLUTTER) --suppress-analytics test --timeout 120s
 
 # Signed release APK for direct installation (no Google Play). Needs
 # app/android/key.properties (see app/android/app/build.gradle.kts) and

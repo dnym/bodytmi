@@ -78,9 +78,9 @@ void muscleSetsTests() {
       equal(groups['triceps'], '1.5');
       equal(groups['shoulders'], '1.5');
       equal(groups['calves'], '0');
-      Map group(String id) => (data['groups']! as List).cast<Map>().firstWhere(
-        (g) => g['id'] == id,
-      );
+      Map<String, Object?> group(String id) => (data['groups']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((g) => g['id'] == id);
       // One week: sets per week equal the sets; under 5 is the lowest band.
       equal(group('chest')['setsPerWeek'], '3.0');
       equal(group('chest')['band'], 'under5');

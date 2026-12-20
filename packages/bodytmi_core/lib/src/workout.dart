@@ -237,10 +237,16 @@ final class SlotProgression {
       marker('equipmentMaximum'),
       j['deload'] == null ? null : identifier(j, 'deload'),
     );
-    if (step == null && steps == null && result.hasSettings)
+    // A deload may stand alone (a level ladder takes nothing else).
+    if (step == null &&
+        steps == null &&
+        (result.objective != null ||
+            result.lever != null ||
+            result.equipmentStep ||
+            result.equipmentMaximum))
       invalid(
-        'progression.objective, lever, equipmentStep, equipmentMaximum and '
-        'deload need progression.step.',
+        'progression.objective, lever, equipmentStep and equipmentMaximum '
+        'need progression.step.',
       );
     return result;
   }

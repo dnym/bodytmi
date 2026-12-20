@@ -1852,6 +1852,7 @@ abstract class S {
   String ruleRange(String low, String high);
   String get rangeNote;
   String progressionStepNote(String step);
+  String get ladderDeloadHelp;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

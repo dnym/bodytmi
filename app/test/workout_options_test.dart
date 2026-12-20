@@ -578,6 +578,32 @@ void main() {
           },
         },
       };
+      await profile.write<Object?>('preset publish', {
+        'preset': {
+          'id': 'ladder',
+          'name': 'Ladder',
+          'ruleType': 'ordinal',
+          'rule': {
+            'metric': 'reps',
+            'performance': {
+              'direction': 'higher',
+              'failureLimit': reps('2'),
+              'advancementLimit': reps('3'),
+            },
+            'levels': [
+              for (final (id, kg) in [('light', '70'), ('heavy', '75')])
+                {
+                  'id': id,
+                  'targets': {
+                    'mass': {'value': kg, 'unit': 'kg'},
+                  },
+                },
+            ],
+            'deloadLevel': 'light',
+          },
+        },
+        'expectedRevision': 0,
+      });
       for (final (id, name, staged) in [
         ('all-threes', 'Every set at 3 reps', false),
         ('staged-threes', 'Staged threes', true),
@@ -617,6 +643,11 @@ void main() {
         await settle(tester);
       }
 
+      // A level ladder takes only a deload, back to the level it names.
+      await choose('Ladder');
+      expect(find.byKey(const ValueKey('progression-step')), findsNothing);
+      expect(find.byKey(const ValueKey('new-deload')), findsOneWidget);
+      expect(find.textContaining('On a level ladder'), findsOneWidget);
       // A staged scheme keeps what follows its last stage: no deload here.
       await choose('Staged threes');
       expect(find.byKey(const ValueKey('progression-step')), findsOneWidget);

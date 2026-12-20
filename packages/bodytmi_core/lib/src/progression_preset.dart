@@ -30,10 +30,54 @@ void validatePresetRulePayload(String ruleType, Map<String, Object?> rule) {
     DoubleRange.fromJson(rule);
   } else if (ruleType == 'threshold') {
     validateThresholdPreset(rule);
+  } else if (ruleType == 'ordinal') {
+    validateOrdinalPreset(rule);
   } else {
-    validateProgressionRulePayload(ruleType, rule);
+    invalid('Unknown stored progression rule type.');
   }
 }
+
+/// An ordinal preset is its ladder: the levels, what moves between them
+/// and, with `deloadLevel`, where a deload lands. Whether there is a deload
+/// and after how many failed workouts is the exercise's.
+void validateOrdinalPreset(Map<String, Object?> rule) {
+  if (jsonObject(rule, 'rule').containsKey('deloadAfter'))
+    invalid(
+      'An ordinal preset holds no deloadAfter: the deload belongs to the '
+      'exercise.',
+    );
+  OrdinalRule.fromJson(rule);
+}
+
+/// The complete ordinal rule an exercise progresses with: the ladder, and
+/// with [deload] a return to its `deloadLevel` after that many failed
+/// workouts (the percentage of the deload has no meaning on a ladder).
+/// Without one, failures are counted and nothing is ever reduced.
+Map<String, Object?> composeOrdinalRule(
+  Map<String, Object?> preset, {
+  DeloadRule? deload,
+}) {
+  validateOrdinalPreset(preset);
+  if (deload != null && !preset.containsKey('deloadLevel'))
+    invalid(
+      'This ordinal progression names no level to return to; the exercise '
+      'names no deload.',
+    );
+  final rule = <String, Object?>{
+    for (final e in preset.entries)
+      if (deload != null || e.key != 'deloadLevel') e.key: e.value,
+    if (deload != null) 'deloadAfter': deload.after,
+  };
+  OrdinalRule.fromJson(rule);
+  return rule;
+}
+
+/// What makes two ordinal rules the same track: the ladder, whatever the
+/// exercise's deload.
+Map<String, Object?> ordinalIdentity(Map<String, Object?> rule) => {
+  for (final e in rule.entries)
+    if (e.key != 'deloadAfter' && e.key != 'deloadLevel') e.key: e.value,
+};
 
 /// What the exercise, not the rule, gives a threshold progression: how far
 /// each lever moves, what bounds it and whether the equipment used decides.

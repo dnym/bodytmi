@@ -13,6 +13,9 @@ Future<String> cliExecutable() => _cliExecutable;
 Future<String> _compileCli() =>
     compileNative('bin/bodytmi.dart', '.dart_tool/test_cli');
 Future<String> compileNative(String target, String output) async {
+  // Parallel shards (make check-fast) each build into their own directory.
+  final shard = Platform.environment['BODYTMI_TEST_SHARD'];
+  if (shard != null) output = '$output-shard-$shard';
   final result = await Process.run(Platform.resolvedExecutable, [
     '--suppress-analytics',
     'build',

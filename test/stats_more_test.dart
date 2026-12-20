@@ -129,9 +129,11 @@ void statsMoreTests() {
       check(
         ((periods[2]['relations']! as Map)['unknown']! as List).contains(key),
       );
-      final row = (nordic['references']! as List).cast<Map>().singleWhere(
-        (r) => r['nutrient'] == 'protein' && r['kind'] == 'riPerKg',
-      );
+      final row = (nordic['references']! as List)
+          .cast<Map<String, Object?>>()
+          .singleWhere(
+            (r) => r['nutrient'] == 'protein' && r['kind'] == 'riPerKg',
+          );
       // (3·100 + 2·40) / 5 = 76 g over the whole range.
       equal((row['intake']! as Map)['value'], '76');
       equal(row['relation'], 'meets');

@@ -463,7 +463,13 @@ bool presetGivesRule(
       return false;
     }
   }
-  if (ruleType != 'double') return canonicalJson(preset) == canonicalJson(rule);
+  if (ruleType == 'ordinal') {
+    // The ladder, and a deload only to the level the preset names.
+    return canonicalJson(ordinalIdentity(preset)) ==
+            canonicalJson(ordinalIdentity(rule)) &&
+        (!rule.containsKey('deloadLevel') ||
+            rule['deloadLevel'] == preset['deloadLevel']);
+  }
   final range = DoubleRange.fromJson(preset);
   final frozen = DoubleProgressionRule.fromJson(rule);
   return frozen.lower.compareTo(range.lower) == 0 &&
@@ -482,7 +488,9 @@ bool sameTrackRule(
   if (ruleType == 'threshold')
     return canonicalJson(thresholdIdentity(before)) ==
         canonicalJson(thresholdIdentity(rule));
-  if (ruleType != 'double') return canonicalJson(before) == canonicalJson(rule);
+  if (ruleType == 'ordinal')
+    return canonicalJson(ordinalIdentity(before)) ==
+        canonicalJson(ordinalIdentity(rule));
   Map<String, Object?> identity(Map<String, Object?> r) => {
     for (final e in r.entries)
       if (!doubleRuleSettings.contains(e.key)) e.key: e.value,
@@ -499,21 +507,29 @@ bool sameTrackRule(
   DeloadRule? deload,
 ) {
   final p = slot.progression!;
+  if ((p.deload == null) != (deload == null) || deload?.id != p.deload)
+    invalid('Slot ${slot.id}: the deload does not match the one named.');
   if (preset.ruleType == 'ordinal') {
-    if (p.hasSettings)
+    if (p.step != null ||
+        p.steps != null ||
+        p.objective != null ||
+        p.lever != null ||
+        p.equipmentStep ||
+        p.equipmentMaximum)
       invalid(
-        'Slot ${slot.id}: an ordinal progression takes no step, equipment '
-        'use or deload from the exercise.',
+        'Slot ${slot.id}: an ordinal progression takes only a deload from '
+        'the exercise.',
       );
-    return (ruleType: preset.ruleType, rule: preset.rule);
+    return (
+      ruleType: 'ordinal',
+      rule: composeOrdinalRule(preset.rule, deload: deload),
+    );
   }
   if (p.step == null && p.steps == null)
     invalid(
       'Slot ${slot.id}: a ${preset.ruleType} progression needs '
       'progression.step on the exercise.',
     );
-  if ((p.deload == null) != (deload == null) || deload?.id != p.deload)
-    invalid('Slot ${slot.id}: the deload does not match the one named.');
   if (preset.ruleType == 'threshold') {
     if (p.objective != null)
       invalid('Slot ${slot.id}: a threshold progression names no objective.');
@@ -575,8 +591,8 @@ void validateSlotPresets(
       final deload = p.deload == null ? null : saved?[p.deload];
       if (p.deload != null && saved != null && deload == null)
         missing('Slot ${slot.id} names unknown deload ${p.deload}.');
-      if (preset.ruleType != 'ordinal' && p.deload != null && saved == null) {
-        if (p.step == null && p.steps == null)
+      if (p.deload != null && saved == null) {
+        if (preset.ruleType != 'ordinal' && p.step == null && p.steps == null)
           invalid(
             'Slot ${slot.id}: a ${preset.ruleType} progression needs '
             'progression.step on the exercise.',

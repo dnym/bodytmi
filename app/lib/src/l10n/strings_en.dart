@@ -2861,4 +2861,7 @@ final class StringsEn extends S {
       'Double progression: each workout, one more rep on every set. When every set reaches the top of the range, the weight goes up and reps start again at the bottom. How much the weight goes up, and any deload, is set on each exercise.';
   @override
   String progressionStepNote(String step) => '+$step';
+  @override
+  String get ladderDeloadHelp =>
+      'On a level ladder a deload goes back to the level the rule names; the percentage is not used.';
 }

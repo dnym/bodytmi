@@ -2947,4 +2947,7 @@ final class StringsSv extends S {
       'Dubbel progression: varje pass en rep till på varje set. När alla set når toppen av intervallet ökar vikten och repsen börjar om längst ned. Hur mycket vikten ökar, och eventuell avlastning, ställs in på varje övning.';
   @override
   String progressionStepNote(String step) => '+$step';
+  @override
+  String get ladderDeloadHelp =>
+      'På en nivåstege går en avlastning tillbaka till nivån som regeln anger; procentsatsen används inte.';
 }
