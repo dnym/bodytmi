@@ -122,6 +122,8 @@ void main() {
       await settle();
       await tester.tap(find.byTooltip('Done as planned').first);
       await settle();
+      await tester.tap(find.text('Log set'));
+      await settle();
       await tester.tap(find.byTooltip('More options'));
       await settle();
       await tester.tap(find.text('Discard workout'));

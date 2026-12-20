@@ -244,6 +244,10 @@ void main() {
       expect(find.text('11 set kvar'), findsOneWidget);
       await tester.tap(find.byTooltip('Klart som planerat').first);
       await settle(tester);
+      // A set on a rep range asks how many reps it was.
+      expect(tester.takeException(), isNull, reason: 'in the set sheet');
+      await tester.tap(find.text('Logga set'));
+      await settle(tester);
       expect(find.text('av 2:00'), findsOneWidget);
       expect(find.text('Hoppa över'), findsOneWidget);
 

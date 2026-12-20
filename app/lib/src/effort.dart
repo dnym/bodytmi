@@ -57,9 +57,13 @@ final class EffortTargetField extends StatelessWidget {
     super.key,
     required this.value,
     required this.onChanged,
+    this.plain = false,
   });
   final String? value;
   final ValueChanged<String?> onChanged;
+
+  /// Without the explanation under it (a second one on the same sheet).
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -71,7 +75,7 @@ final class EffortTargetField extends StatelessWidget {
         initialValue: value,
         decoration: InputDecoration(
           labelText: s.targetEffort,
-          helperText: s.targetEffortHelp,
+          helperText: plain ? null : s.targetEffortHelp,
           helperMaxLines: 3,
           border: const OutlineInputBorder(),
         ),

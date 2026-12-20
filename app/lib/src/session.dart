@@ -151,6 +151,7 @@ final class _SessionScreenState extends State<SessionScreen>
 
   Future<void> _loadTops() async {
     final found = <String, int>{};
+    final reps = <String, int>{};
     for (final slot in (definition['slots'] as List?) ?? const []) {
       final pin = at(slot, ['progression', 'preset']);
       if (pin is! Map) continue;
@@ -160,6 +161,13 @@ final class _SessionScreenState extends State<SessionScreen>
           'revision': pin['revision'],
         });
         if (at(row, ['preset', 'ruleType']) != 'double') continue;
+        if (at(row, ['preset', 'rule', 'upper', 'unit']) == 'rep') {
+          final top = int.tryParse(
+            '${at(row, ['preset', 'rule', 'upper', 'value'])}',
+          );
+          if (top != null) reps['${(slot as Map)['id']}'] = top;
+          continue;
+        }
         final seconds = switch (at(row, ['preset', 'rule', 'upper', 'unit'])) {
           'ms' => 0.001,
           's' => 1,
@@ -176,7 +184,35 @@ final class _SessionScreenState extends State<SessionScreen>
         continue; // no cue for this exercise
       }
     }
-    if (mounted) setState(() => _tops = found);
+    if (mounted) {
+      setState(() {
+        _tops = found;
+        _repTops = reps;
+      });
+    }
+  }
+
+  /// The top of each exercise's rep range, where a range rule moves it.
+  Map<String, int> _repTops = const {};
+
+  /// The reps a planned set may land on, lowest to highest: its own rep
+  /// range, or for a work set on a range rule today's target up to the top
+  /// of the range. Null when the set has one number to hit.
+  (int, int)? _repRange(Map<String, Object?> set) {
+    final reps = (set['objectives'] as Map?)?['reps'];
+    if (reps is Map && reps['mode'] == 'range') {
+      final lo = double.tryParse('${at(reps, ['minimum', 'value'])}');
+      final hi = double.tryParse('${at(reps, ['maximum', 'value'])}');
+      return lo == null || hi == null ? null : (lo.round(), hi.round());
+    }
+    if (reps != null || (set['role'] ?? 'work') != 'work') return null;
+    final top = _repTops['${set['slot']}'];
+    final target = double.tryParse(
+      '${at(set, ['suggested', 'reps', 'value'])}',
+    );
+    return top == null || target == null || target >= top
+        ? null
+        : (target.round(), top);
   }
 
   /// The top of the range for the set on the clock, if it has one.
@@ -650,14 +686,21 @@ final class _SessionScreenState extends State<SessionScreen>
                       label: _setLabel(set),
                       current: identical(set, current),
                       fmt: f,
+                      range: _repRange(set),
                       onDone: busy || set['status'] != 'planned'
                           ? null
+                          // A set with a range of reps asks how many.
+                          : _repRange(set) != null
+                          ? () => _openSet(set, slotId)
                           : () => _logSet(set, const {'acceptSuggested': true}),
                       onTap: busy ? null : () => _openSet(set, slotId),
                       note: _withAim(
                         f,
                         set,
                         _setNote(f, set, current: identical(set, current)),
+                        above: sets.indexOf(set) == 0
+                            ? null
+                            : sets[sets.indexOf(set) - 1],
                       ),
                     ),
                 ],
@@ -719,6 +762,7 @@ final class _SessionScreenState extends State<SessionScreen>
         label: S.of(context).setOf(_slotTitle(slotId), _setLabel(set)),
         slot: _slot(slotId),
         target: _targetRpe[set['id']],
+        reps: set['status'] == 'planned' ? _repRange(set) : null,
         plates:
             set['status'] == 'completed' &&
             instance?.snapshot['loading'] != null,
@@ -851,9 +895,22 @@ final class _SessionScreenState extends State<SessionScreen>
 
   /// A planned set's note with its target effort first ("Aim for RPE 8 ·
   /// 2 RIR").
-  String? _withAim(Fmt f, Map<String, Object?> set, String? note) {
+  ///
+  /// Said once for a run of sets with the same aim: not under a set whose
+  /// planned set [above] already says it.
+  String? _withAim(
+    Fmt f,
+    Map<String, Object?> set,
+    String? note, {
+    Map<String, Object?>? above,
+  }) {
     final target = set['status'] == 'planned' ? _targetRpe[set['id']] : null;
     if (target == null) return note;
+    if (above != null &&
+        above['status'] == 'planned' &&
+        _targetRpe[above['id']] == target) {
+      return note;
+    }
     final aim = f.s.aimFor(effortLabel(f.s, target));
     return note == null ? aim : '$aim · $note';
   }
@@ -1243,7 +1300,11 @@ final class _SetRow extends StatelessWidget {
     required this.onDone,
     required this.onTap,
     this.note,
+    this.range,
   });
+
+  /// The reps the set may land on, when more than one number.
+  final (int, int)? range;
   final Map<String, Object?> set;
   final String label;
   final bool current;
@@ -1279,7 +1340,7 @@ final class _SetRow extends StatelessWidget {
                 SizedBox(width: 36, child: Text(label, style: style)),
                 Expanded(
                   child: Text(
-                    plannedText(fmt, set),
+                    plannedText(fmt, set, range: range),
                     style: style.copyWith(color: c.muted),
                   ),
                 ),
@@ -1332,8 +1393,18 @@ final class _SetRow extends StatelessWidget {
 /// `72.5 kg × 3`, or each metric in entered units.
 /// A planned set's targets, with as-many-as-possible reps as "AMRAP" or,
 /// with a minimum, "6+".
-String plannedText(Fmt f, Map<String, Object?> set) {
+String plannedText(Fmt f, Map<String, Object?> set, {(int, int)? range}) {
   final reps = (set['objectives'] as Map?)?['reps'] as Map?;
+  // A work set on a range rule: today's target up to the top of the range.
+  if (range != null &&
+      set['status'] == 'planned' &&
+      (set['suggested'] as Map?)?['reps'] != null) {
+    return metricsText(
+      f,
+      set['suggested'],
+      repsText: '${range.$1}–${range.$2}',
+    );
+  }
   // A rep range shows as the range, not as the one number suggested.
   if (reps?['mode'] == 'range' && (set['suggested'] as Map?)?['reps'] != null) {
     return metricsText(
@@ -1405,7 +1476,11 @@ final class _SetSheet extends StatefulWidget {
     this.missingPlates = false,
     this.omit = const {},
     this.target,
+    this.reps,
   });
+
+  /// The reps the set may land on (lowest, highest), offered as buttons.
+  final (int, int)? reps;
 
   /// The set's target effort (RPE), else null.
   final String? target;
@@ -1526,7 +1601,7 @@ final class _SetSheetState extends State<_SetSheet> {
           const SizedBox(height: 12),
           if (fields.isEmpty)
             Muted(review ? s.measuredTimeRecorded : s.noNumericMetrics),
-          for (final MapEntry(key: metric, value: field) in fields.entries)
+          for (final MapEntry(key: metric, value: field) in fields.entries) ...[
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: TextField(
@@ -1541,6 +1616,26 @@ final class _SetSheetState extends State<_SetSheet> {
                 ),
               ),
             ),
+            // A range of reps: one tap says how many it was.
+            if (metric == 'reps')
+              if (widget.reps case (final lo, final hi) when hi - lo <= 12)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Wrap(
+                    spacing: 6,
+                    children: [
+                      for (var n = lo; n <= hi; n++)
+                        ChoiceChip(
+                          key: ValueKey('reps-$n'),
+                          label: Text('$n'),
+                          selected: field.text.text.trim() == '$n',
+                          onSelected: (_) =>
+                              setState(() => field.text.text = '$n'),
+                        ),
+                    ],
+                  ),
+                ),
+          ],
           if (fields.isNotEmpty || review) ...[
             Text(
               widget.target == null
@@ -1592,10 +1687,13 @@ final class _SetSheetState extends State<_SetSheet> {
             ),
           Row(
             children: [
+              // A long label gives way to the action beside it.
               if (planned)
-                TextButton(
-                  onPressed: () => Navigator.pop(context, _Skip()),
-                  child: Text(s.skipSet),
+                Flexible(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(context, _Skip()),
+                    child: Text(s.skipSet, overflow: TextOverflow.ellipsis),
+                  ),
                 ),
               const Spacer(),
               FilledButton(

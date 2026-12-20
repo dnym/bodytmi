@@ -66,6 +66,9 @@ void main() {
       // Log set 1, then record its plates (prefilled from the plan).
       await tester.tap(find.byTooltip('Done as planned').first);
       await settle();
+      // A set on a rep range asks how many reps it was.
+      await tester.tap(find.text('Log set'));
+      await settle();
       await tester.tap(find.text('1').first);
       await waitFor(tester, find.text('Record plates'));
       await settle();

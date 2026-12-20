@@ -2970,4 +2970,20 @@ final class StringsEn extends S {
   String get workoutChangedSince => 'The workout has changed since';
   @override
   String get dayWithNewWorkout => 'New workout';
+  @override
+  String get backoffSets => 'Back-off sets';
+  @override
+  String get backoffSetsField => 'Back-off sets';
+  @override
+  String get backoffSetsHelp =>
+      'Optional. Lighter sets after the ones above, at a share of their weight.';
+  @override
+  String get backoffPercent => 'Of the first set';
+  @override
+  String get enterBackoffSets => 'Enter how many back-off sets, 1 to 20.';
+  @override
+  String get enterBackoffPercent =>
+      'Enter the back-off weight as a percentage above 0 (at most 200).';
+  @override
+  String get howMany => 'How many';
 }

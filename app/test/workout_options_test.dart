@@ -521,6 +521,16 @@ void main() {
       await tester.enterText(find.byKey(const ValueKey('sets')), '4');
       await tester.enterText(find.byKey(const ValueKey('rest')), '150');
       await settle(tester);
+      // Back-off sets are asked on the same sheet, as a share of the top set.
+      expect(find.byKey(const ValueKey('backoff-percent')), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('backoff-sets')), '2');
+      await settle(tester);
+      await tester.enterText(find.byKey(const ValueKey('backoff-reps')), '6');
+      await tester.enterText(
+        find.byKey(const ValueKey('backoff-reps-to')),
+        '8',
+      );
+      await settle(tester);
       expect(find.text('Add weight at the top of the range'), findsOneWidget);
       // The step is the exercise's; without equipment nothing else to ask.
       final step = find.byKey(const ValueKey('progression-step'));
@@ -555,7 +565,13 @@ void main() {
       );
       expect(
         jsonEncode((plan['definition']! as Map)['plan']),
-        allOf(contains('"count":4'), contains('"restBetweenSeconds":150')),
+        allOf(
+          contains('"count":4'),
+          contains('"restBetweenSeconds":150'),
+          contains('"role":"backoff"'),
+          contains('"factor":"0.9"'),
+          contains('"count":2'),
+        ),
       );
       expect(slot['targets'], containsPair('reps', containsPair('value', '4')));
       var progression = slot['progression']! as Map;

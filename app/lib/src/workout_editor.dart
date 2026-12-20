@@ -618,12 +618,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
     );
   }
 
-  /// The one group of work sets the exercise sheet can show for [b], or
-  /// null when its sets are laid out in a way only the grid edits.
-  static SetGroup? _workGroup(BlockDraft? b) {
-    if (b == null || b.superset) return null;
+  /// The one group of work sets the exercise sheet can show among a
+  /// straight block's [groups], or null when its sets are laid out in a way
+  /// only the grid edits.
+  static SetGroup? _workGroup(List<SetGroup>? groups) {
+    if (groups == null) return null;
     final work = [
-      for (final g in b.groups)
+      for (final g in groups)
         if (g.role == 'work' && g.ramp == null) g,
     ];
     return work.length == 1 && !work.single.eachSide ? work.single : null;
@@ -632,8 +633,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   Future<ExerciseDraft?> _editExercise(
     _EditorData d, {
     ExerciseDraft? existing,
-    SetGroup? work,
+    List<SetGroup>? groups,
   }) async {
+    final work = _workGroup(groups);
+    final backoffs = [
+      for (final g in groups ?? const <SetGroup>[])
+        if (g.role == 'backoff') g,
+    ];
     final taken = draft.takenIds;
     if (existing != null) taken.remove(existing.slotId);
     final result = await showModalBottomSheet<_ExerciseResult>(
@@ -646,10 +652,12 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         custom: custom,
         takenIds: taken,
         work: work,
+        backoff: backoffs.length == 1 ? backoffs.single : null,
+        otherBackoffs: backoffs.length > 1,
       ),
     );
     if (result == null) return null;
-    if (work != null) result.applySets?.call(work);
+    if (work != null) result.applySets?.call(groups!, work);
     if (result.customName != null) {
       custom[result.exercise.exercise] = result.customName!;
     }
@@ -657,13 +665,33 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   }
 
   Future<void> _addExercise(_EditorData d) async {
-    final work = SetGroup(id: '', effortId: '');
-    final e = await _editExercise(d, work: work);
+    // The next exercise usually has the sets, rest and effort of the one
+    // before it.
+    SetGroup? before;
+    for (final b in draft.blocks) {
+      before = _workGroup(b.superset ? null : b.groups) ?? before;
+    }
+    final groups = [
+      SetGroup(
+        id: '',
+        effortId: '',
+        count: before?.count ?? 3,
+        restBetween: before == null || before.count == 1
+            ? 120
+            : before.restBetween,
+        rpe: before?.rpe,
+      ),
+    ];
+    final e = await _editExercise(d, groups: groups);
     if (e == null) return;
     setState(
       () => draft.blocks.add(
-        BlockDraft.straight(id: '', exercise: e, groups: [work])
-          ..restAfterFollows = true,
+        BlockDraft.straight(
+          id: '',
+          exercise: e,
+          groups: groups,
+          wrapped: groups.length > 1,
+        )..restAfterFollows = true,
       ),
     );
   }
@@ -823,7 +851,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               final edited = await _editExercise(
                 d,
                 existing: copy.exercises.single,
-                work: _workGroup(copy),
+                groups: copy.groups,
               );
               if (edited != null && mounted) {
                 // A new exercise gets a slot named after it.
@@ -874,10 +902,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                 final edited = await _editExercise(
                   d,
                   existing: e,
-                  work: _workGroup(b),
+                  groups: b.superset ? null : b.groups,
                 );
                 if (edited != null) {
-                  setState(() => b.exercises[ei] = edited);
+                  setState(() {
+                    b.exercises[ei] = edited;
+                    if (b.groups.length > 1) b.wrapped = true;
+                  });
                 }
               },
             ),
@@ -1124,8 +1155,9 @@ final class _ExerciseResult {
   final ExerciseDraft exercise;
   final String? customName;
 
-  /// Writes what the sheet says about the work sets into their group.
-  final void Function(SetGroup work)? applySets;
+  /// Writes what the sheet says about the sets into the block's groups:
+  /// the work sets into their group, back-off sets after it.
+  final void Function(List<SetGroup> groups, SetGroup work)? applySets;
 }
 
 /// The progression choice "add weight at the top of the range".
@@ -1156,6 +1188,8 @@ final class _ExerciseSheet extends StatefulWidget {
     required this.takenIds,
     this.existing,
     this.work,
+    this.backoff,
+    this.otherBackoffs = false,
   });
   final _EditorData data;
   final Map<String, String> custom;
@@ -1167,6 +1201,11 @@ final class _ExerciseSheet extends StatefulWidget {
   /// null where the sets are laid out some other way (supersets, several
   /// work groups), which the grid edits.
   final SetGroup? work;
+
+  /// The block's one group of back-off sets, and whether it has several
+  /// (which the grid edits).
+  final SetGroup? backoff;
+  final bool otherBackoffs;
 
   @override
   State<_ExerciseSheet> createState() => _ExerciseSheetState();
@@ -1233,6 +1272,34 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   );
   final more = TextEditingController(text: '5');
   late String? rpe = widget.work?.rpe;
+
+  /// Back-off sets after the work sets: how many, their share of the first
+  /// work set's weight, and their reps.
+  late final backSets = TextEditingController(
+    text: widget.backoff == null ? '' : '${widget.backoff!.count}',
+  );
+  final backPercent = TextEditingController(text: '90');
+  final backReps = TextEditingController();
+  final backRepsTo = TextEditingController();
+  late String? backRpe = widget.backoff?.rpe;
+
+  /// The sheet shows back-off sets it can read: none yet, or one group at
+  /// a share of the first work set.
+  bool get _backoffHere {
+    if (widget.work == null || widget.otherBackoffs) return false;
+    if (kind != TargetKind.repsWeight) return false;
+    final b = widget.backoff;
+    if (b == null) return true;
+    return b.ramp == null &&
+        !b.eachSide &&
+        at(b.relative, [massKey, 'of']) == 'firstWork' &&
+        !b.relative.containsKey('reps') &&
+        (b.objectives['reps'] == null ||
+            at(b.objectives, ['reps', 'mode']) == 'range');
+  }
+
+  bool get _backoffAsked =>
+      backSets.text.trim().isNotEmpty && backSets.text.trim() != '0';
 
   /// What the exercise gives a double progression: how much the weight
   /// goes up, whether the equipment used gives the step and the heaviest
@@ -1416,6 +1483,19 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         }
       });
     }
+    if (widget.backoff case final b? when _backoffHere) {
+      final factor = double.tryParse('${at(b.relative, [massKey, 'factor'])}');
+      if (factor != null) {
+        backPercent.text = f.number('${factor * 100}', digits: 1);
+      }
+      if (b.objectives['reps'] case final Map o) {
+        backReps.text = f.number(at(o, ['minimum', 'value']), digits: 0);
+        backRepsTo.text = f.number(at(o, ['maximum', 'value']), digits: 0);
+      } else {
+        backReps.text = shown(b.targets['reps'] ?? t['reps']);
+      }
+    }
+    backSets.addListener(() => setState(() {}));
     final own = widget.existing?.progress['step'] as Map?;
     step.text = own == null
         ? (unit == 'lb' ? '5' : '2.5')
@@ -1433,6 +1513,10 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     durationTo.dispose();
     sets.dispose();
     rest.dispose();
+    backSets.dispose();
+    backPercent.dispose();
+    backReps.dispose();
+    backRepsTo.dispose();
     more.dispose();
     reps.dispose();
     weight.dispose();
@@ -1712,6 +1796,30 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         return;
       }
     }
+    // Back-off sets, when the sheet shows them.
+    final backHere = _backoffHere;
+    var backCount = 0;
+    String? backFactor;
+    (int, int?)? backRange;
+    if (backHere && _backoffAsked) {
+      final n = int.tryParse(backSets.text.trim());
+      if (n == null || n < 1 || n > 20) {
+        setState(() => problem = s.enterBackoffSets);
+        return;
+      }
+      final p = double.tryParse(decimal(backPercent) ?? '');
+      if (p == null || p <= 0 || p > 200) {
+        setState(() => problem = s.enterBackoffPercent);
+        return;
+      }
+      backRange = _range(backReps, backRepsTo, s.enterReps, s.enterRepRange);
+      if (backRange == null) return;
+      backCount = n;
+      backFactor = (p / 100)
+          .toStringAsFixed(4)
+          .replaceFirst(RegExp(r'0+$'), '')
+          .replaceFirst(RegExp(r'\.$'), '');
+    }
     final sameSlot = existing != null && existing.exercise == exercise;
     Map<String, Object?>? row = preset == null
         ? null
@@ -1782,7 +1890,70 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     // What the sheet says about the work sets, for their group.
     final rangeNote = !rangeProgress && repRange?.$2 != null ? repRange : null;
     final effort = rpe;
-    void applySets(SetGroup g) {
+    final backEffort = backRpe;
+    final backUnit = unit;
+    void applyBackoff(List<SetGroup> groups, SetGroup g) {
+      if (!backHere) return;
+      var b = widget.backoff;
+      if (backCount == 0) {
+        if (b != null && groups.remove(b)) {
+          // What followed the back-off sets now follows the work sets.
+          g
+            ..restAfter = b.restAfter
+            ..restAfterMax = b.restAfterMax
+            ..restAfterManual = b.restAfterManual
+            ..restAfterHard = b.restAfterHard
+            ..restAfterFailed = b.restAfterFailed;
+        }
+        return;
+      }
+      if (b == null) {
+        b = SetGroup(
+          id: '',
+          effortId: '',
+          role: 'backoff',
+          restAfter: g.restAfter,
+          restAfterMax: g.restAfterMax,
+          restAfterManual: g.restAfterManual,
+          restAfterHard: g.restAfterHard,
+          restAfterFailed: g.restAfterFailed,
+        );
+        groups.insert(groups.indexOf(g) + 1, b);
+        g
+          ..restAfter = pause!
+          ..restAfterMax = null
+          ..restAfterManual = false
+          ..restAfterHard = null
+          ..restAfterFailed = null;
+      }
+      b
+        ..count = backCount
+        ..restBetween = pause!
+        ..rpe = backEffort;
+      if (backCount > 1) b.bare = false;
+      b.targets
+        ..remove(massKey)
+        ..['reps'] = {'value': '${backRange!.$1}', 'unit': 'rep'};
+      b.relative[massKey] = {
+        'of': 'firstWork',
+        'factor': backFactor,
+        'roundTo':
+            at(b.relative, [massKey, 'roundTo']) ??
+            {'value': backUnit == 'lb' ? '5' : '2.5', 'unit': backUnit},
+      };
+      if (backRange.$2 case final top?) {
+        b.objectives['reps'] = {
+          'mode': 'range',
+          'minimum': {'value': '${backRange.$1}', 'unit': 'rep'},
+          'maximum': {'value': '$top', 'unit': 'rep'},
+          'upperMeaning': 'desiredCeiling',
+        };
+      } else {
+        b.objectives.remove('reps');
+      }
+    }
+
+    void applySets(List<SetGroup> groups, SetGroup g) {
       // The rest before the next group of sets follows unless it was set
       // apart from the rest between these sets.
       if (g.restAfter > 0 &&
@@ -1806,6 +1977,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       } else if ((g.objectives['reps'] as Map?)?['mode'] == 'range') {
         g.objectives.remove('reps');
       }
+      applyBackoff(groups, g);
     }
 
     final draft =
@@ -2084,6 +2256,63 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
             value: rpe,
             onChanged: (v) => setState(() => rpe = v),
           ),
+        if (_backoffHere) ...[
+          const SizedBox(height: 4),
+          SectionLabel(s.backoffSets),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(
+                  key: const ValueKey('backoff-sets'),
+                  controller: backSets,
+                  label: s.howMany,
+                  helper: _backoffAsked ? null : s.backoffSetsHelp,
+                ),
+              ),
+              if (_backoffAsked) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: DecimalField(
+                    key: const ValueKey('backoff-percent'),
+                    controller: backPercent,
+                    label: s.backoffPercent,
+                    suffix: '%',
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (_backoffAsked) ...[
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: CountField(
+                    key: const ValueKey('backoff-reps'),
+                    controller: backReps,
+                    label: s.metric('reps'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CountField(
+                    key: const ValueKey('backoff-reps-to'),
+                    controller: backRepsTo,
+                    label: s.upToOptional,
+                  ),
+                ),
+              ],
+            ),
+            EffortTargetField(
+              key: ValueKey('backoff-effort/$backRpe'),
+              value: backRpe,
+              plain: true,
+              onChanged: (v) => setState(() => backRpe = v),
+            ),
+          ],
+        ],
         const SizedBox(height: 4),
         SectionLabel(s.progression),
         const SizedBox(height: 8),
@@ -2350,6 +2579,12 @@ final class _ExercisePicker extends StatefulWidget {
   State<_ExercisePicker> createState() => _ExercisePickerState();
 }
 
+/// A typed name with its first letter as a capital.
+String _titled(String typed) {
+  final name = typed.trim();
+  return name.isEmpty ? name : name[0].toUpperCase() + name.substring(1);
+}
+
 final class _ExercisePickerState extends State<_ExercisePicker> {
   final query = TextEditingController();
 
@@ -2548,9 +2783,9 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                   if (q.isNotEmpty && !exact)
                     ListTile(
                       leading: const Icon(Icons.add),
-                      title: Text(s.newExerciseNamed(query.text.trim())),
+                      title: Text(s.newExerciseNamed(_titled(query.text))),
                       onTap: () {
-                        final name = query.text.trim();
+                        final name = _titled(query.text);
                         final taken = {...all.keys};
                         Navigator.pop<_Picked>(context, (
                           id: freshId(name, taken, fallback: 'exercise'),

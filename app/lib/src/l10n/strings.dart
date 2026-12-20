@@ -1898,6 +1898,13 @@ abstract class S {
   String get workoutSavedPlain;
   String get workoutChangedSince;
   String get dayWithNewWorkout;
+  String get backoffSets;
+  String get backoffSetsField;
+  String get backoffSetsHelp;
+  String get backoffPercent;
+  String get enterBackoffSets;
+  String get enterBackoffPercent;
+  String get howMany;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -3056,4 +3056,20 @@ final class StringsSv extends S {
   String get workoutChangedSince => 'Passet har ändrats sedan dess';
   @override
   String get dayWithNewWorkout => 'Nytt pass';
+  @override
+  String get backoffSets => 'Nedtrappningsset';
+  @override
+  String get backoffSetsField => 'Nedtrappningsset';
+  @override
+  String get backoffSetsHelp =>
+      'Valfritt. Lättare set efter de ovan, som en andel av deras vikt.';
+  @override
+  String get backoffPercent => 'Av första setet';
+  @override
+  String get enterBackoffSets => 'Ange antal nedtrappningsset, 1 till 20.';
+  @override
+  String get enterBackoffPercent =>
+      'Ange nedtrappningsvikten som en procentsats över 0 (högst 200).';
+  @override
+  String get howMany => 'Antal';
 }

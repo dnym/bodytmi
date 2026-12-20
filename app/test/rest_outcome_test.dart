@@ -82,11 +82,16 @@ void main() {
       await waitFor(tester, find.byTooltip('Done as planned'));
       // Planned sets show their rep range and the effort to aim for.
       expect(find.text('50 kg × 6–9'), findsNWidgets(3));
-      expect(find.text('Aim for RPE 8 · 2 RIR'), findsNWidgets(3));
+      // Said once for the run of sets that share it.
+      expect(find.text('Aim for RPE 8 · 2 RIR'), findsOneWidget);
+      // A range asks how many reps it was; the effort goes in the same sheet.
       await tester.tap(find.byTooltip('Done as planned').first);
-      await waitFor(tester, find.text('How hard was it?'));
-      await tester.pump(const Duration(milliseconds: 500));
+      await waitFor(tester, find.byKey(const ValueKey('reps-7')));
+      await tester.tap(find.byKey(const ValueKey('reps-7')));
+      await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.text('RPE 9 · 1 RIR'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(find.text('Log set'));
       for (var i = 0; i < 20; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 50)),
