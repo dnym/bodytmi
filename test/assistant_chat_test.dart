@@ -641,4 +641,327 @@ void assistantChatTests() {
       await dir.delete(recursive: true);
     }
   });
+  test('assistant suggestions wait for an answer and change nothing', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-drafts-');
+    final service = _Service(
+      await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    );
+    try {
+      final db = '${dir.path}/profile.sqlite';
+      await buildDemoProfile(db, now: DateTime(2026, 12, 9, 12));
+      const now = '2026-12-09T12:00:00+01:00';
+      Future<Object?> command(String name, Map<String, Object?> fields) async =>
+          (await executeCommand(name, {
+            'schemaVersion': 1,
+            'database': db,
+            ...fields,
+          }))['data'];
+      Future<Map<String, Object?>> run(
+        String action, [
+        Map<String, Object?> fields = const {},
+      ]) async =>
+          (await command('assistant $action', fields))! as Map<String, Object?>;
+      Future<void> fails(
+        String action,
+        Map<String, Object?> fields,
+        String code, [
+        String part = '',
+      ]) async {
+        try {
+          await run(action, fields);
+        } on BodyTmiException catch (e) {
+          check(e.code == code && e.message.contains(part), '$e');
+          return;
+        }
+        throw StateError('$action $fields was accepted.');
+      }
+
+      Future<Map<String, Object?>> tool(
+        Map<String, Object?> arguments, {
+        bool drafts = true,
+      }) => run('call', {
+        'tool': 'suggest',
+        'arguments': arguments,
+        'now': now,
+        if (drafts) 'drafts': true,
+      });
+      Future<int> goals() async =>
+          (((await command('goal list', {}))! as Map)['goals']! as List).length;
+      final goalsBefore = await goals();
+
+      // Off by default: the tool does not exist and is not offered.
+      final off = await tool({'op': 'goal'}, drafts: false);
+      equal(((off['result']! as Map)['error']! as Map)['code'], 'unknown-tool');
+      final plain =
+          (await executeCommand('assistant tools', {
+                'schemaVersion': 1,
+                'now': now,
+              }))['data']!
+              as Map;
+      check(!jsonEncode(plain['tools']).contains('"suggest"'));
+      check(!'${plain['instructions']}'.contains('suggest'));
+      final offered =
+          (await executeCommand('assistant tools', {
+                'schemaVersion': 1,
+                'now': now,
+                'drafts': true,
+              }))['data']!
+              as Map;
+      check(jsonEncode(offered['tools']).contains('"suggest"'));
+      check('${offered['instructions']}'.contains('accept or decline'));
+      jsonEqual(offered['draftCommands'], ['assistant draft', 'plan review']);
+
+      // A goal suggestion is stored, and no goal exists.
+      final goal = await tool({
+        'op': 'goal',
+        'name': 'Walk more',
+        'series': 'measure:steps',
+        'relation': 'atLeast',
+        'value': 8000,
+        'reason': 'Your mean was 7200 steps.',
+      });
+      equal(goal['status'], 'ok');
+      jsonEqual(
+        [for (final c in goal['commands']! as List) (c as Map)['command']],
+        ['assistant draft'],
+      );
+      final suggested = (goal['result']! as Map)['suggested']! as Map;
+      equal(suggested['kind'], 'goal');
+      equal(suggested['status'], 'pending');
+      equal(await goals(), goalsBefore);
+      var list = [
+        for (final d in (await run('drafts'))['suggestions']! as List) d as Map,
+      ];
+      equal(list.length, 1);
+      final record = list.single['record']! as Map;
+      equal(record['id'], 'walk-more');
+      equal(record['from'], '2026-12-09');
+      jsonEqual(record['target'], {'relation': 'atLeast', 'value': '8000'});
+      equal((record['metric']! as Map)['source'], 'observation');
+      jsonEqual(list.single['series'], ['measure:steps']);
+      equal(list.single['reason'], 'Your mean was 7200 steps.');
+
+      // The model's mistakes come back as results it can correct.
+      for (final bad in <Map<String, Object?>>[
+        {
+          'op': 'goal',
+          'name': 'X',
+          'series': 'nope:x',
+          'relation': 'atLeast',
+          'value': 1,
+        },
+        {
+          'op': 'goal',
+          'name': 'X',
+          'series': 'measure:steps',
+          'relation': 'about',
+          'value': 1,
+        },
+        {
+          'op': 'goal',
+          'name': 'X',
+          'series': 'measure:steps',
+          'relation': 'within',
+          'value': 1,
+        },
+        {
+          'op': 'goal',
+          'name': 'X',
+          'series': 'ratio(measure:steps,measure:steps)',
+          'relation': 'atLeast',
+          'value': 1,
+        },
+        {
+          'op': 'goal',
+          'name': 'X',
+          'series': 'measure:steps',
+          'relation': 'atLeast',
+          'value': 1,
+          'plan_id': 'cut',
+        },
+        {
+          'op': 'trial',
+          'question': 'Q?',
+          'action': 'A',
+          'outcomes': ['measure:steps'],
+          'baseline_from': '2026-12-01',
+          'baseline_until': '2026-12-08',
+          'trial_from': '2026-12-05',
+          'trial_until': '2026-12-20',
+        },
+        {'op': 'plan_review', 'plan_id': 'no-such-plan'},
+        {'op': 'delete'},
+      ]) {
+        final r = await tool(bad);
+        check(r['status'] == 'error', '$bad gave ${r['result']}');
+      }
+      equal(((await run('drafts'))['suggestions']! as List).length, 1);
+
+      // A second goal of the same name gets its own id; a trial too.
+      final second = await tool({
+        'op': 'goal',
+        'name': 'Walk more',
+        'series': 'measure:steps',
+        'relation': 'within',
+        'minimum': 8000,
+        'maximum': 12000,
+        'aggregate': 'daysMet',
+        'from': '2026-12-10',
+        'until': '2027-01-10',
+      });
+      equal(
+        (((second['result']! as Map)['suggested']! as Map)['record']!
+            as Map)['id'],
+        'walk-more-2',
+      );
+      final trial = await tool({
+        'op': 'trial',
+        'question': 'Does an earlier bedtime help?',
+        'action': 'In bed by 22:30',
+        'outcomes': ['sleep:sleepPeriodMinutes', 'measure:steps'],
+        'baseline_from': '2026-12-01',
+        'baseline_until': '2026-12-10',
+        'trial_from': '2026-12-10',
+        'trial_until': '2026-12-24',
+      });
+      equal(trial['status'], 'ok');
+
+      // The app's own diet-plan review may be asked for.
+      final review = await tool({'op': 'plan_review', 'plan_id': 'cut'});
+      equal(review['status'], 'ok');
+      jsonEqual(
+        [for (final c in review['commands']! as List) (c as Map)['command']],
+        ['plan review'],
+      );
+
+      // Answers: accept creates the goal, decline does not, both once.
+      list = [
+        for (final d
+            in (await run('drafts', {'status': 'pending'}))['suggestions']!
+                as List)
+          d as Map,
+      ];
+      equal(list.length, 3);
+      final first = list.firstWhere(
+        (d) => (d['record']! as Map)['id'] == 'walk-more',
+      );
+      final other = list.firstWhere(
+        (d) => (d['record']! as Map)['id'] == 'walk-more-2',
+      );
+      final trialDraft = list.firstWhere((d) => d['kind'] == 'trial');
+      await fails('draft-accept', {
+        'draftId': first['id'],
+        'expectedVersion': 2,
+        'at': now,
+      }, 'conflict');
+      final accepted = await run('draft-accept', {
+        'draftId': first['id'],
+        'expectedVersion': 1,
+        'at': now,
+      });
+      equal((accepted['suggestion']! as Map)['status'], 'accepted');
+      equal((accepted['record']! as Map)['id'], 'walk-more');
+      equal((accepted['record']! as Map)['status'], 'active');
+      equal(await goals(), goalsBefore + 1);
+      await fails(
+        'draft-accept',
+        {'draftId': first['id'], 'expectedVersion': 2, 'at': now},
+        'conflict',
+        'already accepted',
+      );
+      final declined = await run('draft-decline', {
+        'draftId': other['id'],
+        'expectedVersion': 1,
+        'at': now,
+      });
+      equal((declined['suggestion']! as Map)['status'], 'declined');
+      equal(await goals(), goalsBefore + 1);
+      final trials = ((await command('trial list', {}))! as List).length;
+      await run('draft-accept', {
+        'draftId': trialDraft['id'],
+        'expectedVersion': 1,
+        'at': now,
+      });
+      equal(((await command('trial list', {}))! as List).length, trials + 1);
+      await fails('draft-delete', {
+        'draftId': other['id'],
+        'expectedVersion': 2,
+      }, 'validation');
+      await run('draft-delete', {
+        'draftId': other['id'],
+        'expectedVersion': 2,
+        'confirm': true,
+      });
+      equal(((await run('drafts'))['suggestions']! as List).length, 2);
+
+      // In a conversation: offered only once the setting is on, with the
+      // conversation recorded as the origin.
+      await run('configure', {
+        'settings': {'endpoint': service.endpoint, 'model': 'm'},
+        'expectedRevision': 0,
+      });
+      Map<String, Object?> ask(String id, int version) => {
+        'conversationId': id,
+        'expectedVersion': version,
+        'message': 'Suggest a step goal',
+        'now': now,
+        'confirmSend': true,
+      };
+      const call =
+          '{"op":"goal","name":"Steps","series":"measure:steps",'
+          '"relation":"atLeast","value":9000}';
+      service.tools([('suggest', call)]);
+      service.answer('I cannot do that.');
+      final refused = await run('ask', ask('c1', 0));
+      check(
+        !jsonEncode(service.requests.first.body['tools']).contains('"suggest"'),
+      );
+      check(jsonEncode(refused['turn']).contains('unknown-tool'));
+      equal(((await run('drafts'))['suggestions']! as List).length, 2);
+      final on = await run('configure', {
+        'settings': {
+          'endpoint': service.endpoint,
+          'model': 'm',
+          'drafts': true,
+        },
+        'expectedRevision': 1,
+      });
+      equal((on['settings']! as Map)['drafts'], true);
+      service.tools([('suggest', call)]);
+      service.answer('I suggested a goal of 9000 steps for you to accept.');
+      final asked = await run('ask', ask('c2', 0));
+      equal(asked['status'], 'answered');
+      check(
+        jsonEncode(service.requests[2].body['tools']).contains('"suggest"'),
+      );
+      final pending = [
+        for (final d
+            in (await run('drafts', {'status': 'pending'}))['suggestions']!
+                as List)
+          d as Map,
+      ];
+      jsonEqual(pending.single['origin'], {
+        'conversationId': 'c2',
+        'endpoint': service.endpoint,
+        'model': 'm',
+      });
+      equal(await goals(), goalsBefore + 1);
+
+      // Suggestions travel with the profile.
+      final export = '${dir.path}/export.json';
+      await executeCommand('archive export', {
+        'schemaVersion': 1,
+        'database': db,
+        'destination': export,
+      });
+      await executeCommand('archive validate', {
+        'schemaVersion': 1,
+        'source': export,
+      });
+      check((await File(export).readAsString()).contains('assistant-draft'));
+    } finally {
+      await service.server.close(force: true);
+      await dir.delete(recursive: true);
+    }
+  });
 }

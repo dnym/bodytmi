@@ -2879,4 +2879,41 @@ final class StringsSv extends S {
   @override
   String assistantSummaryOf(String topic, String from, String until) =>
       'Sammanfattning: $topic, $from till $until';
+  @override
+  String get assistantDrafts => 'Låt tjänsten föreslå mål och försök';
+  @override
+  String get assistantDraftsHint =>
+      'Av om du inte slår på det. Ett förslag ändrar ingenting förrän du godkänner det här; tjänsten kan också be BodyTMI granska din kostplan, och eventuella förslag från det väntar i Kostplan. Den kan aldrig själv ändra data, planer eller mål.';
+  @override
+  String get suggestionsTitle => 'Förslag';
+  @override
+  String get suggestionGoal => 'Föreslaget mål';
+  @override
+  String get suggestionTrial => 'Föreslaget försök';
+  @override
+  String suggestionFrom(String model, String host) =>
+      'Föreslaget av $model på $host, inte av BodyTMI';
+  @override
+  String get suggestionAccept => 'Godkänn';
+  @override
+  String get suggestionDecline => 'Avböj';
+  @override
+  String get suggestionAccepted =>
+      'Tillagt. Du hittar det under Mål och försök.';
+  @override
+  String suggestionBaseline(String from, String until) =>
+      'Jämförelseperiod $from till $until';
+  @override
+  String suggestionTrialPeriod(String from, String until) =>
+      'Försök $from till $until';
+  @override
+  String suggestionFromDate(String from) => 'från $from';
+  @override
+  String suggestionToDate(String until) => 'till $until';
+  @override
+  String targetAtLeast(String v) => 'minst $v';
+  @override
+  String targetAtMost(String v) => 'högst $v';
+  @override
+  String targetWithin(String a, String b) => '$a till $b';
 }

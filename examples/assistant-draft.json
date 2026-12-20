@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "database": "profile.sqlite",
+  "now": "2026-12-20T12:00:00+01:00",
+  "suggestion": {
+    "kind": "goal",
+    "name": "Walk more",
+    "series": "measure:steps",
+    "relation": "atLeast",
+    "value": 9000,
+    "reason": "Mean steps over the last four weeks were about 8000."
+  }
+}

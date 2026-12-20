@@ -54,6 +54,11 @@ const assistantReadCommands = {
   'observation list',
 };
 
+/// The only commands the opt-in `suggest` tool may run besides the read
+/// commands. Each leaves something for the person to accept or decline and
+/// changes no goal, trial, plan or target by itself.
+const assistantDraftCommands = {'assistant draft', 'plan review'};
+
 const _from = {
   'type': 'string',
   'description': 'First date of the range, YYYY-MM-DD.',
@@ -106,7 +111,20 @@ final class _Tool {
 
 /// One tool call in progress: its arguments and the commands it runs.
 final class _Call {
-  _Call(this.database, this.args, this.now, this.exerciseDataset);
+  _Call(
+    this.database,
+    this.args,
+    this.now,
+    this.exerciseDataset, {
+    this.drafts = false,
+    this.origin,
+  });
+
+  /// Whether the person turned suggestions on.
+  final bool drafts;
+
+  /// Where a suggestion came from: {conversationId?, endpoint, model}.
+  final Map<String, Object?>? origin;
   final String database;
   final Map<String, Object?> args;
 
@@ -125,7 +143,8 @@ final class _Call {
     String name, [
     Map<String, Object?> fields = const {},
   ]) async {
-    if (!assistantReadCommands.contains(name))
+    if (!assistantReadCommands.contains(name) &&
+        !(drafts && assistantDraftCommands.contains(name)))
       throw StateError('Tool tried to run $name.');
     commands.add({'command': name, 'request': fields});
     final response = await executeCommand(name, {
@@ -804,10 +823,7 @@ Future<Object?> _plans(_Call c) async {
         goals.add({
           'goal': compactForModel(goal),
           'progress': compactForModel(
-            await c.command('goal progress', {
-              'id': goal['id'],
-              'asOf': c.today,
-            }),
+            await c.command('goal progress', {'id': goal['id'], 'asOf': c.now}),
           ),
         });
       }
@@ -888,6 +904,202 @@ Future<Object?> _observations(_Call c) async {
     'omittedOlder': all.length - shown.length,
   };
 }
+
+Future<Object?> _suggest(_Call c) async {
+  const waits =
+      'Nothing is set: this waits for the person to accept or decline it '
+      'in the app. Tell them you suggested it and why.';
+  switch (c.text('op')) {
+    case 'plan_review':
+      final review = _m(
+        await c.command('plan review', {
+          'planId': c.text('plan_id'),
+          'asOf': c.now,
+        }),
+      );
+      return {
+        'review': compactForModel(review),
+        'note':
+            'The review and any proposals in it were worked out by BodyTMI '
+            'from the records, not by you. Proposals change nothing until '
+            'the person accepts them in the diet plan screen.',
+      };
+    case 'goal':
+      final draft = _m(
+        await c.command('assistant draft', {
+          'suggestion': <String, Object?>{
+            'kind': 'goal',
+            'name': c.text('name'),
+            'series': c.text('series'),
+            'aggregate': ?c.optionalText('aggregate'),
+            'relation': c.text('relation'),
+            'value': ?c.number('value'),
+            'minimum': ?c.number('minimum'),
+            'maximum': ?c.number('maximum'),
+            'from': ?(c.has('from') ? c.date('from') : null),
+            'until': ?(c.has('until') ? c.date('until') : null),
+            'reason': ?c.optionalText('reason'),
+          },
+          'now': c.now,
+          'origin': ?c.origin,
+        }),
+      );
+      return {'suggested': _suggested(draft), 'note': waits};
+    default:
+      final outcomes = c.args['outcomes'];
+      final draft = _m(
+        await c.command('assistant draft', {
+          'suggestion': <String, Object?>{
+            'kind': 'trial',
+            'question': c.text('question'),
+            'action': c.text('action'),
+            'outcomes': outcomes is String
+                ? [for (final o in outcomes.split(',')) o.trim()]
+                : outcomes,
+            'baselineFrom': c.date('baseline_from'),
+            'baselineUntil': c.date('baseline_until'),
+            'trialFrom': c.date('trial_from'),
+            'trialUntil': c.date('trial_until'),
+            'reason': ?c.optionalText('reason'),
+          },
+          'now': c.now,
+          'origin': ?c.origin,
+        }),
+      );
+      return {'suggested': _suggested(draft), 'note': waits};
+  }
+}
+
+Map<String, Object?> _suggested(Map<String, Object?> draft) => {
+  'suggestionId': draft['id'],
+  'kind': draft['kind'],
+  'status': draft['status'],
+  'series': draft['series'],
+  'record': _without(draft['record'], const {'metric', 'outcomes'}),
+};
+
+/// Offered only when the person turned suggestions on.
+final _suggestTool = _Tool(
+  'suggest',
+  'Suggest something for the person to accept or decline in the app; it '
+      'changes nothing by itself. goal: a named series (from series_list) '
+      'aggregated from a start date against a target, e.g. mean steps at '
+      'least 8000. trial: a personal experiment with a baseline period, a '
+      'later trial period and the series to compare. plan_review: have '
+      'BodyTMI review a diet plan (ids from plans op diet) against the '
+      'records, which may produce proposals for the person. Suggest only '
+      'what the person asked for or agreed to in the conversation.',
+  const {
+    'op': {
+      'type': 'string',
+      'enum': ['goal', 'trial', 'plan_review'],
+    },
+    'name': {'type': 'string', 'description': 'goal: a short name.'},
+    'series': {
+      'type': 'string',
+      'description':
+          'goal: one series name exactly as series_list gives it '
+          '(not a ratio/difference/sum/latest formula).',
+    },
+    'aggregate': {
+      'type': 'string',
+      'enum': ['mean', 'sum', 'min', 'max', 'latest', 'daysMet'],
+      'description':
+          'goal: how the days combine. Default mean. daysMet '
+          'counts the days whose value meets the target.',
+    },
+    'relation': {
+      'type': 'string',
+      'enum': ['atLeast', 'atMost', 'within'],
+      'description': 'goal: the target relation.',
+    },
+    'value': {
+      'type': 'number',
+      'description':
+          'goal: the target for atLeast or atMost, in the series unit.',
+    },
+    'minimum': {
+      'type': 'number',
+      'description': 'goal: lower bound for within.',
+    },
+    'maximum': {
+      'type': 'number',
+      'description': 'goal: upper bound for within.',
+    },
+    'from': {
+      'type': 'string',
+      'description': 'goal: first date counted, YYYY-MM-DD. Default today.',
+    },
+    'until': {
+      'type': 'string',
+      'description': 'goal: date after the last one counted. Default open.',
+    },
+    'question': {
+      'type': 'string',
+      'description': 'trial: the question the trial should answer.',
+    },
+    'action': {
+      'type': 'string',
+      'description': 'trial: what the person does differently during it.',
+    },
+    'outcomes': {
+      'type': 'array',
+      'items': {'type': 'string'},
+      'description': 'trial: 1–16 series names to compare between the periods.',
+    },
+    'baseline_from': {'type': 'string', 'description': 'trial: YYYY-MM-DD.'},
+    'baseline_until': {
+      'type': 'string',
+      'description': 'trial: date after the baseline period.',
+    },
+    'trial_from': {
+      'type': 'string',
+      'description':
+          'trial: first date of the trial period, not before baseline_until.',
+    },
+    'trial_until': {
+      'type': 'string',
+      'description': 'trial: date after the trial period.',
+    },
+    'plan_id': {
+      'type': 'string',
+      'description': 'plan_review: the diet plan id.',
+    },
+    'reason': {
+      'type': 'string',
+      'description':
+          'goal, trial: one or two sentences shown to the person on why '
+          'you suggest it, with the numbers it rests on.',
+    },
+  },
+  const ['op'],
+  _suggest,
+  ops: const {
+    'goal': {
+      'name',
+      'series',
+      'aggregate',
+      'relation',
+      'value',
+      'minimum',
+      'maximum',
+      'from',
+      'until',
+      'reason',
+    },
+    'trial': {
+      'question',
+      'action',
+      'outcomes',
+      'baseline_from',
+      'baseline_until',
+      'trial_from',
+      'trial_until',
+      'reason',
+    },
+    'plan_review': {'plan_id'},
+  },
+);
 
 final _tools = <_Tool>[
   _Tool(
@@ -1304,15 +1516,16 @@ final _tools = <_Tool>[
 ];
 
 /// The tool definitions in the OpenAI-compatible `tools` format.
-List<Map<String, Object?>> assistantToolDefinitions() => [
+List<Map<String, Object?>> assistantToolDefinitions({bool drafts = false}) => [
   for (final t in _tools) t.toJson(),
+  if (drafts) _suggestTool.toJson(),
 ];
 
 List<String> get assistantToolNames => [for (final t in _tools) t.name];
 
 /// The standing instructions sent with the tools. [now] is the caller's
 /// current instant with its UTC offset.
-String assistantInstructions(String now) {
+String assistantInstructions(String now, {bool drafts = false}) {
   final call = _Call('', const {}, now, null);
   return 'You answer questions about one person\'s own health and training '
       'records, kept in the app BodyTMI. Today is ${call.today} (UTC offset '
@@ -1328,7 +1541,11 @@ String assistantInstructions(String now) {
       '- In the answer give the numbers with units and the dates they '
       'cover. Reference values and categories come from the tool results '
       'and their stated sources, not from memory.\n'
-      '- The tools only read. You cannot change records, plans or targets.\n'
+      '${drafts ? '- The tools only read, except suggest, which leaves a goal, a trial '
+                'or a diet-plan review for the person to accept or decline in '
+                'the app. You cannot change records, plans or targets; never '
+                'say a suggestion is set or active.\n' : '- The tools only read. You cannot change records, plans or '
+                'targets.\n'}'
       '- A tool result with an error says what to change; correct the call '
       'and try again.';
 }
@@ -1342,6 +1559,8 @@ Future<Map<String, Object?>> callAssistantTool({
   required String now,
   int maxCharacters = assistantDefaultCharacters,
   String? exerciseDataset,
+  bool drafts = false,
+  Map<String, Object?>? origin,
 }) async {
   Map<String, Object?> finish(
     String status,
@@ -1368,7 +1587,10 @@ Future<Map<String, Object?>> callAssistantTool({
     'error': {'code': code, 'message': message},
   }, commands);
 
-  final found = _tools.where((t) => t.name == tool).firstOrNull;
+  final found = [
+    ..._tools,
+    if (drafts) _suggestTool,
+  ].where((t) => t.name == tool).firstOrNull;
   if (found == null)
     return error(
       'unknown-tool',
@@ -1414,12 +1636,21 @@ Future<Map<String, Object?>> callAssistantTool({
             '${allowed.isEmpty ? 'It takes no other arguments.' : 'It takes: ${allowed.join(', ')}.'}',
       );
   }
-  final call = _Call(database, args, now, exerciseDataset);
+  final call = _Call(
+    database,
+    args,
+    now,
+    exerciseDataset,
+    drafts: drafts,
+    origin: origin,
+  );
   final Object? result;
   try {
     result = await found.run(call);
   } on BodyTmiException catch (e) {
-    if (!const {'validation', 'not_found', 'unavailable'}.contains(e.code))
+    // Too many waiting suggestions is for the model to hear about too.
+    if (!const {'validation', 'not_found', 'unavailable'}.contains(e.code) &&
+        !(tool == 'suggest' && e.code == 'conflict'))
       rethrow;
     final hint = e.code == 'not_found' && tool.startsWith('series_')
         ? ' Series names come from series_list.'

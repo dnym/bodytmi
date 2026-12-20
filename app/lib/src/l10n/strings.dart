@@ -1826,6 +1826,22 @@ abstract class S {
   String get contextChooseTitle;
   String assistantSummariesSent(int n);
   String assistantSummaryOf(String topic, String from, String until);
+  String get assistantDrafts;
+  String get assistantDraftsHint;
+  String get suggestionsTitle;
+  String get suggestionGoal;
+  String get suggestionTrial;
+  String suggestionFrom(String model, String host);
+  String get suggestionAccept;
+  String get suggestionDecline;
+  String get suggestionAccepted;
+  String suggestionBaseline(String from, String until);
+  String suggestionTrialPeriod(String from, String until);
+  String suggestionFromDate(String from);
+  String suggestionToDate(String until);
+  String targetAtLeast(String v);
+  String targetAtMost(String v);
+  String targetWithin(String a, String b);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

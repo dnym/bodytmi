@@ -84,6 +84,7 @@ String _message(Object error) =>
 typedef _Overview = ({
   Map<String, Object?>? settings,
   List<Map<String, Object?>> conversations,
+  List<Map<String, Object?>> suggestions,
 });
 
 final class AssistantScreen extends StatelessWidget {
@@ -93,7 +94,14 @@ final class AssistantScreen extends StatelessWidget {
   static Future<_Overview> _load(ProfileClient p) async {
     final settings = await p.call<Map<String, Object?>>('assistant settings');
     final list = await p.call<Map<String, Object?>>('assistant conversations');
+    final drafts = await p.call<Map<String, Object?>>('assistant drafts', {
+      'status': 'pending',
+    });
     return (
+      suggestions: [
+        for (final d in drafts['suggestions']! as List)
+          d! as Map<String, Object?>,
+      ],
       settings: settings['settings'] as Map<String, Object?>?,
       conversations: [
         for (final c in list['conversations']! as List)
@@ -190,6 +198,14 @@ final class AssistantScreen extends StatelessWidget {
                 ),
               ] else if (data.conversations.isEmpty)
                 EmptyNote(s.assistantNoConversations),
+              if (data.suggestions.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+                  child: SectionLabel(s.suggestionsTitle),
+                ),
+                for (final d in data.suggestions) _Suggestion(d, clock: clock),
+                const SizedBox(height: 8),
+              ],
               for (final c in data.conversations)
                 Card(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -239,6 +255,7 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
   final _key = TextEditingController();
   int? _revision;
   bool _context = false;
+  bool _drafts = false;
   Map<String, Object?> _other = const {};
   String? _savedFor;
   bool _keySaved = false;
@@ -265,6 +282,7 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
       _endpoint.text = endpoint ?? '';
       _model.text = '${settings?['model'] ?? ''}';
       _context = settings?['mode'] == 'context';
+      _drafts = settings?['drafts'] == true;
       // Limits set through the CLI are kept.
       _other = {
         for (final e in (settings ?? const <String, Object?>{}).entries)
@@ -304,6 +322,7 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
             'endpoint': _endpoint.text.trim(),
             'model': _model.text.trim(),
             if (_context) 'mode': 'context',
+            if (_drafts && !_context) 'drafts': true,
           },
           'expectedRevision': _revision,
         },
@@ -403,6 +422,14 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
             subtitle: Text(s.assistantContextModeHint),
             value: _context,
             onChanged: (v) => setState(() => _context = v),
+          ),
+          SwitchListTile(
+            key: const ValueKey('assistant-drafts'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.assistantDrafts),
+            subtitle: Text(s.assistantDraftsHint),
+            value: _drafts && !_context,
+            onChanged: _context ? null : (v) => setState(() => _drafts = v),
           ),
           const SizedBox(height: 8),
           SectionCard(
@@ -1109,6 +1136,144 @@ final class _SharePackState extends State<SharePackScreen> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One waiting suggestion from a service: what it would create, why, who
+/// suggested it, and the person's answer.
+final class _Suggestion extends StatefulWidget {
+  const _Suggestion(this.draft, {this.clock});
+  final Map<String, Object?> draft;
+  final DateTime? clock;
+
+  @override
+  State<_Suggestion> createState() => _SuggestionState();
+}
+
+final class _SuggestionState extends State<_Suggestion> {
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _answer(bool accept) async {
+    final s = S.of(context);
+    final profile = ProfileScope.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await profile.write<Map<String, Object?>>(
+        accept ? 'assistant draft-accept' : 'assistant draft-decline',
+        {
+          'draftId': widget.draft['id'],
+          'expectedVersion': widget.draft['version'],
+          'at': isoInstant(widget.clock ?? DateTime.now()),
+        },
+      );
+      if (accept) {
+        messenger.showSnackBar(SnackBar(content: Text(s.suggestionAccepted)));
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = _message(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final draft = widget.draft;
+    final record = draft['record']! as Map;
+    final goal = draft['kind'] == 'goal';
+    final series = (draft['series']! as List).join(', ');
+    final origin = draft['origin'] as Map?;
+    final List<String> lines;
+    if (goal) {
+      final t = record['target']! as Map;
+      final target = switch (t['relation']) {
+        'atLeast' => s.targetAtLeast('${t['value']}'),
+        'atMost' => s.targetAtMost('${t['value']}'),
+        _ => s.targetWithin('${t['minimum']}', '${t['maximum']}'),
+      };
+      lines = [
+        '$series: $target (${record['aggregate'] ?? 'mean'})',
+        [
+          s.suggestionFromDate('${record['from']}'),
+          if (record['until'] != null)
+            s.suggestionToDate(addDays('${record['until']}', -1)),
+        ].join(' '),
+      ];
+    } else {
+      final b = record['baseline']! as Map, t = record['trial']! as Map;
+      lines = [
+        '${(record['action']! as Map)['description']}',
+        s.suggestionBaseline('${b['from']}', addDays('${b['until']}', -1)),
+        s.suggestionTrialPeriod('${t['from']}', addDays('${t['until']}', -1)),
+        series,
+      ];
+    }
+    return Card(
+      key: ValueKey('suggestion-${draft['id']}'),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Muted(goal ? s.suggestionGoal : s.suggestionTrial),
+            const SizedBox(height: 2),
+            Text(
+              '${goal ? record['name'] : record['question']}',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            for (final l in lines) Text(l),
+            if (draft['reason'] != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                '${draft['reason']}',
+                style: const TextStyle(fontStyle: FontStyle.italic),
+              ),
+            ],
+            if (origin != null) ...[
+              const SizedBox(height: 6),
+              Muted(
+                s.suggestionFrom(
+                  '${origin['model']}',
+                  _host(origin['endpoint']),
+                ),
+              ),
+            ],
+            if (_error != null)
+              Text(
+                _error!,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  key: ValueKey('decline-${draft['id']}'),
+                  onPressed: _busy ? null : () => _answer(false),
+                  child: Text(s.suggestionDecline),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  key: ValueKey('accept-${draft['id']}'),
+                  onPressed: _busy ? null : () => _answer(true),
+                  child: Text(s.suggestionAccept),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

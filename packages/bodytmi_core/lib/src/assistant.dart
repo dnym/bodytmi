@@ -45,6 +45,7 @@ final class AssistantSettingsRevision {
     this.maxCharacters,
     this.timeoutSeconds,
     this.mode,
+    this.drafts,
   );
 
   factory AssistantSettingsRevision.publish(
@@ -74,7 +75,10 @@ final class AssistantSettingsRevision {
       'maxCharacters',
       'timeoutSeconds',
       'mode',
+      'drafts',
     });
+    final drafts = j['drafts'] ?? false;
+    if (drafts is! bool) invalid('drafts is true or false.');
     final mode = j['mode'] ?? 'tools';
     if (mode != 'tools' && mode != 'context')
       invalid('mode is tools or context.');
@@ -96,6 +100,7 @@ final class AssistantSettingsRevision {
       bounded('maxCharacters', assistantResultCharacters),
       bounded('timeoutSeconds', assistantTimeoutSeconds),
       mode as String,
+      drafts,
     );
   }
 
@@ -115,6 +120,11 @@ final class AssistantSettingsRevision {
   /// question instead and nothing more can be looked up.
   final String mode;
 
+  /// Off unless the person turns it on: the service may suggest goals and
+  /// trials (and ask for a diet-plan review), each waiting for the person
+  /// to accept or decline. Only with mode `tools`.
+  final bool drafts;
+
   Map<String, Object?> toJson() => {
     'schemaVersion': 1,
     'revision': number,
@@ -124,6 +134,7 @@ final class AssistantSettingsRevision {
     'maxCharacters': maxCharacters,
     'timeoutSeconds': timeoutSeconds,
     if (mode != 'tools') 'mode': mode,
+    if (drafts) 'drafts': true,
   };
 }
 

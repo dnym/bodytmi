@@ -19,6 +19,11 @@ const assistantCommandNames = [
   'assistant show',
   'assistant delete',
   'assistant delete-all',
+  'assistant draft',
+  'assistant drafts',
+  'assistant draft-accept',
+  'assistant draft-decline',
+  'assistant draft-delete',
 ];
 
 Future<Map<String, Object?>> executeAssistant(
@@ -32,14 +37,17 @@ Future<Map<String, Object?>> executeAssistant(
   }
 
   if (command == 'assistant tools') {
-    checkKeys(request, {'schemaVersion', 'now'});
+    checkKeys(request, {'schemaVersion', 'now', 'drafts'});
+    final drafts = request['drafts'] ?? false;
+    if (drafts is! bool) invalid('drafts is true or false.');
     return {
       'schemaVersion': 1,
       'data': {
         'policy': assistantToolsPolicy,
-        'instructions': assistantInstructions(now()),
-        'tools': assistantToolDefinitions(),
+        'instructions': assistantInstructions(now(), drafts: drafts),
+        'tools': assistantToolDefinitions(drafts: drafts),
         'readCommands': assistantReadCommands.toList(),
+        if (drafts) 'draftCommands': assistantDraftCommands.toList(),
         'defaultMaxCharacters': assistantDefaultCharacters,
       },
     };
@@ -86,7 +94,10 @@ Future<Map<String, Object?>> executeAssistant(
     'now',
     'maxCharacters',
     'exerciseDataset',
+    'drafts',
   });
+  final drafts = request['drafts'] ?? false;
+  if (drafts is! bool) invalid('drafts is true or false.');
   final max = request['maxCharacters'] ?? assistantDefaultCharacters;
   if (max is! int ||
       max < assistantMinimumCharacters ||
@@ -107,6 +118,7 @@ Future<Map<String, Object?>> executeAssistant(
       now: now(),
       maxCharacters: max,
       exerciseDataset: dataset as String?,
+      drafts: drafts,
     ),
   };
 }
@@ -132,6 +144,11 @@ Future<Map<String, Object?>> _conversations(
     'assistant show' => {'conversationId'},
     'assistant delete' => {'conversationId', 'expectedVersion', 'confirm'},
     'assistant delete-all' => {'confirm'},
+    'assistant draft' => {'suggestion', 'now', 'origin'},
+    'assistant drafts' => {'status'},
+    'assistant draft-accept' ||
+    'assistant draft-decline' => {'draftId', 'expectedVersion', 'at'},
+    'assistant draft-delete' => {'draftId', 'expectedVersion', 'confirm'},
     _ => invalid('Unknown command.'),
   };
   checkKeys(request, {'schemaVersion', 'database', ...fields});
@@ -172,7 +189,51 @@ Future<Map<String, Object?>> _conversations(
   final store = await TrainingStore.open(database);
   try {
     final service = AssistantService(store);
+    final suggestions = AssistantDraftService(store);
     switch (command) {
+      case 'assistant draft':
+        return ok(
+          (await suggestions.suggest(
+            request['suggestion'],
+            now: now(),
+            origin: request['origin'],
+          )).toJson(),
+        );
+      case 'assistant drafts':
+        final status = request['status'];
+        if (status != null &&
+            !const {'pending', 'accepted', 'declined'}.contains(status))
+          invalid('status is pending, accepted or declined.');
+        return ok({
+          'suggestions': [
+            for (final d in await suggestions.drafts(status: status as String?))
+              d.toJson(),
+          ],
+        });
+      case 'assistant draft-accept':
+        final at = requiredString(request, 'at');
+        parseInstant(at, 'at');
+        final done = await suggestions.accept(
+          identifier(request, 'draftId'),
+          version('expectedVersion'),
+          at,
+        );
+        return ok({'suggestion': done.draft.toJson(), 'record': done.record});
+      case 'assistant draft-decline':
+        final at = requiredString(request, 'at');
+        parseInstant(at, 'at');
+        return ok({
+          'suggestion': (await suggestions.decline(
+            identifier(request, 'draftId'),
+            version('expectedVersion'),
+            at,
+          )).toJson(),
+        });
+      case 'assistant draft-delete':
+        if (!flag('confirm')) invalid('Deleting needs confirm:true.');
+        final id = identifier(request, 'draftId');
+        await suggestions.delete(id, version('expectedVersion'));
+        return ok({'deleted': id});
       case 'assistant settings':
         final s = await service.settingsRevision();
         return ok({

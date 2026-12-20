@@ -9,6 +9,7 @@ import 'package:bodytmi_app/src/profile.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'gym_start_test.dart' show pumped;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
 
 final class _Keys implements AssistantKeyStore {
@@ -152,7 +153,7 @@ void main() {
       );
     });
     try {
-      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      await tester.binding.setSurfaceSize(const Size(420, 2000));
       await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
       await settle();
       openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);
@@ -244,6 +245,135 @@ void main() {
     }
   });
 
+  testWidgets('a suggestion is offered only when allowed and waits', (
+    tester,
+  ) async {
+    late Directory dir;
+    late ProfileClient profile;
+    final sent = <Map>[];
+    final replies = <Map<String, Object?>>[];
+    assistantKeyStore = _Keys();
+    assistantTransport = (uri, headers, body, timeout) async {
+      sent.add(jsonDecode(body) as Map);
+      return (200, jsonEncode(_reply(replies.removeAt(0))));
+    };
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    Future<int> goals() async {
+      final list = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('goal list'),
+      );
+      return (list['goals']! as List).length;
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-suggest-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 2000));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      final before = await goals();
+      openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);
+      await waitFor(tester, find.byKey(const ValueKey('assistant-setup')));
+      await tester.tap(find.byKey(const ValueKey('assistant-setup')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-endpoint')));
+      await settle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-endpoint')),
+        'https://example.org/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-model')),
+        'helper',
+      );
+      // Off unless turned on.
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('assistant-drafts')),
+            )
+            .value,
+        isFalse,
+      );
+      await tester.tap(find.byKey(const ValueKey('assistant-drafts')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('assistant-save')));
+      await waitFor(tester, find.byKey(const ValueKey('new-conversation')));
+      await settle();
+
+      await tester.tap(find.byKey(const ValueKey('new-conversation')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-message')));
+      await settle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-message')),
+        'Suggest a step goal',
+      );
+      replies.add({
+        'content': null,
+        'tool_calls': [
+          {
+            'id': 'call-1',
+            'type': 'function',
+            'function': {
+              'name': 'suggest',
+              'arguments': jsonEncode({
+                'op': 'goal',
+                'name': 'Walk more',
+                'series': 'measure:steps',
+                'relation': 'atLeast',
+                'value': 9000,
+                'reason': 'You average about 8000 steps.',
+              }),
+            },
+          },
+        ],
+      });
+      replies.add({'content': 'I suggested a goal; accept it if you like.'});
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await waitFor(tester, find.byKey(const ValueKey('send-confirm')));
+      await tester.tap(find.byKey(const ValueKey('send-confirm')));
+      await waitFor(tester, find.textContaining('I suggested a goal'));
+      await settle();
+      expect(jsonEncode(sent.first['tools']), contains('"suggest"'));
+      // Nothing was set.
+      expect(await goals(), before);
+
+      await tester.tap(find.byType(BackButton));
+      await waitFor(tester, find.text('Suggested goal'));
+      await settle();
+      expect(find.text('Walk more'), findsOneWidget);
+      expect(find.text('measure:steps: at least 9000 (mean)'), findsOneWidget);
+      expect(find.text('You average about 8000 steps.'), findsOneWidget);
+      expect(
+        find.text('Suggested by helper at example.org, not by BodyTMI'),
+        findsOneWidget,
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Accept'));
+      await waitFor(tester, find.textContaining('Added.'));
+      await settle();
+      expect(find.text('Suggested goal'), findsNothing);
+      expect(await goals(), before + 1);
+    } finally {
+      assistantTransport = null;
+      await tester.runAsync(() => profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+
   testWidgets('set up the assistant, ask, see what was sent, delete', (
     tester,
   ) async {
@@ -276,7 +406,7 @@ void main() {
       );
     });
     try {
-      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      await tester.binding.setSurfaceSize(const Size(420, 2000));
       await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
       await settle();
       openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);

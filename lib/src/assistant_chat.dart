@@ -349,8 +349,9 @@ Future<Map<String, Object?>> askAssistant({
   final useTools = settings.mode == 'tools';
   if (useTools && context != null)
     invalid('context is for the settings mode context.');
+  final drafts = useTools && settings.drafts;
   final instructions = useTools
-      ? assistantInstructions(now)
+      ? assistantInstructions(now, drafts: drafts)
       : assistantContextInstructions(now);
   final history = before?.chatMessages() ?? const [];
   final sentAgain = history.fold<int>(0, (n, m) => n + jsonEncode(m).length);
@@ -374,7 +375,7 @@ Future<Map<String, Object?>> askAssistant({
   int? promptTokens, completionTokens;
   var limitReached = false;
   Map<String, Object?>? error;
-  final tools = assistantToolDefinitions();
+  final tools = assistantToolDefinitions(drafts: drafts);
   try {
     for (var round = 0; ; round++) {
       final last = useTools && round >= settings.maxRounds;
@@ -432,6 +433,12 @@ Future<Map<String, Object?>> askAssistant({
           now: now,
           maxCharacters: settings.maxCharacters,
           exerciseDataset: exerciseDataset,
+          drafts: drafts,
+          origin: {
+            'conversationId': conversationId,
+            'endpoint': settings.endpoint,
+            'model': settings.model,
+          },
         );
         final text = jsonEncode(result['result']);
         log.add({

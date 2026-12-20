@@ -2794,4 +2794,40 @@ final class StringsEn extends S {
   @override
   String assistantSummaryOf(String topic, String from, String until) =>
       'Summary: $topic, $from to $until';
+  @override
+  String get assistantDrafts => 'Let the service suggest goals and trials';
+  @override
+  String get assistantDraftsHint =>
+      'Off unless you turn it on. A suggestion changes nothing until you accept it here; the service can also ask BodyTMI to review your diet plan, and any proposals from that wait in Diet plan. It can never change records, plans or targets itself.';
+  @override
+  String get suggestionsTitle => 'Suggestions';
+  @override
+  String get suggestionGoal => 'Suggested goal';
+  @override
+  String get suggestionTrial => 'Suggested trial';
+  @override
+  String suggestionFrom(String model, String host) =>
+      'Suggested by $model at $host, not by BodyTMI';
+  @override
+  String get suggestionAccept => 'Accept';
+  @override
+  String get suggestionDecline => 'Decline';
+  @override
+  String get suggestionAccepted => 'Added. You find it under Goals & trials.';
+  @override
+  String suggestionBaseline(String from, String until) =>
+      'Baseline $from to $until';
+  @override
+  String suggestionTrialPeriod(String from, String until) =>
+      'Trial $from to $until';
+  @override
+  String suggestionFromDate(String from) => 'from $from';
+  @override
+  String suggestionToDate(String until) => 'to $until';
+  @override
+  String targetAtLeast(String v) => 'at least $v';
+  @override
+  String targetAtMost(String v) => 'at most $v';
+  @override
+  String targetWithin(String a, String b) => '$a to $b';
 }
