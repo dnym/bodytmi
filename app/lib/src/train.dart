@@ -94,7 +94,7 @@ final class TrainScreen extends StatelessWidget {
     };
     return _TrainData(
       next,
-      history.take(20).toList(),
+      history,
       gymNames,
       await CatalogNames.load(p),
       [
@@ -286,24 +286,31 @@ final class TrainScreen extends StatelessWidget {
                   ),
               ],
             ),
-          const ProgressCard(),
-          const MuscleSetsCard(),
+          // Kept while scrolled away: reloading them changed their height
+          // and made the list jump.
+          const KeepAliveBox(child: ProgressCard()),
+          const KeepAliveBox(child: MuscleSetsCard()),
           SectionCard(
             title: s.history,
             child: data.history.isEmpty
                 ? EmptyNote(s.noFinishedWorkouts)
                 : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (final h in data.history)
-                        InkWell(
-                          onTap: () => h['imported'] == true
-                              ? openImportedSession(
-                                  context,
-                                  '${h['namespace']}',
-                                  '${h['sourceId']}',
-                                )
-                              : openSession(context, '${h['id']}'),
-                          child: _HistoryRow(h),
+                      for (final h in data.history.take(historyShown))
+                        _historyTile(context, h),
+                      if (data.history.length > historyShown)
+                        ListTile(
+                          key: const ValueKey('all-workouts'),
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(s.allWorkouts(data.history.length)),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  WorkoutHistoryScreen(data.history),
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -322,6 +329,32 @@ final class TrainScreen extends StatelessWidget {
     }
     return targets.values.map((q) => f.quantity(q, digits: 2)).join(' · ');
   }
+}
+
+/// How many finished workouts the Train tab lists.
+const historyShown = 5;
+
+Widget _historyTile(BuildContext context, Map<String, Object?> h) => InkWell(
+  onTap: () => h['imported'] == true
+      ? openImportedSession(context, '${h['namespace']}', '${h['sourceId']}')
+      : openSession(context, '${h['id']}'),
+  child: _HistoryRow(h),
+);
+
+/// Every finished workout, newest first.
+final class WorkoutHistoryScreen extends StatelessWidget {
+  const WorkoutHistoryScreen(this.history, {super.key});
+  final List<Map<String, Object?>> history;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(S.of(context).history)),
+    body: ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      itemCount: history.length,
+      itemBuilder: (context, i) => _historyTile(context, history[i]),
+    ),
+  );
 }
 
 final class _HistoryRow extends StatelessWidget {

@@ -4,6 +4,7 @@ import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/history.dart';
 import 'package:bodytmi_app/src/profile.dart';
+import 'package:bodytmi_app/src/train.dart';
 import 'package:bodytmi_app/src/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +67,26 @@ void main() {
       await waitFor(tester, find.text('UPPER A · ROW'));
       expect(here('24.5 kg × 11'), findsOneWidget);
       expect(here('22 kg × 15'), findsOneWidget);
+      // The tab lists the latest five workouts; all six are one tap away.
+      await tester.tap(find.byType(BackButton));
+      await tester.pump(const Duration(milliseconds: 500));
+      final allWorkouts = find.byKey(const ValueKey('all-workouts'));
+      await waitFor(tester, allWorkouts);
+      expect(find.text('All workouts (6)'), findsOneWidget);
+      await tester.ensureVisible(allWorkouts);
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(allWorkouts);
+      await waitFor(tester, find.byType(WorkoutHistoryScreen));
+      expect(
+        find.descendant(
+          of: find.descendant(
+            of: find.byType(WorkoutHistoryScreen),
+            matching: find.byType(ListView),
+          ),
+          matching: find.byType(InkWell),
+        ),
+        findsNWidgets(6),
+      );
     } finally {
       await pumped(tester, profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));

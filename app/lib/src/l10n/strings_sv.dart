@@ -2953,4 +2953,8 @@ final class StringsSv extends S {
   @override
   String deleteBlueprintProgramBody(int workouts, int rules) =>
       'Detta tar bort programmet tillsammans med det som mallen skapade för det: $workouts pass och $rules progressionsregler. Inget har loggats med dem. Själva mallen finns kvar.';
+  @override
+  String allExercises(int n) => 'Alla övningar ($n)';
+  @override
+  String allWorkouts(int n) => 'Alla pass ($n)';
 }

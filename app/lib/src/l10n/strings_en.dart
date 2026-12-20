@@ -2867,4 +2867,8 @@ final class StringsEn extends S {
   @override
   String deleteBlueprintProgramBody(int workouts, int rules) =>
       'This deletes the program together with what its blueprint created for it: $workouts workouts and $rules progression rules. Nothing was logged with them. The blueprint itself stays.';
+  @override
+  String allExercises(int n) => 'All exercises ($n)';
+  @override
+  String allWorkouts(int n) => 'All workouts ($n)';
 }

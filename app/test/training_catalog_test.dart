@@ -145,6 +145,10 @@ void main() {
       Navigator.of(tester.element(find.text('Exercise groups'))).pop();
       await settle(tester);
       await tester.tap(find.text('Train').last);
+      // The tab lists the latest few; the whole list is its own screen.
+      await waitFor(tester, find.byKey(const ValueKey('all-exercises')));
+      await tester.ensureVisible(find.byKey(const ValueKey('all-exercises')));
+      await tester.tap(find.byKey(const ValueKey('all-exercises')));
       await waitFor(tester, find.byKey(const ValueKey('group-pull')));
       await settle(tester);
       await tester.ensureVisible(find.byKey(const ValueKey('group-pull')));

@@ -30,6 +30,18 @@ final class ExerciseHistory {
   bool get imported =>
       [...weight, ...duration, ...reps].every((s) => s['imported'] == true);
 
+  /// When the exercise was last done ('' when it has no points).
+  String get latestAt {
+    var latest = '';
+    for (final s in [...weight, ...duration, ...reps]) {
+      for (final p in (s['points'] as List?) ?? const []) {
+        final at = '${(p as Map)['startedAt']}';
+        if (at.compareTo(latest) > 0) latest = at;
+      }
+    }
+    return latest;
+  }
+
   /// The newest session's top weight (or time), or its best reps.
   Map<String, Object?>? get latestTop {
     final points = [
@@ -120,40 +132,67 @@ typedef _Progress = (
   Map<String, ({String name, Set<String> exercises})>,
 );
 
-final class ProgressCard extends StatefulWidget {
+/// How many exercises the Train tab's Progress card lists.
+const progressShown = 5;
+
+Widget _exerciseTile(
+  BuildContext context,
+  ExerciseHistory h,
+  CatalogNames names,
+) {
+  final f = Fmt.of(context);
+  final s = S.of(context);
+  return ListTile(
+    contentPadding: EdgeInsets.zero,
+    title: Text(names.exercise(context, h.exercise)),
+    subtitle: Text(
+      [
+        if (h.context['implementation'] != null)
+          names.implementation(context, '${h.context['implementation']}'),
+        if (h.context['equipment'] != null)
+          names.equipment(context, '${h.context['equipment']}'),
+        if (h.imported) s.imported,
+      ].join(' · '),
+    ),
+    trailing: h.latestTop == null
+        ? null
+        : Text(
+            f.quantity(
+              at(h.latestTop, ['actual', 'entered']) ?? h.latestTop!['actual'],
+              digits: 3,
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExerciseHistoryScreen(
+          history: h,
+          name: names.exercise(context, h.exercise),
+        ),
+      ),
+    ),
+  );
+}
+
+Future<_Progress> _loadProgress(ProfileClient p) async => (
+  await exerciseHistories(p),
+  await CatalogNames.load(p),
+  await exerciseGroups(p),
+);
+
+/// The Train tab's Progress card: the exercises done most recently, and a
+/// link to all of them. The whole list is its own screen, so the tab stays
+/// short however much history there is.
+final class ProgressCard extends StatelessWidget {
   const ProgressCard({super.key});
 
   @override
-  State<ProgressCard> createState() => _ProgressCardState();
-}
-
-final class _ProgressCardState extends State<ProgressCard> {
-  /// The exercise group shown (More → Exercise groups), or null for all.
-  String? group;
-
-  static Future<_Progress> _load(ProfileClient p) async => (
-    await exerciseHistories(p),
-    await CatalogNames.load(p),
-    await exerciseGroups(p),
-  );
-
-  @override
   Widget build(BuildContext context) => ProfileLoader<_Progress>(
-    load: _load,
+    load: _loadProgress,
     builder: (context, data) {
-      final (all, names, groups) = data;
-      final f = Fmt.of(context);
+      final (all, names, _) = data;
       final s = S.of(context);
-      final members = groups[group]?.exercises;
-      final list = [
-        for (final h in all)
-          if (members == null || members.contains(h.exercise)) h,
-      ];
-      final sorted = groups.entries.toList()
-        ..sort(
-          (a, b) =>
-              a.value.name.toLowerCase().compareTo(b.value.name.toLowerCase()),
-        );
+      final recent = [...all]..sort((a, b) => b.latestAt.compareTo(a.latestAt));
       return SectionCard(
         title: s.progress,
         child: all.isEmpty
@@ -161,69 +200,92 @@ final class _ProgressCardState extends State<ProgressCard> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (groups.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        ChoiceChip(
-                          label: Text(s.allGroups),
-                          selected: members == null,
-                          onSelected: (_) => setState(() => group = null),
-                        ),
-                        for (final g in sorted)
-                          ChoiceChip(
-                            key: ValueKey('group-${g.key}'),
-                            label: Text(g.value.name),
-                            selected: group == g.key,
-                            onSelected: (_) => setState(() => group = g.key),
-                          ),
-                      ],
-                    ),
-                  if (list.isEmpty) EmptyNote(s.groupNoHistory),
-                  for (final h in list)
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(names.exercise(context, h.exercise)),
-                      subtitle: Text(
-                        [
-                          if (h.context['implementation'] != null)
-                            names.implementation(
-                              context,
-                              '${h.context['implementation']}',
-                            ),
-                          if (h.context['equipment'] != null)
-                            names.equipment(
-                              context,
-                              '${h.context['equipment']}',
-                            ),
-                          if (h.imported) s.imported,
-                        ].join(' · '),
-                      ),
-                      trailing: h.latestTop == null
-                          ? null
-                          : Text(
-                              f.quantity(
-                                at(h.latestTop, ['actual', 'entered']) ??
-                                    h.latestTop!['actual'],
-                                digits: 3,
-                              ),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => ExerciseHistoryScreen(
-                            history: h,
-                            name: names.exercise(context, h.exercise),
-                          ),
-                        ),
+                  for (final h in recent.take(progressShown))
+                    _exerciseTile(context, h, names),
+                  // Always there: the full screen also filters by group.
+                  ListTile(
+                    key: const ValueKey('all-exercises'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(s.allExercises(all.length)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AllProgressScreen(),
                       ),
                     ),
+                  ),
                 ],
               ),
       );
     },
+  );
+}
+
+/// Every exercise with history, by name, optionally one exercise group.
+final class AllProgressScreen extends StatefulWidget {
+  const AllProgressScreen({super.key});
+
+  @override
+  State<AllProgressScreen> createState() => _AllProgressScreenState();
+}
+
+final class _AllProgressScreenState extends State<AllProgressScreen> {
+  /// The exercise group shown (More → Exercise groups), or null for all.
+  String? group;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(S.of(context).progress)),
+    body: ProfileLoader<_Progress>(
+      load: _loadProgress,
+      builder: (context, data) {
+        final (all, names, groups) = data;
+        final s = S.of(context);
+        final members = groups[group]?.exercises;
+        final list = [
+          for (final h in all)
+            if (members == null || members.contains(h.exercise)) h,
+        ];
+        final sorted = groups.entries.toList()
+          ..sort(
+            (a, b) => a.value.name.toLowerCase().compareTo(
+              b.value.name.toLowerCase(),
+            ),
+          );
+        final head = groups.isEmpty ? 0 : 1;
+        return ListView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          itemCount: head + (list.isEmpty ? 1 : list.length),
+          itemBuilder: (context, i) {
+            if (i < head) {
+              return Wrap(
+                spacing: 8,
+                children: [
+                  ChoiceChip(
+                    label: Text(s.allGroups),
+                    selected: members == null,
+                    onSelected: (_) => setState(() => group = null),
+                  ),
+                  for (final g in sorted)
+                    ChoiceChip(
+                      key: ValueKey('group-${g.key}'),
+                      label: Text(g.value.name),
+                      selected: group == g.key,
+                      onSelected: (_) => setState(() => group = g.key),
+                    ),
+                ],
+              );
+            }
+            if (list.isEmpty) {
+              return EmptyNote(
+                all.isEmpty ? s.progressEmpty : s.groupNoHistory,
+              );
+            }
+            return _exerciseTile(context, list[i - head], names);
+          },
+        );
+      },
+    ),
   );
 }
 

@@ -1854,6 +1854,8 @@ abstract class S {
   String progressionStepNote(String step);
   String get ladderDeloadHelp;
   String deleteBlueprintProgramBody(int workouts, int rules);
+  String allExercises(int n);
+  String allWorkouts(int n);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

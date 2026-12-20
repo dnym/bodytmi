@@ -560,3 +560,25 @@ Future<ArchiveOrDelete?> askArchiveOrDelete(
     ),
   );
 }
+
+/// Keeps [child] built while it is scrolled out of a lazy list, so a card
+/// that loads its own data does not reload (and change height) on return.
+final class KeepAliveBox extends StatefulWidget {
+  const KeepAliveBox({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<KeepAliveBox> createState() => _KeepAliveBoxState();
+}
+
+final class _KeepAliveBoxState extends State<KeepAliveBox>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
