@@ -1,3 +1,7 @@
+import 'package:bodytmi_core/bodytmi_core.dart' show ExerciseDataset;
+import 'package:bodytmi_app/src/muscle_map.dart';
+
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
@@ -44,6 +48,13 @@ void main() {
       await settle();
       expect(find.byKey(const ValueKey('muscle-chest')), findsOneWidget);
       expect(find.byKey(const ValueKey('muscle-quads')), findsOneWidget);
+      // The body map shades the regions of trained groups only.
+      final map = tester.widget<MuscleMap>(
+        find.byKey(const ValueKey('muscle-map')),
+      );
+      expect(map.colors.keys, containsAll(['chest', 'quadriceps']));
+      expect(map.colors.containsKey('calves'), isFalse);
+      expect(find.text('10 or more'), findsOneWidget);
       expect(find.textContaining('/ week'), findsWidgets);
       expect(find.textContaining('Not trained:'), findsOneWidget);
       expect(find.textContaining('No muscles known'), findsNothing);
@@ -133,5 +144,23 @@ void main() {
       await pumped(tester, profile.close());
       await tester.runAsync(() => dir.delete(recursive: true));
     }
+  });
+
+  test('every muscle group region of the exercise library is drawn', () {
+    final dataset = ExerciseDataset.fromJson(
+      jsonDecode(
+        utf8.decode(
+          gzip.decode(
+            File('../data/exercises/openexercisedb.json.gz').readAsBytesSync(),
+          ),
+        ),
+      ),
+    );
+    final drawn = {...frontRegions.keys, ...backRegions.keys};
+    // The map shades by muscle group, so the groups' regions are the ones
+    // drawn (finer regions of single muscles are not).
+    final named = {for (final g in dataset.groups) ...g.regions};
+    expect(named.difference(drawn), isEmpty);
+    expect(drawn.difference(named), isEmpty);
   });
 }

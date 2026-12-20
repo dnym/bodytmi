@@ -68,7 +68,7 @@ void muscleSetsTests() {
                     'openexercisedb.json.gz',
               }))['data']!
               as Map<String, Object?>;
-      equal(data['policy'], 'bodytmi-muscle-sets/1');
+      equal(data['policy'], 'bodytmi-muscle-sets/2');
       equal(data['sessions'], 2);
       equal(data['sets'], 6);
       final groups = {
@@ -78,6 +78,21 @@ void muscleSetsTests() {
       equal(groups['triceps'], '1.5');
       equal(groups['shoulders'], '1.5');
       equal(groups['calves'], '0');
+      Map group(String id) => (data['groups']! as List).cast<Map>().firstWhere(
+        (g) => g['id'] == id,
+      );
+      // One week: sets per week equal the sets; under 5 is the lowest band.
+      equal(group('chest')['setsPerWeek'], '3.0');
+      equal(group('chest')['band'], 'under5');
+      equal(group('calves')['band'], null);
+      jsonEqual(group('chest')['regions'], ['chest']);
+      check(
+        '${(data['weeklySets']! as Map)['source']}'.contains('Schoenfeld'),
+        'guidance names its source',
+      );
+      equal(weeklySetBand(4.9), 'under5');
+      equal(weeklySetBand(5), '5to9');
+      equal(weeklySetBand(10), '10plus');
       equal(((data['groups']! as List).first as Map)['id'], 'chest');
       jsonEqual(data['unknown'], [
         {'exerciseId': 'mystery', 'sets': 3},

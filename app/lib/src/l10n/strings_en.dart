@@ -2639,4 +2639,17 @@ final class StringsEn extends S {
   @override
   String get galpinNeedsMass =>
       'Galpin rule of thumb: log a weigh-in to see it.';
+  @override
+  String get bodyFront => 'Front';
+  @override
+  String get bodyBack => 'Back';
+  @override
+  String get setsUnder5 => 'under 5 sets a week';
+  @override
+  String get sets5to9 => '5–9';
+  @override
+  String get sets10plus => '10 or more';
+  @override
+  String get weeklySetsNote =>
+      'The weekly-set groups compared by Schoenfeld, Ogborn and Krieger (2017), who found more muscle growth with more weekly sets. They describe how much you did; they are not a target.';
 }

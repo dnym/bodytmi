@@ -2724,4 +2724,17 @@ final class StringsSv extends S {
   @override
   String get galpinNeedsMass =>
       'Galpins tumregel: logga en vägning för att se den.';
+  @override
+  String get bodyFront => 'Framsida';
+  @override
+  String get bodyBack => 'Baksida';
+  @override
+  String get setsUnder5 => 'under 5 set i veckan';
+  @override
+  String get sets5to9 => '5–9';
+  @override
+  String get sets10plus => '10 eller fler';
+  @override
+  String get weeklySetsNote =>
+      'Grupperna av set per vecka som Schoenfeld, Ogborn och Krieger (2017) jämförde; de fann mer muskeltillväxt med fler set per vecka. De beskriver hur mycket du gjort och är inget mål.';
 }

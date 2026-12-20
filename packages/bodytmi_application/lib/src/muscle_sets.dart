@@ -2,7 +2,39 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'training_repository.dart';
 
-/// Working sets per muscle group (policy `bodytmi-muscle-sets/1`) from
+/// Schoenfeld, Ogborn & Krieger (2017) compared weekly sets per muscle in
+/// three categories, under 5, 5–9 and 10 or more, and found a graded
+/// dose-response: more weekly sets, more muscle growth (abstract checked
+/// 2026-12-20 via Europe PMC). The categories describe volume; they are
+/// not a prescription.
+const weeklySetGuidance = {
+  'bands': [
+    {'id': 'under5', 'below': 5},
+    {'id': '5to9', 'from': 5, 'below': 10},
+    {'id': '10plus', 'from': 10},
+  ],
+  'source':
+      'Schoenfeld BJ, Ogborn D, Krieger JW. Dose-response relationship '
+      'between weekly resistance training volume and increases in muscle '
+      'mass: a systematic review and meta-analysis. J Sports Sci '
+      '2017;35(11):1073-1082, doi:10.1080/02640414.2016.1210197',
+  'note':
+      'The categories of weekly sets per muscle compared in the '
+      'meta-analysis, which found more growth with more weekly sets. '
+      'Counting a secondary muscle as half a set is this app\'s '
+      'convention, not the study\'s.',
+};
+
+/// The [weeklySetGuidance] band of [setsPerWeek]; null when none.
+String? weeklySetBand(double setsPerWeek) => setsPerWeek <= 0
+    ? null
+    : setsPerWeek < 5
+    ? 'under5'
+    : setsPerWeek < 10
+    ? '5to9'
+    : '10plus';
+
+/// Working sets per muscle group (policy `bodytmi-muscle-sets/2`) from
 /// finalized sessions that started in [from, until): every completed set
 /// that is not a warm-up, planned or extra, of the exercise it was done as
 /// (a substitute's when substituted). Each set counts once per dataset
@@ -10,7 +42,9 @@ import 'training_repository.dart';
 /// the group, else half when a secondary one is. Muscles come from the
 /// exercise's latest catalog revision; exercises without known muscles
 /// are listed under `unknown` with their set counts, never guessed.
-/// Imported history is not included.
+/// Imported history is not included. Each group also gets `setsPerWeek`
+/// (its sets scaled to seven days of the range), the [weeklySetGuidance]
+/// `band` that falls in and the dataset's body-map `regions`.
 Map<String, Object?> muscleSets({
   required List<TrainingSession> sessions,
   required Map<String, ExerciseMuscles?> muscles,
@@ -64,12 +98,17 @@ Map<String, Object?> muscleSets({
     return halves.isEven ? '${halves ~/ 2}' : '${halves ~/ 2}.5';
   }
 
+  final weeks = until.difference(from).inSeconds / (7 * 86400);
+  double perWeek(String id) => (full[id]! + half[id]! / 2) / weeks;
   final rows = [
     for (final g in groups)
       {
         'id': g.id,
         'name': g.name,
+        'regions': g.regions,
         'sets': sets(full[g.id]!, half[g.id]!),
+        'setsPerWeek': perWeek(g.id).toStringAsFixed(1),
+        'band': weeklySetBand(perWeek(g.id)),
         'primarySets': full[g.id],
         'secondarySets': half[g.id],
       },
@@ -77,7 +116,8 @@ Map<String, Object?> muscleSets({
   double value(Map<String, Object?> r) => double.parse('${r['sets']}');
   rows.sort((a, b) => value(b).compareTo(value(a)));
   return {
-    'policy': 'bodytmi-muscle-sets/1',
+    'policy': 'bodytmi-muscle-sets/2',
+    'weeklySets': weeklySetGuidance,
     'from': formatInstant(from, 0),
     'until': formatInstant(until, 0),
     'dataset': {'id': dataset.id, 'version': dataset.version},

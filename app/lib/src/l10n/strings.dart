@@ -1762,6 +1762,12 @@ abstract class S {
   String get galpinNote;
   String galpinLine(String low, String high, String minutes);
   String get galpinNeedsMass;
+  String get bodyFront;
+  String get bodyBack;
+  String get setsUnder5;
+  String get sets5to9;
+  String get sets10plus;
+  String get weeklySetsNote;
   String get allGroups;
 }
 

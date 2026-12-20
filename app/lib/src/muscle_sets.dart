@@ -5,6 +5,7 @@ import 'catalog_names.dart';
 import 'exercise_dataset.dart' show exerciseDataset;
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'muscle_map.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show EntrySheet, ProblemText, saveAndClose;
 import 'widgets.dart';
@@ -85,9 +86,58 @@ final class _MuscleSetsCardState extends State<MuscleSetsCard> {
       for (final u in data['unknown']! as List) '${(u as Map)['exerciseId']}',
     ];
     final scheme = Theme.of(context).colorScheme;
+    // The body map: each region shaded by its group's weekly-set band.
+    Color shade(String band) => scheme.primary.withValues(
+      alpha: switch (band) {
+        'under5' => 0.3,
+        '5to9' => 0.62,
+        _ => 1.0,
+      },
+    );
+    final colors = {
+      for (final g in groups)
+        if (g['band'] case final String band)
+          for (final r in (g['regions'] as List?) ?? const [])
+            '$r': shade(band),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        MuscleMap(
+          key: const ValueKey('muscle-map'),
+          colors: colors,
+          labels: (s.bodyFront, s.bodyBack),
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 12,
+          children: [
+            for (final (band, label) in [
+              ('under5', s.setsUnder5),
+              ('5to9', s.sets5to9),
+              ('10plus', s.sets10plus),
+            ])
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: shade(band),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(label, style: Theme.of(context).textTheme.labelSmall),
+                ],
+              ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Muted(s.weeklySetsNote, align: TextAlign.center),
+        const SizedBox(height: 10),
         for (final g in trained)
           Padding(
             key: ValueKey('muscle-${g['id']}'),
