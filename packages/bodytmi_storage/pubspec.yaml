@@ -6,8 +6,8 @@ resolution: workspace
 environment:
   sdk: ^3.10.0
 dependencies:
-  bodytmi_core: ^0.1.0
-  bodytmi_application: ^0.1.0
+  bodytmi_core: ^1.0.0
+  bodytmi_application: ^1.0.0
   drift: ^2.35.3
   sqlite3: ^3.1.0
   crypto: ^3.0.8
