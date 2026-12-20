@@ -1,4 +1,5 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'assistant_service.dart';
 import 'catalog_removal_service.dart';
 import 'csv_import_service.dart';
 import 'diary_service.dart';
@@ -64,6 +65,8 @@ final Map<String, _Decoder> _decoders = {
   waterCupsKind: decodeWaterCups,
   waterSettingsKind: decodeWaterSettings,
   waterExtraKind: decodeWaterExtra,
+  assistantSettingsKind: decodeAssistantSettings,
+  assistantConversationKind: decodeAssistantConversation,
   workoutArchiveKind: decodeWorkoutArchive,
   foodArchiveKind: decodeFoodArchive,
   for (final kind in removableCatalogKinds)

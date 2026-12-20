@@ -10,6 +10,7 @@ export 'src/daily_commands.dart';
 export 'src/planning_commands.dart';
 export 'src/removal_commands.dart';
 export 'src/stats_commands.dart';
+export 'src/assistant_chat.dart';
 export 'src/assistant_commands.dart';
 export 'src/assistant_tools.dart';
 export 'src/dispatch.dart';

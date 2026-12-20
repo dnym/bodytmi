@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "database": "profile.sqlite",
+  "conversationId": "weight-check",
+  "expectedVersion": 0,
+  "message": "How has my weight changed over the last month?",
+  "now": "2026-12-20T12:00:00+01:00",
+  "confirmSend": true,
+  "keyFile": "assistant-key.txt"
+}
