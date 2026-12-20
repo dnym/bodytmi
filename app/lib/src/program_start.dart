@@ -289,7 +289,9 @@ final class ProgramStartScreen extends StatelessWidget {
                     title: Text(
                       '${at(p, ['definition', 'name']) ?? at(p, ['definition', 'id'])}',
                     ),
-                    subtitle: Text(S.of(context).revision(p['revision']!)),
+                    subtitle: Text(
+                      S.of(context).workoutDays(_dayCount(p['definition'])),
+                    ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -923,3 +925,12 @@ final class _BlueprintScreenState extends State<BlueprintScreen> {
     ),
   );
 }
+
+/// How many days a program definition holds.
+int _dayCount(Object? node) => switch (node) {
+  Map m =>
+    (m['type'] == 'day' ? 1 : 0) +
+        m.values.fold<int>(0, (a, v) => a + _dayCount(v)),
+  List l => l.fold<int>(0, (a, v) => a + _dayCount(v)),
+  _ => 0,
+};

@@ -116,11 +116,17 @@ void main() {
       await settle(tester);
 
       await tester.tap(find.text('Upper/Lower'));
-      await waitFor(tester, find.textContaining('revision 2 available'));
+      await waitFor(
+        tester,
+        find.textContaining('The workout has changed since'),
+      );
       await settle(tester);
       await tester.tap(find.text('Use the latest workout revisions (1 day)'));
       await settle(tester);
-      expect(find.textContaining('revision 2 available'), findsNothing);
+      expect(
+        find.textContaining('The workout has changed since'),
+        findsNothing,
+      );
       await tester.tap(find.text('Save program'));
       await waitFor(tester, find.text('Update running programs?'));
       await tester.tap(find.text('Update'));
@@ -188,6 +194,74 @@ void main() {
           'revision': 1,
         },
       ]);
+    } finally {
+      await close(tester);
+    }
+  });
+
+  testWidgets('a day made with a new workout, written from the program', (
+    tester,
+  ) async {
+    await open(tester);
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 2600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await tester.pump(const Duration(milliseconds: 300));
+      openProgramStart(
+        tester.element(find.byType(Scaffold).first),
+        clock: clock,
+      );
+      await waitFor(tester, find.text('New program'));
+      await realSettle(tester);
+      await tester.ensureVisible(find.text('New program'));
+      await tester.tap(find.text('New program'));
+      await waitFor(tester, find.text('No days yet.'));
+      await realSettle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Pulls');
+      // The workout is written without leaving the program.
+      await tester.tap(find.byKey(const ValueKey('day-new-workout')));
+      await waitFor(tester, find.text('No exercises yet.'));
+      await realSettle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Name'),
+        'Pull day',
+      );
+      await tester.tap(find.text('Add exercise'));
+      await realSettle(tester);
+      await tester.tap(find.text('Tap to choose'));
+      await realSettle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search or name a new exercise'),
+        'Rope row',
+      );
+      await realSettle(tester);
+      await tester.tap(find.text('New exercise: Rope row'));
+      await realSettle(tester);
+      await tester.enterText(find.byKey(const ValueKey('reps')), '8');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '40');
+      await tester.tap(find.text('Done').last);
+      await realSettle(tester);
+      await tester.tap(find.text('Save workout'));
+      await waitFor(tester, find.text('Save program'));
+      await realSettle(tester);
+      // Saved, it is the program's next day.
+      expect(find.text('Pull day'), findsOneWidget);
+      await tester.tap(find.text('Save program'));
+      await waitFor(tester, find.text('Program saved (revision 1)'));
+      final shown = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('program show', {
+          'programId': 'pulls',
+        }),
+      );
+      final plan = (shown['definition']! as Map)['plan']! as Map;
+      expect(
+        [
+          for (final d in plan['children']! as List)
+            ((d as Map)['templateId'], d['revision']),
+        ],
+        [('pull-day', 1)],
+      );
     } finally {
       await close(tester);
     }

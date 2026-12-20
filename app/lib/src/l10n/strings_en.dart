@@ -2920,4 +2920,54 @@ final class StringsEn extends S {
       'The target stays at the bottom of the range: holding every set at least that long is a good workout. When every set reaches the top of the range, the weight goes up. How much the weight goes up, and any deload, is set on each exercise.';
   @override
   String get addTime => 'Add time';
+  @override
+  String get setsHeading => 'Sets';
+  @override
+  String get setsField => 'Sets';
+  @override
+  String get upToOptional => 'Up to (optional)';
+  @override
+  String get repRangeHelp => 'For a range such as 6–9';
+  @override
+  String get timeRangeHelp => 'For a range such as 30–60';
+  @override
+  String get byRange => 'Add weight at the top of the range';
+  @override
+  String get byRepRangeHelp =>
+      'One more rep on every set each workout. When every set reaches the top of the range, the weight goes up and reps start again at the bottom.';
+  @override
+  String get byTimeRangeHelp =>
+      'When every set reaches the top of the range, the weight goes up and the time starts again at the bottom.';
+  @override
+  String get secondsMoreHelp =>
+      '0 keeps the target at the bottom: any time from there up counts.';
+  @override
+  String get exerciseDetails => 'Details';
+  @override
+  String get exerciseDetailsNote =>
+      'Equipment, setup note, tempo and other options';
+  @override
+  String get enterSets => 'Enter how many sets, 1 to 50.';
+  @override
+  String aimFor(String effort) => 'Aim for $effort';
+  @override
+  String percentOfFirst(String percent) => '$percent % of #1';
+  @override
+  String get effortColumn => 'Effort';
+  @override
+  String get restSecondsField => 'Rest (s)';
+  @override
+  String exerciseCount(int count) =>
+      plural(count, '1 exercise', '$count exercises');
+  @override
+  String workoutDays(int count) =>
+      plural(count, '1 workout', '$count workouts');
+  @override
+  String copyOf(String name) => '$name copy';
+  @override
+  String get workoutSavedPlain => 'Workout saved';
+  @override
+  String get workoutChangedSince => 'The workout has changed since';
+  @override
+  String get dayWithNewWorkout => 'New workout';
 }

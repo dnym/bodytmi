@@ -58,6 +58,18 @@ final class TodayData {
       'attributes': {'context': 'health'},
     });
     final runs = <NextWorkout>[];
+    // A day without a label of its own is called what its workout is.
+    Map<String, String>? names;
+    Future<String> workoutName(String? id) async {
+      if (id == null) return '';
+      names ??= {
+        for (final r in maps(await p.call<List<Object?>>('store list')))
+          if (at(r, ['definition', 'name']) case final String name)
+            '${at(r, ['definition', 'id'])}': name,
+      };
+      return names![id] ?? id;
+    }
+
     for (final run in maps(
       await p.call<List<Object?>>('run list', {'status': 'active'}),
     )) {
@@ -73,7 +85,9 @@ final class TodayData {
           program:
               at(run, ['program', 'definition', 'name']) as String? ??
               run['id']! as String,
-          label: day['label'] as String? ?? day['templateId'] as String? ?? '',
+          label:
+              day['label'] as String? ??
+              await workoutName(day['templateId'] as String?),
           gym: run['gym'] as String?,
           inProgress: run['currentSessionId'] as String?,
           ordinal: at(schedule, ['days', 0, 'ordinal']) as int?,

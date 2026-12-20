@@ -618,9 +618,11 @@ Future<Map<String, Object?>?> newDeload(
 /// deload are set on each exercise. Publishes it and returns its
 /// `preset list` row. With [timed] null the sheet asks which it is.
 final class _PresetSheet extends StatefulWidget {
-  const _PresetSheet({required this.taken, this.timed});
+  const _PresetSheet({required this.taken});
   final Set<String> taken;
-  final bool? timed;
+
+  /// Reps or time is asked in the sheet.
+  bool? get timed => null;
 
   @override
   State<_PresetSheet> createState() => _PresetSheetState();

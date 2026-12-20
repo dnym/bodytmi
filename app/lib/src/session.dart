@@ -379,6 +379,7 @@ final class _SessionScreenState extends State<SessionScreen>
           set: {...(cur['set']! as Map<String, Object?>), 'status': 'review'},
           label: s.reviewOf(_slotTitle(slotId)),
           slot: _slot(slotId),
+          target: _targetRpe[at(cur, ['set', 'id'])],
           omit: {'${c.clock['metric']}'},
         ),
       );
@@ -653,7 +654,11 @@ final class _SessionScreenState extends State<SessionScreen>
                           ? null
                           : () => _logSet(set, const {'acceptSuggested': true}),
                       onTap: busy ? null : () => _openSet(set, slotId),
-                      note: _setNote(f, set, current: identical(set, current)),
+                      note: _withAim(
+                        f,
+                        set,
+                        _setNote(f, set, current: identical(set, current)),
+                      ),
                     ),
                 ],
               ),
@@ -713,6 +718,7 @@ final class _SessionScreenState extends State<SessionScreen>
         set: set,
         label: S.of(context).setOf(_slotTitle(slotId), _setLabel(set)),
         slot: _slot(slotId),
+        target: _targetRpe[set['id']],
         plates:
             set['status'] == 'completed' &&
             instance?.snapshot['loading'] != null,
@@ -842,6 +848,15 @@ final class _SessionScreenState extends State<SessionScreen>
   /// Plate hints for (instance revision, target) pairs; null while loading
   /// or when the instance has no plate loading.
   final _plateHints = <String, String?>{};
+
+  /// A planned set's note with its target effort first ("Aim for RPE 8 ·
+  /// 2 RIR").
+  String? _withAim(Fmt f, Map<String, Object?> set, String? note) {
+    final target = set['status'] == 'planned' ? _targetRpe[set['id']] : null;
+    if (target == null) return note;
+    final aim = f.s.aimFor(effortLabel(f.s, target));
+    return note == null ? aim : '$aim · $note';
+  }
 
   String? _setNote(Fmt f, Map<String, Object?> set, {required bool current}) {
     if (set['loadArrangement'] case final Map arrangement) {
@@ -1318,15 +1333,25 @@ final class _SetRow extends StatelessWidget {
 /// A planned set's targets, with as-many-as-possible reps as "AMRAP" or,
 /// with a minimum, "6+".
 String plannedText(Fmt f, Map<String, Object?> set) {
-  final text = metricsText(f, set['suggested']);
   final reps = (set['objectives'] as Map?)?['reps'] as Map?;
+  // A rep range shows as the range, not as the one number suggested.
+  if (reps?['mode'] == 'range' && (set['suggested'] as Map?)?['reps'] != null) {
+    return metricsText(
+      f,
+      set['suggested'],
+      repsText:
+          '${f.number(at(reps, ['minimum', 'value']), digits: 0)}–'
+          '${f.number(at(reps, ['maximum', 'value']), digits: 0)}',
+    );
+  }
+  final text = metricsText(f, set['suggested']);
   if (reps?['mode'] != 'maxEffort') return text;
   final min = at(reps, ['minimum', 'value']);
   final amrap = min == null ? 'AMRAP' : '${f.number(min)}+';
   return text == '—' ? amrap : '$text × $amrap';
 }
 
-String metricsText(Fmt f, Object? metrics) {
+String metricsText(Fmt f, Object? metrics, {String? repsText}) {
   if (metrics is! Map || metrics.isEmpty) return '—';
   Object? entered(Object? q) => q is Map ? q['entered'] ?? q : q;
   // Weight is `mass` in most workouts and `load` in some blueprints.
@@ -1340,10 +1365,11 @@ String metricsText(Fmt f, Object? metrics) {
   ];
   return [
     if (mass != null && reps != null)
-      '${f.quantity(mass, digits: 3)} × ${f.number((reps as Map)['value'])}'
+      '${f.quantity(mass, digits: 3)} × '
+          '${repsText ?? f.number((reps as Map)['value'])}'
     else ...[
       if (mass != null) f.quantity(mass, digits: 3),
-      if (reps != null) f.s.reps(f.number((reps as Map)['value'])),
+      if (reps != null) f.s.reps(repsText ?? f.number((reps as Map)['value'])),
     ],
     ...rest,
   ].join(' · ');
@@ -1378,7 +1404,11 @@ final class _SetSheet extends StatefulWidget {
     this.otherEquipment = false,
     this.missingPlates = false,
     this.omit = const {},
+    this.target,
   });
+
+  /// The set's target effort (RPE), else null.
+  final String? target;
 
   /// Metrics measured elsewhere (a timed set's clock metric).
   final Set<String> omit;
@@ -1512,7 +1542,11 @@ final class _SetSheetState extends State<_SetSheet> {
               ),
             ),
           if (fields.isNotEmpty || review) ...[
-            Text(s.effortRating),
+            Text(
+              widget.target == null
+                  ? s.effortRating
+                  : '${s.effortRating} · ${s.aimFor(effortLabel(s, widget.target!))}',
+            ),
             const SizedBox(height: 6),
             EffortChips(
               value: rating,

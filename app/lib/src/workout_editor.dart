@@ -48,102 +48,110 @@ final class WorkoutsCard extends StatelessWidget {
   const WorkoutsCard({super.key});
 
   @override
-  Widget build(BuildContext context) =>
-      ProfileLoader<(List<Map<String, Object?>>, List<Map<String, Object?>>)>(
-        load: (p) async {
-          final archived = {
-            for (final a in await p.call<List<Object?>>('store archived'))
-              '${(a! as Map)['templateId']}',
-          };
-          final rows =
-              latestRows(
-                await p.call<List<Object?>>('store list'),
-                'definition',
-              ).values.toList()..sort(
-                (a, b) =>
-                    _name(a).toLowerCase().compareTo(_name(b).toLowerCase()),
-              );
-          bool gone(Map<String, Object?> r) =>
-              archived.contains('${at(r, ['definition', 'id'])}');
-          return (
-            rows.where((r) => !gone(r)).toList(),
-            rows.where(gone).toList(),
+  Widget build(
+    BuildContext context,
+  ) => ProfileLoader<(List<Map<String, Object?>>, List<Map<String, Object?>>)>(
+    load: (p) async {
+      final archived = {
+        for (final a in await p.call<List<Object?>>('store archived'))
+          '${(a! as Map)['templateId']}',
+      };
+      final rows =
+          latestRows(
+            await p.call<List<Object?>>('store list'),
+            'definition',
+          ).values.toList()..sort(
+            (a, b) => _name(a).toLowerCase().compareTo(_name(b).toLowerCase()),
           );
-        },
-        builder: (context, data) {
-          final s = S.of(context);
-          final (rows, archived) = data;
-          return SectionCard(
-            title: s.yourWorkouts,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (rows.isEmpty) EmptyNote(s.noWorkoutsYet),
-                for (final r in rows)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(_name(r)),
-                    subtitle: Text(s.revision(r['revision']!)),
-                    trailing: PopupMenuButton<String>(
-                      tooltip: s.moreOptions,
-                      onSelected: (v) => v == 'archive'
-                          ? _archive(context, r)
-                          : _delete(context, r, archived: false),
-                      itemBuilder: (_) => [
-                        PopupMenuItem(
-                          value: 'archive',
-                          child: Text(s.archiveWorkout),
-                        ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: Text(s.deleteWorkout),
-                        ),
-                      ],
-                    ),
-                    onTap: () => openWorkoutEditor(context, existing: r),
-                  ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton.icon(
-                    onPressed: () => openWorkoutEditor(context),
-                    icon: const Icon(Icons.add),
-                    label: Text(s.newWorkout),
+      bool gone(Map<String, Object?> r) =>
+          archived.contains('${at(r, ['definition', 'id'])}');
+      return (rows.where((r) => !gone(r)).toList(), rows.where(gone).toList());
+    },
+    builder: (context, data) {
+      final s = S.of(context);
+      final (rows, archived) = data;
+      return SectionCard(
+        title: s.yourWorkouts,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (rows.isEmpty) EmptyNote(s.noWorkoutsYet),
+            for (final r in rows)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(_name(r)),
+                subtitle: Text(
+                  s.exerciseCount(
+                    (at(r, ['definition', 'slots']) as List?)?.length ?? 0,
                   ),
                 ),
-                if (archived.isNotEmpty)
-                  ExpansionTile(
-                    tilePadding: EdgeInsets.zero,
-                    title: Text(s.archivedWorkouts(archived.length)),
-                    children: [
-                      Muted(s.archivedWorkoutsNote),
-                      for (final r in archived)
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(_name(r)),
-                          trailing: PopupMenuButton<String>(
-                            tooltip: s.moreOptions,
-                            onSelected: (v) => v == 'restore'
-                                ? _restore(context, r)
-                                : _delete(context, r, archived: true),
-                            itemBuilder: (_) => [
-                              PopupMenuItem(
-                                value: 'restore',
-                                child: Text(s.restoreWorkout),
-                              ),
-                              PopupMenuItem(
-                                value: 'delete',
-                                child: Text(s.deleteWorkout),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-              ],
+                trailing: PopupMenuButton<String>(
+                  tooltip: s.moreOptions,
+                  onSelected: (v) => switch (v) {
+                    'duplicate' => openWorkoutEditor(
+                      context,
+                      existing: r,
+                      copy: true,
+                    ),
+                    'archive' => _archive(context, r),
+                    _ => _delete(context, r, archived: false),
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'duplicate', child: Text(s.duplicate)),
+                    PopupMenuItem(
+                      value: 'archive',
+                      child: Text(s.archiveWorkout),
+                    ),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(s.deleteWorkout),
+                    ),
+                  ],
+                ),
+                onTap: () => openWorkoutEditor(context, existing: r),
+              ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => openWorkoutEditor(context),
+                icon: const Icon(Icons.add),
+                label: Text(s.newWorkout),
+              ),
             ),
-          );
-        },
+            if (archived.isNotEmpty)
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                title: Text(s.archivedWorkouts(archived.length)),
+                children: [
+                  Muted(s.archivedWorkoutsNote),
+                  for (final r in archived)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(_name(r)),
+                      trailing: PopupMenuButton<String>(
+                        tooltip: s.moreOptions,
+                        onSelected: (v) => v == 'restore'
+                            ? _restore(context, r)
+                            : _delete(context, r, archived: true),
+                        itemBuilder: (_) => [
+                          PopupMenuItem(
+                            value: 'restore',
+                            child: Text(s.restoreWorkout),
+                          ),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(s.deleteWorkout),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
       );
+    },
+  );
 
   static String _name(Map<String, Object?> r) =>
       '${at(r, ['definition', 'name']) ?? prettyId('${at(r, ['definition', 'id'])}')}';
@@ -312,12 +320,19 @@ final class WorkoutsCard extends StatelessWidget {
 /// Opens the editor on a new workout, or on [existing] (a `store list`
 /// row): in the simple view when it fits, else in the advanced view. Only
 /// a workout neither can read is refused, with a dialog.
-Future<void> openWorkoutEditor(
+///
+/// With [copy], [existing] opens as a new workout of its own ("… copy").
+/// Returns the workout saved, or null when nothing was.
+Future<({String id, int revision})?> openWorkoutEditor(
   BuildContext context, {
   Map<String, Object?>? existing,
+  bool copy = false,
 }) async {
   WorkoutDraft? draft;
   Outline? outline;
+  final copyName = existing == null
+      ? ''
+      : S.of(context).copyOf('${at(existing, ['definition', 'name']) ?? ''}');
   if (existing != null) {
     draft = _editable(existing);
     if (draft == null) {
@@ -344,17 +359,26 @@ Future<void> openWorkoutEditor(
           ],
         ),
       );
-      return;
+      return null;
     }
   }
-  if (!context.mounted) return;
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
+  if (copy) {
+    // The same content under a name and an identity of its own.
+    draft
+      ?..id = ''
+      ..name = copyName;
+    outline
+      ?..id = ''
+      ..name = copyName;
+  }
+  if (!context.mounted) return null;
+  return Navigator.of(context).push(
+    MaterialPageRoute<({String id, int revision})>(
       builder: (_) => WorkoutEditorScreen(
         draft: draft,
         outline: outline,
-        revision: existing?['revision'] as int?,
-        existing: existing != null,
+        revision: copy ? null : existing?['revision'] as int?,
+        existing: existing != null && !copy,
       ),
     ),
   );
@@ -571,33 +595,61 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
         'definition': definition,
         'expectedRevision': widget.revision ?? 0,
       });
-      navigator.pop();
-      messenger.showSnackBar(
-        SnackBar(content: Text(s.workoutSaved(r['revision'] ?? '?'))),
-      );
+      navigator.pop((id: newId, revision: (r['revision'] as int?) ?? 1));
+      messenger.showSnackBar(SnackBar(content: Text(s.workoutSavedPlain)));
     } on BodyTmiException catch (e) {
       if (mounted) setState(() => busy = false);
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
 
+  /// The range [e]'s double progression moves through, by target metric.
+  (String, String)? _workRange(_EditorData d, Fmt f, ExerciseDraft e) {
+    final preset = d.presets[e.preset?.id]?['preset'];
+    if (preset is! Map || preset['ruleType'] != 'double') return null;
+    final rule = preset['rule'];
+    if (rule is! Map || rule.containsKey('leverStep')) return null;
+    final metric = at(rule, ['lower', 'unit']) == 'rep' ? 'reps' : 'duration';
+    if (!e.targets.containsKey(metric)) return null;
+    return (
+      metric,
+      '${f.number(at(rule, ['lower', 'value']), digits: 0)}–'
+          '${f.number(at(rule, ['upper', 'value']), digits: 0)}',
+    );
+  }
+
+  /// The one group of work sets the exercise sheet can show for [b], or
+  /// null when its sets are laid out in a way only the grid edits.
+  static SetGroup? _workGroup(BlockDraft? b) {
+    if (b == null || b.superset) return null;
+    final work = [
+      for (final g in b.groups)
+        if (g.role == 'work' && g.ramp == null) g,
+    ];
+    return work.length == 1 && !work.single.eachSide ? work.single : null;
+  }
+
   Future<ExerciseDraft?> _editExercise(
     _EditorData d, {
     ExerciseDraft? existing,
+    SetGroup? work,
   }) async {
     final taken = draft.takenIds;
     if (existing != null) taken.remove(existing.slotId);
     final result = await showModalBottomSheet<_ExerciseResult>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => _ExerciseSheet(
         data: d,
         existing: existing,
         custom: custom,
         takenIds: taken,
+        work: work,
       ),
     );
     if (result == null) return null;
+    if (work != null) result.applySets?.call(work);
     if (result.customName != null) {
       custom[result.exercise.exercise] = result.customName!;
     }
@@ -605,15 +657,13 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   }
 
   Future<void> _addExercise(_EditorData d) async {
-    final e = await _editExercise(d);
+    final work = SetGroup(id: '', effortId: '');
+    final e = await _editExercise(d, work: work);
     if (e == null) return;
     setState(
       () => draft.blocks.add(
-        BlockDraft.straight(
-          id: '',
-          exercise: e,
-          groups: [SetGroup(id: '', effortId: '')],
-        )..restAfterFollows = true,
+        BlockDraft.straight(id: '', exercise: e, groups: [work])
+          ..restAfterFollows = true,
       ),
     );
   }
@@ -773,6 +823,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               final edited = await _editExercise(
                 d,
                 existing: copy.exercises.single,
+                work: _workGroup(copy),
               );
               if (edited != null && mounted) {
                 // A new exercise gets a slot named after it.
@@ -820,7 +871,11 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
                   : null,
               trailing: const Icon(Icons.edit_outlined, size: 20),
               onTap: () async {
-                final edited = await _editExercise(d, existing: e);
+                final edited = await _editExercise(
+                  d,
+                  existing: e,
+                  work: _workGroup(b),
+                );
                 if (edited != null) {
                   setState(() => b.exercises[ei] = edited);
                 }
@@ -855,6 +910,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               key: ObjectKey(b),
               exercise: b.exercises.single,
               block: b,
+              workRange: _workRange(d, f, b.exercises.single),
               changed: () => setState(() {}),
               editRamp: (g) => _editGroup(b, b.groups.indexOf(g)),
               addWarmups: () => _editGroup(
@@ -937,6 +993,11 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
   String _exerciseDetail(_EditorData d, ExerciseDraft e) {
     final s = S.of(context);
     final f = Fmt.of(context);
+    final line = _exerciseParts(d, e, s, f).join(' · ');
+    return line.isEmpty ? line : line[0].toUpperCase() + line.substring(1);
+  }
+
+  List<String> _exerciseParts(_EditorData d, ExerciseDraft e, S s, Fmt f) {
     return [
       if (d.implementations.containsKey(e.implementation))
         d.names.implementation(context, e.implementation),
@@ -954,7 +1015,7 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
               : s.progressionStepNote(
                   f.quantity(step['entered'] ?? step, digits: 3),
                 ),
-    ].join(' · ');
+    ];
   }
 
   // Straight blocks show targets on their group lines instead.
@@ -1059,10 +1120,16 @@ final class _WorkoutEditorScreenState extends State<WorkoutEditorScreen> {
 // ---------------------------------------------------------------- exercise
 
 final class _ExerciseResult {
-  _ExerciseResult(this.exercise, this.customName);
+  _ExerciseResult(this.exercise, this.customName, this.applySets);
   final ExerciseDraft exercise;
   final String? customName;
+
+  /// Writes what the sheet says about the work sets into their group.
+  final void Function(SetGroup work)? applySets;
 }
+
+/// The progression choice "add weight at the top of the range".
+const _byRange = '\u0001range';
 
 /// What a set is measured by.
 enum TargetKind { repsWeight, reps, time, timeWeight, other }
@@ -1088,11 +1155,18 @@ final class _ExerciseSheet extends StatefulWidget {
     required this.custom,
     required this.takenIds,
     this.existing,
+    this.work,
   });
   final _EditorData data;
   final Map<String, String> custom;
   final Set<String> takenIds;
   final ExerciseDraft? existing;
+
+  /// The exercise's work sets when they are one group the sheet can show
+  /// (how many, the rest between them, a rep range, the target effort);
+  /// null where the sets are laid out some other way (supersets, several
+  /// work groups), which the grid edits.
+  final SetGroup? work;
 
   @override
   State<_ExerciseSheet> createState() => _ExerciseSheetState();
@@ -1126,7 +1200,39 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   late String unit = '${widget.existing?.targets[massKey]?['unit'] ?? 'kg'}';
   late bool prefill =
       widget.existing == null || widget.existing!.prefill.contains(massKey);
-  late String? preset = widget.existing?.preset?.id;
+
+  /// The progression is the range typed here (a double progression made
+  /// or found when the sheet closes), not a rule picked by name.
+  late bool rangeProgress = _plainRange(widget.existing?.preset?.id);
+  late String? preset = rangeProgress ? null : widget.existing?.preset?.id;
+  bool _choseProgression = false;
+
+  bool _plainRange(String? id) {
+    final row = id == null ? null : widget.data.presets[id];
+    final rule = at(row, ['preset', 'rule']);
+    return at(row, ['preset', 'ruleType']) == 'double' &&
+        rule is Map &&
+        !rule.containsKey('leverStep');
+  }
+
+  bool get _rangeAllowed =>
+      kind == TargetKind.repsWeight || kind == TargetKind.timeWeight;
+
+  /// The top of the range (reps or seconds), the sets and the rest between
+  /// them, and seconds added per workout to a time target.
+  final repsTo = TextEditingController();
+  final durationTo = TextEditingController();
+  late final sets = TextEditingController(text: '${widget.work?.count ?? 3}');
+  late final rest = TextEditingController(
+    text: switch (widget.work) {
+      null => '120',
+      // One set rests before whatever follows it.
+      final g when g.count == 1 && g.restAfter > 0 => '${g.restAfter}',
+      final g => '${g.restBetween}',
+    },
+  );
+  final more = TextEditingController(text: '5');
+  late String? rpe = widget.work?.rpe;
 
   /// What the exercise gives a double progression: how much the weight
   /// goes up, whether the equipment used gives the step and the heaviest
@@ -1144,7 +1250,9 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   _steps = const [];
   String? _stepsFor;
 
-  String? get _ruleType => preset == null
+  String? get _ruleType => rangeProgress
+      ? 'double'
+      : preset == null
       ? null
       : at(widget.data.presets[preset], ['preset', 'ruleType']) as String?;
 
@@ -1155,6 +1263,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   /// A rule saved before rules were reduced to their scheme holds its own
   /// step and deload, and takes nothing from the exercise.
   bool get _completeRule {
+    if (rangeProgress) return false;
     final rule = at(widget.data.presets[preset], ['preset', 'rule']);
     return rule is Map &&
         (rule.containsKey('leverStep') ||
@@ -1269,6 +1378,44 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     reps.text = shown(t['reps']);
     weight.text = shown(t[massKey]);
     duration.text = shown(t['duration']);
+    if (rangeProgress) {
+      final rule =
+          at(widget.data.presets[widget.existing!.preset!.id], [
+                'preset',
+                'rule',
+              ])!
+              as Map;
+      String part(String key) => f.number(at(rule, [key, 'value']), digits: 3);
+      if (kind == TargetKind.timeWeight) {
+        duration.text = part('lower');
+        durationTo.text = part('upper');
+        more.text = part('step');
+      } else {
+        reps.text = part('lower');
+        repsTo.text = part('upper');
+      }
+    } else if (widget.work?.objectives['reps'] case final Map o
+        when o['mode'] == 'range') {
+      reps.text = f.number(at(o, ['minimum', 'value']), digits: 0);
+      repsTo.text = f.number(at(o, ['maximum', 'value']), digits: 0);
+    }
+    // A range typed where no progression is chosen progresses through it,
+    // unless told otherwise.
+    for (final c in [repsTo, durationTo]) {
+      c.addListener(() {
+        if (_choseProgression) return;
+        final wanted =
+            _rangeAllowed &&
+            (kind == TargetKind.timeWeight ? durationTo : repsTo).text
+                .trim()
+                .isNotEmpty;
+        if (wanted && !rangeProgress && preset == null) {
+          setState(() => rangeProgress = true);
+        } else if (!wanted && rangeProgress && widget.existing == null) {
+          setState(() => rangeProgress = false);
+        }
+      });
+    }
     final own = widget.existing?.progress['step'] as Map?;
     step.text = own == null
         ? (unit == 'lb' ? '5' : '2.5')
@@ -1282,6 +1429,11 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   @override
   void dispose() {
     step.dispose();
+    repsTo.dispose();
+    durationTo.dispose();
+    sets.dispose();
+    rest.dispose();
+    more.dispose();
     reps.dispose();
     weight.dispose();
     duration.dispose();
@@ -1392,11 +1544,13 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   List<MapEntry<String, Map<String, Object?>>> get _presets => [
     for (final e in widget.data.presets.entries)
       if (switch (at(e.value, ['preset', 'ruleType'])) {
+        // A plain range is typed on the exercise, not picked by name.
         'double' =>
-          kind ==
-              (at(e.value, ['preset', 'rule', 'lower', 'unit']) == 'rep'
-                  ? TargetKind.repsWeight
-                  : TargetKind.timeWeight),
+          !_plainRange(e.key) &&
+              kind ==
+                  (at(e.value, ['preset', 'rule', 'lower', 'unit']) == 'rep'
+                      ? TargetKind.repsWeight
+                      : TargetKind.timeWeight),
         // A threshold rule needs a step from the exercise, which this
         // sheet gives for reps with a weight; one already chosen stays.
         'threshold' =>
@@ -1412,7 +1566,84 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         e,
   ];
 
-  void _done() {
+  bool _saving = false;
+
+  /// The range typed for [from]–[to] as (low, high), high null when only
+  /// one number was given; null (with [problem] set) when it is not valid.
+  (int, int?)? _range(
+    TextEditingController from,
+    TextEditingController to,
+    String missing,
+    String badRange,
+  ) {
+    final lo = int.tryParse(from.text.trim());
+    if (lo == null || lo < 1) {
+      setState(() => problem = missing);
+      return null;
+    }
+    final text = to.text.trim();
+    if (text.isEmpty) return (lo, null);
+    final hi = int.tryParse(text);
+    if (hi == null || hi <= lo) {
+      setState(() => problem = badRange);
+      return null;
+    }
+    return (lo, hi);
+  }
+
+  /// The saved double progression with exactly this range, made now when
+  /// there is none: ranges are typed on the exercise, never picked by name.
+  Future<Map<String, Object?>> _rangeRule(
+    S s,
+    int lo,
+    int hi,
+    int? secondsMore,
+  ) async {
+    final unit = secondsMore == null ? 'rep' : 's';
+    bool same(Object? q, int n) =>
+        q is Map &&
+        q['unit'] == unit &&
+        double.tryParse('${q['value']}') == n.toDouble();
+    for (final e in widget.data.presets.entries) {
+      final rule = at(e.value, ['preset', 'rule']);
+      if (_plainRange(e.key) &&
+          rule is Map &&
+          same(rule['lower'], lo) &&
+          same(rule['upper'], hi) &&
+          (secondsMore == null
+              ? rule['step'] == null
+              : same(rule['step'], secondsMore))) {
+        return e.value;
+      }
+    }
+    final title = secondsMore == null
+        ? s.rangeName('$lo', '$hi')
+        : (secondsMore == 0 ? s.fixedTimeName : s.timeRangeName)('$lo', '$hi');
+    final row = await ProfileScope.of(context)
+        .write<Map<String, Object?>>('preset publish', {
+          'preset': {
+            'id': freshId(
+              title,
+              widget.data.presets.keys.toSet(),
+              fallback: 'progression',
+            ),
+            'name': title,
+            'ruleType': 'double',
+            'rule': {
+              'lower': {'value': '$lo', 'unit': unit},
+              'upper': {'value': '$hi', 'unit': unit},
+              if (secondsMore != null)
+                'step': {'value': '$secondsMore', 'unit': unit},
+            },
+          },
+          'expectedRevision': 0,
+        });
+    widget.data.presets['${at(row, ['preset', 'id'])}'] = row;
+    return row;
+  }
+
+  Future<void> _done() async {
+    if (_saving) return;
     final s = S.of(context);
     final locale = Fmt.of(context).locale;
     if (exercise == null) {
@@ -1421,19 +1652,29 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     }
     String? decimal(TextEditingController c) =>
         parseDecimal(locale, c.text.trim());
+    final existing = widget.existing;
     final targets = <String, QuantityJson>{
       // Metrics the editor does not show stay as they are.
-      for (final e in (widget.existing?.targets ?? const {}).entries)
+      for (final e in (existing?.targets ?? const {}).entries)
         if (!const {'reps', 'mass', 'load', 'duration'}.contains(e.key))
           e.key: e.value,
     };
+    // Where a range progresses, the target already reached inside it stays.
+    String start(String metric, int lo, int? hi) {
+      final now = double.tryParse('${existing?.targets[metric]?['value']}');
+      return rangeProgress && hi != null && now != null && now > lo && now <= hi
+          ? '${existing!.targets[metric]!['value']}'
+          : '$lo';
+    }
+
+    (int, int?)? repRange, timeRange;
     if (_metrics.contains('reps')) {
-      final n = int.tryParse(reps.text.trim());
-      if (n == null || n < 1) {
-        setState(() => problem = s.enterReps);
-        return;
-      }
-      targets['reps'] = {'value': '$n', 'unit': 'rep'};
+      repRange = _range(reps, repsTo, s.enterReps, s.enterRepRange);
+      if (repRange == null) return;
+      targets['reps'] = {
+        'value': start('reps', repRange.$1, repRange.$2),
+        'unit': 'rep',
+      };
     }
     if (_metrics.contains(massKey)) {
       final v = decimal(weight);
@@ -1444,19 +1685,71 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       targets[massKey] = {'value': v, 'unit': unit};
     }
     if (_metrics.contains('duration')) {
-      final n = int.tryParse(duration.text.trim());
-      if (n == null || n < 1) {
-        setState(() => problem = s.enterDurationSeconds);
-        return;
-      }
-      targets['duration'] = {'value': '$n', 'unit': 's'};
+      timeRange = _range(
+        duration,
+        durationTo,
+        s.enterDurationSeconds,
+        s.enterTimeRange,
+      );
+      if (timeRange == null) return;
+      targets['duration'] = {
+        'value': start('duration', timeRange.$1, timeRange.$2),
+        'unit': 's',
+      };
     }
     if (kind == TargetKind.other) {
       targets.addAll(widget.existing!.targets);
     }
-    final existing = widget.existing;
+    final count = int.tryParse(sets.text.trim());
+    final pause = rest.text.trim().isEmpty ? 0 : int.tryParse(rest.text.trim());
+    if (widget.work != null) {
+      if (count == null || count < 1 || count > 50) {
+        setState(() => problem = s.enterSets);
+        return;
+      }
+      if (pause == null || pause < 0 || pause > 3600) {
+        setState(() => problem = s.enterRestSeconds);
+        return;
+      }
+    }
     final sameSlot = existing != null && existing.exercise == exercise;
-    final row = preset == null ? null : widget.data.presets[preset];
+    Map<String, Object?>? row = preset == null
+        ? null
+        : widget.data.presets[preset];
+    if (rangeProgress) {
+      final range = kind == TargetKind.timeWeight ? timeRange! : repRange!;
+      if (range.$2 == null) {
+        setState(
+          () => problem = kind == TargetKind.timeWeight
+              ? s.enterTimeRange
+              : s.enterRepRange,
+        );
+        return;
+      }
+      int? added;
+      if (kind == TargetKind.timeWeight) {
+        added = int.tryParse(more.text.trim());
+        if (added == null || added < 0 || added > range.$2! - range.$1) {
+          setState(() => problem = s.enterTimeStep);
+          return;
+        }
+      }
+      setState(() => _saving = true);
+      try {
+        row = await _rangeRule(s, range.$1, range.$2!, added);
+      } on BodyTmiException catch (e) {
+        if (mounted) {
+          setState(() {
+            _saving = false;
+            problem = e.message;
+          });
+        }
+        return;
+      }
+      if (!mounted) return;
+      _saving = false;
+    }
+    final chosen = row == null ? null : '${at(row, ['preset', 'id'])}';
     final progress = <String, Object?>{};
     if (row != null && _double) {
       final by = decimal(step);
@@ -1477,15 +1770,44 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       });
     } else if (row != null && _ruleType == 'ordinal') {
       if (_ladderDeload && deload != null) progress['deload'] = deload;
-    } else if (row != null && existing?.preset?.id == preset) {
+    } else if (row != null && existing?.preset?.id == chosen) {
       // Steps this sheet does not edit (other levers) stay as they are.
       progress.addAll(existing!.progress);
     }
     final pinned = row == null
         ? null
-        : (existing?.preset?.id == preset
+        : (existing?.preset?.id == chosen
               ? existing!.preset
-              : (id: preset!, revision: row['revision']! as int));
+              : (id: chosen!, revision: row['revision']! as int));
+    // What the sheet says about the work sets, for their group.
+    final rangeNote = !rangeProgress && repRange?.$2 != null ? repRange : null;
+    final effort = rpe;
+    void applySets(SetGroup g) {
+      // The rest before the next group of sets follows unless it was set
+      // apart from the rest between these sets.
+      if (g.restAfter > 0 &&
+          !g.restAfterManual &&
+          (g.count == 1 || g.restAfter == g.restBetween)) {
+        g.restAfter = pause!;
+      }
+      g
+        ..count = count!
+        ..restBetween = pause!
+        ..rpe = effort;
+      if (count > 1) g.bare = false;
+      if (rangeNote != null) {
+        g.objectives['reps'] = {
+          'mode': 'range',
+          'minimum': {'value': '${rangeNote.$1}', 'unit': 'rep'},
+          'maximum': {'value': '${rangeNote.$2}', 'unit': 'rep'},
+          'upperMeaning': 'progressionThreshold',
+        };
+        g.targets.remove('reps');
+      } else if ((g.objectives['reps'] as Map?)?['mode'] == 'range') {
+        g.objectives.remove('reps');
+      }
+    }
+
     final draft =
         (existing?.copy() ??
               ExerciseDraft(slotId: '', exercise: '', implementation: ''))
@@ -1564,7 +1886,14 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         }
       }
     }
-    Navigator.pop(context, _ExerciseResult(draft, customName));
+    Navigator.pop(
+      context,
+      _ExerciseResult(
+        draft,
+        customName,
+        widget.work == null ? null : applySets,
+      ),
+    );
   }
 
   @override
@@ -1574,8 +1903,10 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
     final impls = exercise == null ? const [] : d.implementationsOf(exercise!);
     final presets = _presets;
     if (preset != null && !presets.any((p) => p.key == preset)) preset = null;
+    if (!_rangeAllowed) rangeProgress = false;
     return EntrySheet(
       title: widget.existing == null ? s.addExercise : s.editExercise,
+      tall: true,
       action: s.done,
       onAction: _done,
       children: [
@@ -1620,34 +1951,6 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               onChanged: (v) => setState(() => implementation = v),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: DropdownButtonFormField<String?>(
-            isExpanded: true,
-            initialValue: equipment,
-            decoration: InputDecoration(
-              labelText: s.equipment,
-              border: const OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(value: null, child: Text(s.noEquipment)),
-              for (final e in d.equipment.entries)
-                DropdownMenuItem(
-                  value: e.key,
-                  child: Text(localName(context, e.value)),
-                ),
-              if (equipment != null && !d.equipment.containsKey(equipment))
-                DropdownMenuItem(
-                  value: equipment,
-                  child: Text(prettyId(equipment!)),
-                ),
-            ],
-            onChanged: (v) {
-              setState(() => equipment = v);
-              _loadSteps();
-            },
-          ),
-        ),
         if (kind != TargetKind.other)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -1678,10 +1981,78 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               () => kind = v ? TargetKind.timeWeight : TargetKind.time,
             ),
           ),
-        Muted(s.workTargetsNote),
-        const SizedBox(height: 8),
+        if (widget.work != null) ...[
+          SectionLabel(s.setsHeading),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(
+                  key: const ValueKey('sets'),
+                  controller: sets,
+                  label: s.setsField,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: CountField(
+                  key: const ValueKey('rest'),
+                  controller: rest,
+                  label: s.restSecondsField,
+                ),
+              ),
+            ],
+          ),
+        ],
         if (_metrics.contains('reps'))
-          CountField(controller: reps, label: s.metric('reps')),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(
+                  key: const ValueKey('reps'),
+                  controller: reps,
+                  label: s.metric('reps'),
+                ),
+              ),
+              if (widget.work != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CountField(
+                    key: const ValueKey('reps-to'),
+                    controller: repsTo,
+                    label: s.upToOptional,
+                    helper: s.repRangeHelp,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        if (_metrics.contains('duration'))
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: CountField(
+                  key: const ValueKey('duration'),
+                  controller: duration,
+                  label: s.durationSeconds,
+                ),
+              ),
+              if (kind == TargetKind.timeWeight) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: CountField(
+                    key: const ValueKey('duration-to'),
+                    controller: durationTo,
+                    label: s.upToOptional,
+                    helper: s.timeRangeHelp,
+                  ),
+                ),
+              ],
+            ],
+          ),
         if (_metrics.contains(massKey))
           Row(
             children: [
@@ -1707,82 +2078,60 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               ),
             ],
           ),
-        if (_metrics.contains('duration')) ...[
-          CountField(controller: duration, label: s.durationSeconds),
-          CountField(
-            controller: prep,
-            label: s.prepSeconds,
-            helper: s.prepSecondsHelp,
+        if (widget.work != null)
+          EffortTargetField(
+            key: ValueKey('effort/$rpe'),
+            value: rpe,
+            onChanged: (v) => setState(() => rpe = v),
           ),
-        ],
-        if (_metrics.contains(massKey))
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(s.startFromLastWeight),
-            subtitle: Text(s.startFromLastWeightNote),
-            value: prefill,
-            onChanged: (v) => setState(() => prefill = v),
-          ),
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: const Icon(Icons.tune),
-          title: Text(s.moreOptionsTitle),
-          subtitle: Text(_optionsSummary(s)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () async {
-            final r = await showModalBottomSheet<_SlotOptions>(
-              context: context,
-              isScrollControlled: true,
-              builder: (_) => _SlotOptionsSheet(
-                extra: extra,
-                metrics: _metrics,
-                massKey: massKey,
-                prefill: otherPrefill,
-              ),
-            );
-            if (r != null) {
-              setState(() {
-                extra = r.extra;
-                otherPrefill = r.prefill;
-              });
-            }
-          },
-        ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: TextField(
-            controller: note,
+        const SizedBox(height: 4),
+        SectionLabel(s.progression),
+        const SizedBox(height: 8),
+        KeyedSubtree(
+          key: const ValueKey('progression-choice'),
+          child: DropdownButtonFormField<String?>(
+            isExpanded: true,
+            key: ValueKey('preset/$kind${rangeProgress ? '/range' : ''}'),
+            initialValue: rangeProgress ? _byRange : preset,
             decoration: InputDecoration(
-              labelText: s.setupNoteField,
-              helperText: s.setupNoteHelp,
-              helperMaxLines: 3,
+              labelText: s.progression,
+              helperText: rangeProgress
+                  ? (kind == TargetKind.timeWeight
+                        ? s.byTimeRangeHelp
+                        : s.byRepRangeHelp)
+                  : null,
+              helperMaxLines: 4,
               border: const OutlineInputBorder(),
             ),
+            items: [
+              DropdownMenuItem(value: null, child: Text(s.noProgression)),
+              if (_rangeAllowed)
+                DropdownMenuItem(value: _byRange, child: Text(s.byRange)),
+              for (final p in presets)
+                DropdownMenuItem(
+                  value: p.key,
+                  child: Text('${at(p.value, ['preset', 'name']) ?? p.key}'),
+                ),
+            ],
+            onChanged: (v) {
+              setState(() {
+                _choseProgression = true;
+                rangeProgress = v == _byRange;
+                preset = rangeProgress ? null : v;
+              });
+              _loadSteps();
+            },
           ),
         ),
-        DropdownButtonFormField<String?>(
-          isExpanded: true,
-          key: ValueKey('preset/$kind'),
-          initialValue: preset,
-          decoration: InputDecoration(
-            labelText: s.progression,
-            helperText: presets.isEmpty ? s.noFittingPresets : null,
-            helperMaxLines: 3,
-            border: const OutlineInputBorder(),
+        if (rangeProgress && kind == TargetKind.timeWeight) ...[
+          const SizedBox(height: 10),
+          CountField(
+            key: const ValueKey('range-step'),
+            controller: more,
+            label: s.secondsMore,
+            helper: s.secondsMoreHelp,
           ),
-          items: [
-            DropdownMenuItem(value: null, child: Text(s.noProgression)),
-            for (final p in presets)
-              DropdownMenuItem(
-                value: p.key,
-                child: Text('${at(p.value, ['preset', 'name']) ?? p.key}'),
-              ),
-          ],
-          onChanged: (v) {
-            setState(() => preset = v);
-            _loadSteps();
-          },
-        ),
+        ],
         if (_double) ...[
           const SizedBox(height: 10),
           DecimalField(
@@ -1881,45 +2230,99 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               label: Text(s.newDeloadEllipsis),
             ),
           ),
-        if (kind == TargetKind.repsWeight || kind == TargetKind.timeWeight)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('new-rule'),
-              onPressed: () async {
-                final timed = kind == TargetKind.timeWeight;
-                final row = await showModalBottomSheet<Map<String, Object?>>(
-                  context: context,
-                  isScrollControlled: true,
-                  builder: (_) => _PresetSheet(
-                    taken: widget.data.presets.keys.toSet(),
-                    timed: timed,
+        Theme(
+          data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+          child: ExpansionTile(
+            key: const ValueKey('details'),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: EdgeInsets.zero,
+            title: Text(s.exerciseDetails),
+            subtitle: Text(s.exerciseDetailsNote),
+            children: [
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: DropdownButtonFormField<String?>(
+                  isExpanded: true,
+                  initialValue: equipment,
+                  decoration: InputDecoration(
+                    labelText: s.equipment,
+                    border: const OutlineInputBorder(),
                   ),
-                );
-                if (row == null) return;
-                final id = '${at(row, ['preset', 'id'])}';
-                final low = int.parse(
-                  '${at(row, ['preset', 'rule', 'lower', 'value'])}',
-                );
-                final high = int.parse(
-                  '${at(row, ['preset', 'rule', 'upper', 'value'])}',
-                );
-                setState(() {
-                  widget.data.presets[id] = row;
-                  preset = id;
-                  _loadSteps();
-                  // Start inside the range: at its bottom unless already in.
-                  final field = timed ? duration : reps;
-                  final now = int.tryParse(field.text.trim());
-                  if (now == null || now < low || now > high) {
-                    field.text = '$low';
+                  items: [
+                    DropdownMenuItem(value: null, child: Text(s.noEquipment)),
+                    for (final e in d.equipment.entries)
+                      DropdownMenuItem(
+                        value: e.key,
+                        child: Text(localName(context, e.value)),
+                      ),
+                    if (equipment != null &&
+                        !d.equipment.containsKey(equipment))
+                      DropdownMenuItem(
+                        value: equipment,
+                        child: Text(prettyId(equipment!)),
+                      ),
+                  ],
+                  onChanged: (v) {
+                    setState(() => equipment = v);
+                    _loadSteps();
+                  },
+                ),
+              ),
+              if (_metrics.contains(massKey))
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(s.startFromLastWeight),
+                  subtitle: Text(s.startFromLastWeightNote),
+                  value: prefill,
+                  onChanged: (v) => setState(() => prefill = v),
+                ),
+              if (_metrics.contains('duration'))
+                CountField(
+                  controller: prep,
+                  label: s.prepSeconds,
+                  helper: s.prepSecondsHelp,
+                ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: TextField(
+                  controller: note,
+                  decoration: InputDecoration(
+                    labelText: s.setupNoteField,
+                    helperText: s.setupNoteHelp,
+                    helperMaxLines: 3,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.tune),
+                title: Text(s.moreOptionsTitle),
+                subtitle: Text(_optionsSummary(s)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  final r = await showModalBottomSheet<_SlotOptions>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => _SlotOptionsSheet(
+                      extra: extra,
+                      metrics: _metrics,
+                      massKey: massKey,
+                      prefill: otherPrefill,
+                    ),
+                  );
+                  if (r != null) {
+                    setState(() {
+                      extra = r.extra;
+                      otherPrefill = r.prefill;
+                    });
                   }
-                });
-              },
-              icon: const Icon(Icons.add),
-              label: Text(s.newProgressionEllipsis),
-            ),
+                },
+              ),
+            ],
           ),
+        ),
         if (problem != null) ProblemText(problem!),
       ],
     );
@@ -2207,14 +2610,17 @@ final class _ExercisePickerState extends State<_ExercisePicker> {
                       runSpacing: 6,
                       children: [
                         for (final (id, name) in groups)
-                          ChoiceChip(
-                            label: Text(name),
-                            selected: group == id,
-                            onSelected: (on) {
-                              setState(() => group = on ? id : null);
-                              _searchLibrary();
-                            },
-                          ),
+                          // While a name is typed the results come first:
+                          // only a chosen group's chip stays.
+                          if (query.text.trim().isEmpty || id == group)
+                            ChoiceChip(
+                              label: Text(name),
+                              selected: group == id,
+                              onSelected: (on) {
+                                setState(() => group = on ? id : null);
+                                _searchLibrary();
+                              },
+                            ),
                       ],
                     ),
                     for (final item in library)

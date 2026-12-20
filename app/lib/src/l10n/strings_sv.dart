@@ -3007,4 +3007,53 @@ final class StringsSv extends S {
       'Målet ligger kvar längst ned i intervallet: att hålla varje set minst så länge är ett bra pass. När alla set når toppen av intervallet ökar vikten. Hur mycket vikten ökar, och eventuell avlastning, ställs in på varje övning.';
   @override
   String get addTime => 'Mer tid';
+  @override
+  String get setsHeading => 'Set';
+  @override
+  String get setsField => 'Set';
+  @override
+  String get upToOptional => 'Upp till (valfritt)';
+  @override
+  String get repRangeHelp => 'För ett intervall som 6–9';
+  @override
+  String get timeRangeHelp => 'För ett intervall som 30–60';
+  @override
+  String get byRange => 'Öka vikten vid intervallets topp';
+  @override
+  String get byRepRangeHelp =>
+      'En rep till på varje set varje pass. När alla set når toppen av intervallet ökar vikten och repsen börjar om längst ned.';
+  @override
+  String get byTimeRangeHelp =>
+      'När alla set når toppen av intervallet ökar vikten och tiden börjar om längst ned.';
+  @override
+  String get secondsMoreHelp =>
+      '0 behåller målet längst ned: all tid därifrån och uppåt räknas.';
+  @override
+  String get exerciseDetails => 'Detaljer';
+  @override
+  String get exerciseDetailsNote =>
+      'Utrustning, uppställningsnotering, tempo och andra val';
+  @override
+  String get enterSets => 'Ange antal set, 1 till 50.';
+  @override
+  String aimFor(String effort) => 'Sikta på $effort';
+  @override
+  String percentOfFirst(String percent) => '$percent % av #1';
+  @override
+  String get effortColumn => 'Ansträngning';
+  @override
+  String get restSecondsField => 'Vila (s)';
+  @override
+  String exerciseCount(int count) =>
+      plural(count, '1 övning', '$count övningar');
+  @override
+  String workoutDays(int count) => plural(count, '1 pass', '$count pass');
+  @override
+  String copyOf(String name) => '$name kopia';
+  @override
+  String get workoutSavedPlain => 'Passet sparat';
+  @override
+  String get workoutChangedSince => 'Passet har ändrats sedan dess';
+  @override
+  String get dayWithNewWorkout => 'Nytt pass';
 }

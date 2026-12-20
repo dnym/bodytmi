@@ -14,9 +14,14 @@ final class _SetGrid extends StatefulWidget {
     required this.changed,
     required this.editRamp,
     required this.addWarmups,
+    this.workRange,
   });
   final ExerciseDraft exercise;
   final BlockDraft block;
+
+  /// The range the exercise's progression moves its work sets through:
+  /// (metric, "6–9"), else null.
+  final (String, String)? workRange;
 
   /// Called after the rows were written back into the block.
   final VoidCallback changed;
@@ -44,7 +49,17 @@ final class _SetGridState extends State<_SetGrid> {
     rows = rowsOf(widget.block);
   }
 
-  List<String> get metrics => widget.exercise.targets.keys.toList();
+  /// The target columns, weight first as a set is read ("50 kg × 8").
+  List<String> get metrics {
+    int rank(String m) => switch (m) {
+      'mass' || 'load' => 0,
+      'reps' => 1,
+      'duration' => 2,
+      _ => 3,
+    };
+    final keys = widget.exercise.targets.keys.toList();
+    return [for (var r = 0; r < 4; r++) ...keys.where((k) => rank(k) == r)];
+  }
 
   void _write() {
     setRows(widget.block, rows);
@@ -53,9 +68,9 @@ final class _SetGridState extends State<_SetGrid> {
   }
 
   double _width(String column) => switch (column) {
-    'rpe' => 64,
+    'rpe' => 84,
     'rest' => 84,
-    _ => 88,
+    _ => 96,
   };
 
   List<String> get columns => [
@@ -81,7 +96,7 @@ final class _SetGridState extends State<_SetGrid> {
   }
 
   String _header(S s, String column) {
-    if (column == 'rpe') return 'RPE';
+    if (column == 'rpe') return s.effortColumn;
     if (column == 'rest') return s.restColumn;
     final unit = '${widget.exercise.targets[column]?['unit'] ?? ''}';
     final name = s.metric(column == 'load' ? 'mass' : column);
@@ -93,7 +108,7 @@ final class _SetGridState extends State<_SetGrid> {
     final r = rows[index];
     switch (column) {
       case 'rpe':
-        return r.rpe ?? '–';
+        return r.rpe == null ? '–' : 'RPE ${r.rpe}';
       case 'rest':
         if (index == rows.length - 1) return '—';
         if (r.rest.manual) return s.untilReady;
@@ -114,7 +129,13 @@ final class _SetGridState extends State<_SetGrid> {
         '${(double.tryParse('${rel['factor']}') ?? 0) * 100}',
         digits: 1,
       );
-      return rel['of'] == 'firstWork' ? '$pct % ¹' : '$pct % ↑';
+      return rel['of'] == 'firstWork' ? s.percentOfFirst(pct) : '$pct % ↑';
+    }
+    // Work sets on a range progression show the range they move through.
+    if (r.role == 'work' &&
+        !r.targets.containsKey(column) &&
+        widget.workRange?.$1 == column) {
+      return widget.workRange!.$2;
     }
     final q = r.targets[column] ?? widget.exercise.targets[column];
     return q == null ? '–' : f.number(q['value'], digits: 3);
@@ -412,6 +433,7 @@ final class _SetGridState extends State<_SetGrid> {
         rows: rows,
         index: index,
         column: column,
+        rowLabel: _label(index),
       ),
     );
     if (result == null) return;
@@ -444,11 +466,15 @@ final class _CellSheet extends StatefulWidget {
     required this.rows,
     required this.index,
     required this.column,
+    required this.rowLabel,
   });
   final ExerciseDraft exercise;
   final List<SetRow> rows;
   final int index;
   final String column;
+
+  /// The row as the grid names it ("1", "B1", "W2").
+  final String rowLabel;
 
   @override
   State<_CellSheet> createState() => _CellSheetState();
@@ -620,7 +646,8 @@ final class _CellSheetState extends State<_CellSheet> {
             return;
           }
           apply = (r, _, e) {
-            r.targets.remove(column);
+            // The bottom of the range is what the workout suggests.
+            r.targets[column] = {'value': '$lo', 'unit': 'rep'};
             r.objectives[column] = {
               'mode': 'range',
               'minimum': {'value': '$lo', 'unit': 'rep'},
@@ -670,7 +697,7 @@ final class _CellSheetState extends State<_CellSheet> {
       if (isReps) ...[_CellMode.range, _CellMode.max],
     ];
     return EntrySheet(
-      title: '${_label(s)} · ${widget.index + 1}',
+      title: '${_label(s)} · ${s.setNumber(widget.rowLabel)}',
       action: s.done,
       onAction: _done,
       children: [

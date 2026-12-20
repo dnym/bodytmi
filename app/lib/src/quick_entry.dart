@@ -104,38 +104,59 @@ final class EntrySheet extends StatelessWidget {
     required this.children,
     required this.action,
     required this.onAction,
+    this.tall = false,
   });
   final String title;
   final List<Widget> children;
   final String action;
   final VoidCallback? onAction;
 
+  /// Takes most of the screen whatever it holds, so a form whose fields
+  /// come and go does not move under the finger.
+  final bool tall;
+
   @override
-  Widget build(BuildContext context) => Padding(
+  Widget build(BuildContext context) => tall
+      ? SizedBox(
+          height: MediaQuery.of(context).size.height * 0.9,
+          child: _body(context),
+        )
+      : _body(context);
+
+  Widget _body(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
       20,
       16,
       20,
       16 + MediaQuery.of(context).viewInsets.bottom,
     ),
-    child: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+    // The title and the action stay in view; a long form scrolls between
+    // them.
+    child: Column(
+      mainAxisSize: tall ? MainAxisSize.max : MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 12),
+        Flexible(
+          fit: tall ? FlexFit.tight : FlexFit.loose,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: children,
+            ),
           ),
-          const SizedBox(height: 12),
-          ...children,
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(onPressed: onAction, child: Text(action)),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(onPressed: onAction, child: Text(action)),
+        ),
+      ],
     ),
   );
 }

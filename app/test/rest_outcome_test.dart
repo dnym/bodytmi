@@ -49,6 +49,17 @@ void main() {
               'type': 'effort',
               'slot': 'press',
               'rpe': '8',
+              'targets': {
+                'reps': {'value': '6', 'unit': 'rep'},
+              },
+              'objectives': {
+                'reps': {
+                  'mode': 'range',
+                  'minimum': {'value': '6', 'unit': 'rep'},
+                  'maximum': {'value': '9', 'unit': 'rep'},
+                  'upperMeaning': 'progressionThreshold',
+                },
+              },
             },
           },
         },
@@ -69,6 +80,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       openSession(tester.element(find.byType(Scaffold).first), 'today');
       await waitFor(tester, find.byTooltip('Done as planned'));
+      // Planned sets show their rep range and the effort to aim for.
+      expect(find.text('50 kg × 6–9'), findsNWidgets(3));
+      expect(find.text('Aim for RPE 8 · 2 RIR'), findsNWidgets(3));
       await tester.tap(find.byTooltip('Done as planned').first);
       await waitFor(tester, find.text('How hard was it?'));
       await tester.pump(const Duration(milliseconds: 500));

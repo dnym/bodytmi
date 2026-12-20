@@ -1876,6 +1876,28 @@ abstract class S {
   String ruleFixedTime(String low, String high);
   String get fixedTimeNote;
   String get addTime;
+  String get setsHeading;
+  String get setsField;
+  String get upToOptional;
+  String get repRangeHelp;
+  String get timeRangeHelp;
+  String get byRange;
+  String get byRepRangeHelp;
+  String get byTimeRangeHelp;
+  String get secondsMoreHelp;
+  String get exerciseDetails;
+  String get exerciseDetailsNote;
+  String get enterSets;
+  String aimFor(String effort);
+  String percentOfFirst(String percent);
+  String get effortColumn;
+  String get restSecondsField;
+  String exerciseCount(int count);
+  String workoutDays(int count);
+  String copyOf(String name);
+  String get workoutSavedPlain;
+  String get workoutChangedSince;
+  String get dayWithNewWorkout;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

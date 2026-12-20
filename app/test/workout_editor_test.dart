@@ -114,7 +114,7 @@ void main() {
       await settle();
       expect(find.text('5'), findsNothing);
       await tester.tap(find.text('Save workout'));
-      await waitFor(tester, find.text('Workout saved (revision 2)'));
+      await waitFor(tester, find.text('Workout saved'));
       final after = await definition('upper-a');
       expect(after['slots'], before['slots']);
       final bench = ((after['plan']! as Map)['children']! as List).first as Map;
@@ -205,7 +205,7 @@ void main() {
       await settle();
       await tester.tap(find.text('Done'));
       await settle();
-      expect(find.text('90 % ¹'), findsOneWidget);
+      expect(find.text('90 % of #1'), findsOneWidget);
       // As many reps as possible, at least six.
       await tester.tap(find.text('8–12').last);
       await settle();
@@ -219,7 +219,7 @@ void main() {
       await settle();
       expect(find.text('6+'), findsOneWidget);
       await tester.tap(find.text('Save workout'));
-      await waitFor(tester, find.text('Workout saved (revision 1)'));
+      await waitFor(tester, find.text('Workout saved'));
 
       final arms = await definition('arms');
       expect(arms['name'], 'Arms');

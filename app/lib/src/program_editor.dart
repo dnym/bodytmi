@@ -8,7 +8,7 @@ import 'l10n/strings.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'widgets.dart';
-import 'workout_editor.dart' show confirmDiscard, latestRows;
+import 'workout_editor.dart' show confirmDiscard, latestRows, openWorkoutEditor;
 import 'workout_model.dart' show NotEditable, freshId;
 import 'program_model.dart';
 
@@ -144,6 +144,26 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
 
   bool _outdated(_ProgramData d, DayDraft day) =>
       (d.latest(day.templateId) ?? 0) > day.revision;
+
+  /// Edits the day's workout; the day then does what was saved.
+  Future<void> _editWorkout(_ProgramData d, DayDraft day) async {
+    final saved = await openWorkoutEditor(
+      context,
+      existing: d.workouts[day.templateId],
+    );
+    if (saved == null || !mounted) return;
+    setState(() => day.revision = saved.revision);
+  }
+
+  Future<void> _newWorkoutDay() async {
+    final saved = await openWorkoutEditor(context);
+    if (saved == null || !mounted) return;
+    setState(
+      () => draft.days.add(
+        DayDraft(id: '', templateId: saved.id, revision: saved.revision),
+      ),
+    );
+  }
 
   Future<void> _editDay(_ProgramData d, int? index) async {
     final day = index == null ? null : draft.days[index];
@@ -286,8 +306,6 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                       : s.programEditNote(widget.revision! + 1),
                 ),
               ),
-              if (d.workouts.isEmpty)
-                SectionCard(child: EmptyNote(s.makeWorkoutFirst)),
               if (outdated.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -323,29 +341,38 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                               ? day.label!
                               : d.workoutName(day.templateId),
                         ),
-                        subtitle: Text(
-                          [
+                        subtitle: switch ([
+                          // The workout, unless the day is named after it.
+                          if ((day.label ?? '').isNotEmpty &&
+                              day.label != d.workoutName(day.templateId))
                             d.workoutName(day.templateId),
-                            s.revision(day.revision),
-                            if (_outdated(d, day))
-                              s.newerRevision(d.latest(day.templateId)!),
-                          ].join(' · '),
-                        ),
+                          if (_outdated(d, day)) s.workoutChangedSince,
+                        ]) {
+                          [] => null,
+                          final parts => Text(parts.join(' · ')),
+                        },
                         onTap: () => _editDay(d, i),
                         trailing: PopupMenuButton<String>(
                           tooltip: s.moreOptions,
-                          onSelected: (v) => setState(() {
-                            final days = draft.days;
-                            switch (v) {
-                              case 'up':
-                                days.insert(i - 1, days.removeAt(i));
-                              case 'down':
-                                days.insert(i + 1, days.removeAt(i));
-                              case 'delete':
-                                days.removeAt(i);
-                            }
-                          }),
+                          onSelected: (v) => v == 'edit'
+                              ? _editWorkout(d, day)
+                              : setState(() {
+                                  final days = draft.days;
+                                  switch (v) {
+                                    case 'up':
+                                      days.insert(i - 1, days.removeAt(i));
+                                    case 'down':
+                                      days.insert(i + 1, days.removeAt(i));
+                                    case 'delete':
+                                      days.removeAt(i);
+                                  }
+                                }),
                           itemBuilder: (_) => [
+                            if (d.workouts.containsKey(day.templateId))
+                              PopupMenuItem(
+                                value: 'edit',
+                                child: Text(s.editWorkout),
+                              ),
                             if (i > 0)
                               PopupMenuItem(value: 'up', child: Text(s.moveUp)),
                             if (i < draft.days.length - 1)
@@ -360,15 +387,24 @@ final class _ProgramEditorScreenState extends State<ProgramEditorScreen> {
                           ],
                         ),
                       ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: TextButton.icon(
-                        onPressed: d.workouts.isEmpty || busy
-                            ? null
-                            : () => _editDay(d, null),
-                        icon: const Icon(Icons.add),
-                        label: Text(s.addDay),
-                      ),
+                    Wrap(
+                      spacing: 4,
+                      children: [
+                        if (d.workouts.isNotEmpty)
+                          TextButton.icon(
+                            onPressed: busy ? null : () => _editDay(d, null),
+                            icon: const Icon(Icons.add),
+                            label: Text(s.addDay),
+                          ),
+                        // A day can be made on the spot: the workout is
+                        // written here and becomes the next day.
+                        TextButton.icon(
+                          key: const ValueKey('day-new-workout'),
+                          onPressed: busy ? null : _newWorkoutDay,
+                          icon: const Icon(Icons.fitness_center),
+                          label: Text(s.dayWithNewWorkout),
+                        ),
+                      ],
                     ),
                   ],
                 ),

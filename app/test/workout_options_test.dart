@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:bodytmi/bodytmi.dart';
@@ -80,6 +81,11 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Reps'), '8');
 
       // More options: a grip setting, a 3-1-2-0 tempo, bodyweight load.
+      await tester.ensureVisible(find.byKey(const ValueKey('details')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('details')));
+      await settle(tester);
+      await tester.ensureVisible(find.text('More options'));
       await tester.tap(find.text('More options'));
       await settle(tester);
       await tester.tap(find.text('Add a setting'));
@@ -199,6 +205,11 @@ void main() {
       await settle(tester);
       await tester.enterText(find.widgetWithText(TextField, 'Reps'), '8');
 
+      await tester.ensureVisible(find.byKey(const ValueKey('details')));
+      await settle(tester);
+      await tester.tap(find.byKey(const ValueKey('details')));
+      await settle(tester);
+      await tester.ensureVisible(find.text('More options'));
       await tester.tap(find.text('More options'));
       await settle(tester);
       await tester.tap(find.text('Add a setting'));
@@ -503,20 +514,14 @@ void main() {
       await tester.enterText(find.widgetWithText(TextField, 'Reps'), '10');
       await tester.enterText(find.widgetWithText(TextField, 'Weight'), '80');
 
-      await tester.ensureVisible(find.text('New progression…'));
-      await tester.tap(find.text('New progression…'));
+      // A range typed on the exercise is its progression: no rule to name.
+      await tester.enterText(find.byKey(const ValueKey('reps')), '4');
+      await tester.enterText(find.byKey(const ValueKey('reps-to')), '6');
+      // How many sets and the rest between them are asked here too.
+      await tester.enterText(find.byKey(const ValueKey('sets')), '4');
+      await tester.enterText(find.byKey(const ValueKey('rest')), '150');
       await settle(tester);
-      await tester.enterText(find.widgetWithText(TextField, 'From'), '4');
-      await tester.enterText(find.widgetWithText(TextField, 'To'), '6');
-      await settle(tester);
-      expect(find.text('4–6 reps, then more weight'), findsOneWidget);
-      // The rule asks only for its range.
-      expect(find.text('Weight step'), findsNothing);
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await settle(tester);
-      // Chosen, and the reps target moved into the range.
-      expect(find.text('4–6 reps, then more weight'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '4'), findsWidgets);
+      expect(find.text('Add weight at the top of the range'), findsOneWidget);
       // The step is the exercise's; without equipment nothing else to ask.
       final step = find.byKey(const ValueKey('progression-step'));
       expect(step, findsOneWidget);
@@ -542,6 +547,16 @@ void main() {
       }
 
       var slot = await savedSlot();
+      final plan = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'day-1',
+        }),
+      );
+      expect(
+        jsonEncode((plan['definition']! as Map)['plan']),
+        allOf(contains('"count":4'), contains('"restBetweenSeconds":150')),
+      );
       expect(slot['targets'], containsPair('reps', containsPair('value', '4')));
       var progression = slot['progression']! as Map;
       final pinned = progression['preset']! as Map;
@@ -753,9 +768,7 @@ void main() {
       await settle(tester);
       Future<void> choose(String name) async {
         await tester.ensureVisible(find.text('Progression'));
-        await tester.tap(
-          find.byKey(const ValueKey('preset/TargetKind.repsWeight')),
-        );
+        await tester.tap(find.byKey(const ValueKey('progression-choice')));
         await settle(tester);
         await tester.tap(find.text(name).last);
         await settle(tester);
@@ -833,36 +846,15 @@ void main() {
       // Time, held with a weight.
       await tester.tap(inSheet(find.text('Time')));
       await settle(tester);
-      expect(find.byKey(const ValueKey('new-rule')), findsNothing);
       await tester.tap(find.byKey(const ValueKey('with-weight')));
       await settle(tester);
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Duration (seconds)'),
-        '30',
-      );
-      // A new rule here is a range of time.
-      await tester.ensureVisible(find.byKey(const ValueKey('new-rule')));
-      await tester.tap(find.byKey(const ValueKey('new-rule')));
+      // The range of time is typed here; seconds added per workout too.
+      await tester.enterText(find.byKey(const ValueKey('duration')), '30');
+      await tester.enterText(find.byKey(const ValueKey('duration-to')), '60');
       await settle(tester);
-      expect(find.text('From (seconds)'), findsOneWidget);
-      // The target can stay at the bottom: no seconds are added then.
-      await tester.tap(find.byKey(const ValueKey('range-fixed')));
+      expect(find.text('Add weight at the top of the range'), findsOneWidget);
+      await tester.enterText(find.byKey(const ValueKey('range-step')), '10');
       await settle(tester);
-      expect(find.byKey(const ValueKey('range-step')), findsNothing);
-      expect(find.text('At least 30 s; more weight at 60 s'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('range-fixed')));
-      await settle(tester);
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(const ValueKey('range-step')),
-          matching: find.byType(TextField),
-        ),
-        '10',
-      );
-      await tester.tap(find.text('Save').last);
-      await settle(tester);
-      await settle(tester);
-      expect(find.text('30–60 s, then more weight'), findsWidgets);
       await tester.enterText(
         find.descendant(
           of: find.byKey(const ValueKey('progression-step')),
@@ -966,9 +958,7 @@ void main() {
       // The old rule can still be chosen; it carries its own step and
       // deload, so the exercise is asked for neither.
       await tester.ensureVisible(find.text('Progression'));
-      await tester.tap(
-        find.byKey(const ValueKey('preset/TargetKind.repsWeight')),
-      );
+      await tester.tap(find.byKey(const ValueKey('progression-choice')));
       await settle(tester);
       await tester.tap(find.text('Double 8–12 reps, +2.5 kg').last);
       await settle(tester);
