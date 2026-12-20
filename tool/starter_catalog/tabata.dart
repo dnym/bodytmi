@@ -12,7 +12,10 @@ Json tabata() {
     'implementation': 'cycle-ergometer',
     'targets': {'duration': seconds(seconds_), 'power': choice(power)},
     'timing': {'metric': 'duration', 'confirmOnTarget': true},
-    'progression': ?(preset == null ? null : presetRef(preset)),
+    // All ten bouts held for their full 20 seconds: 11 W more.
+    'progression': ?(preset == null
+        ? null
+        : {...presetRef(preset), 'step': watts(11)}),
   };
   Json warmUp() => effort('warm-up', 'warm-up', role: 'warmup');
   Json bouts(int count) =>
@@ -114,7 +117,6 @@ Json tabata() {
       },
     },
     'presets': {
-      // All ten bouts held for their full 20 seconds: 11 W more.
       'bouts': {
         'name': 'Tabata bout power',
         'ruleType': 'threshold',
@@ -125,7 +127,6 @@ Json tabata() {
             'failureLimit': seconds(0),
             'advancementLimit': seconds(20),
           },
-          'increments': {'power': watts(11)},
         },
       },
     },

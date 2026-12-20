@@ -2,6 +2,7 @@ import 'double_progression.dart';
 import 'errors.dart';
 import 'ordinal_progression.dart';
 import 'progression.dart';
+import 'quantity.dart';
 
 /// Validate one stored progression rule payload for its declared type.
 /// This is the single shared payload gate used by presets and stored rules.
@@ -21,14 +22,168 @@ void validateProgressionRulePayload(
 }
 
 /// Validate what a preset of [ruleType] stores. A double progression is its
-/// count range only; the step, any bound and any deload belong to the
-/// exercise using it. Other types store their complete rule.
+/// count range only, and a threshold progression its rule without steps,
+/// bounds and scales; those and any deload belong to the exercise using it.
+/// An ordinal progression stores its complete rule.
 void validatePresetRulePayload(String ruleType, Map<String, Object?> rule) {
   if (ruleType == 'double') {
     DoubleRange.fromJson(rule);
+  } else if (ruleType == 'threshold') {
+    validateThresholdPreset(rule);
   } else {
     validateProgressionRulePayload(ruleType, rule);
   }
+}
+
+/// What the exercise, not the rule, gives a threshold progression: how far
+/// each lever moves, what bounds it and whether the equipment used decides.
+const thresholdRuleSettings = {
+  'increments',
+  'maximums',
+  'minimums',
+  'scales',
+  'equipmentStep',
+  'equipmentMaximum',
+};
+
+/// The deload of a threshold rule. Without stages it is the exercise's own
+/// deload; a staged rule keeps these, because what happens when a stage
+/// fails out (how many failures, what restarts lighter) is the scheme.
+const thresholdDeloadSettings = {
+  'deloadAfter',
+  'deloadPercent',
+  'deloadMetrics',
+};
+
+Decimal _multiplier(Object? value) {
+  if (value is! String) invalid('A band multiplier is a decimal string.');
+  final parsed = Decimal.parse(value);
+  if (parsed.compareTo(Decimal.zero) <= 0)
+    invalid('A band multiplier is positive.');
+  return parsed;
+}
+
+/// Checks the shape of a threshold preset: no exercise settings, and bands
+/// that multiply the exercise's steps instead of naming steps of their own.
+/// What depends on the steps is checked when an exercise pins the preset.
+void validateThresholdPreset(Map<String, Object?> rule) {
+  final json = jsonObject(rule, 'rule');
+  identifier(json, 'metric');
+  final own = json.keys.where(thresholdRuleSettings.contains).toList()..sort();
+  if (own.isNotEmpty)
+    invalid(
+      'A threshold preset holds no ${own.join(', ')}: steps, bounds and '
+      'equipment use belong to the exercise.',
+    );
+  if (!json.containsKey('stages')) {
+    final deload = json.keys.where(thresholdDeloadSettings.contains).toList()
+      ..sort();
+    if (deload.isNotEmpty)
+      invalid(
+        'A threshold preset without stages holds no ${deload.join(', ')}: '
+        'the deload belongs to the exercise.',
+      );
+  }
+  if (json['incrementBands'] case final Object bands) {
+    final rows = jsonObject(bands, 'incrementBands')['bands'];
+    if (rows is! List<Object?>) invalid('incrementBands.bands is a list.');
+    for (final row in rows) {
+      final band = jsonObject(row, 'band');
+      if (band.containsKey('increments') || !band.containsKey('multiplier'))
+        invalid(
+          'A preset band names a multiplier of the exercise steps, not '
+          'increments.',
+        );
+      _multiplier(band['multiplier']);
+    }
+  }
+}
+
+/// The complete threshold rule an exercise progresses with: [preset] plus
+/// its [steps] per lever, equipment use and [deload] (on every stepped
+/// lever). Bands become the steps times their multiplier, in the unit each
+/// step was entered in.
+Map<String, Object?> composeThresholdRule(
+  Map<String, Object?> preset, {
+  required Metrics steps,
+  bool equipmentStep = false,
+  bool equipmentMaximum = false,
+  DeloadRule? deload,
+}) {
+  validateThresholdPreset(preset);
+  if (steps.isEmpty) invalid('A threshold progression needs a step.');
+  if (deload != null && preset.containsKey('stages'))
+    invalid(
+      'A staged threshold progression decides itself what follows its last '
+      'stage; the exercise names no deload.',
+    );
+  final rule = <String, Object?>{
+    ...preset,
+    'increments': {for (final e in steps.entries) e.key: e.value.toJson()},
+    if (equipmentStep) 'equipmentStep': true,
+    if (equipmentMaximum) 'equipmentMaximum': true,
+    if (deload != null) ...{
+      'deloadAfter': deload.after,
+      'deloadPercent': deload.percent,
+      'deloadMetrics': steps.keys.toList()..sort(),
+    },
+  };
+  if (preset['incrementBands'] case final Map<String, Object?> bands) {
+    rule['incrementBands'] = {
+      ...bands,
+      'bands': [
+        for (final row in bands['bands']! as List<Object?>)
+          {
+            for (final e in (row! as Map<String, Object?>).entries)
+              if (e.key != 'multiplier') e.key: e.value,
+            'increments': {
+              for (final e in steps.entries)
+                e.key: Quantity(
+                  (Decimal.parse(e.value.enteredValue) *
+                          _multiplier((row as Map)['multiplier']))
+                      .toString(),
+                  e.value.enteredUnit.name,
+                ).toJson(),
+            },
+          },
+      ],
+    };
+  }
+  ThresholdRule.fromJson(rule);
+  return rule;
+}
+
+/// What makes two threshold rules the same track: everything but what an
+/// exercise may change (step sizes, equipment use, its deload), with the
+/// stepped levers by name: their sizes may change, which levers move may
+/// not. Bounds and scales written into a complete rule stay part of it.
+Map<String, Object?> thresholdIdentity(Map<String, Object?> rule) {
+  final staged = rule.containsKey('stages');
+  final out = <String, Object?>{
+    for (final e in rule.entries)
+      if (!const {
+            'increments',
+            'equipmentStep',
+            'equipmentMaximum',
+          }.contains(e.key) &&
+          (staged || !thresholdDeloadSettings.contains(e.key)))
+        e.key: e.value,
+    'levers': ((rule['increments'] as Map?)?.keys.toList() ?? [])..sort(),
+  };
+  if (rule['incrementBands'] case final Map<String, Object?> bands) {
+    out['incrementBands'] = {
+      ...bands,
+      'bands': [
+        for (final row in (bands['bands'] as List<Object?>?) ?? const [])
+          {
+            for (final e in (row! as Map<String, Object?>).entries)
+              if (e.key != 'increments' && e.key != 'multiplier')
+                e.key: e.value,
+          },
+      ],
+    };
+  }
+  return out;
 }
 
 /// Reusable named progression rule definition. A preset accelerates

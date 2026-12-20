@@ -130,7 +130,20 @@ NumericScale? leverPositions(
   TrainingSession session,
   List<TrainingSet> sets,
 ) {
-  if (!rule.usesEquipment || sets.isEmpty) return null;
+  if (!rule.usesEquipment) return null;
+  final positions = equipmentPositions(session, sets);
+  return positions?.unit.dimension == rule.leverStep.dimension
+      ? positions
+      : null;
+}
+
+/// The positions of the one instance [sets] are loaded on, when it declares
+/// a single set of them and the mass is entered as the total they are.
+NumericScale? equipmentPositions(
+  TrainingSession session,
+  List<TrainingSet> sets,
+) {
+  if (sets.isEmpty) return null;
   final input = session.loadInputs[sets.first.slotId];
   var instance = input?.instance;
   if (instance == null) {
@@ -143,10 +156,61 @@ NumericScale? leverPositions(
     return null;
   final snapshot = instance.snapshot;
   if ((snapshot.scale == null) == (snapshot.loading == null)) return null;
-  final positions = instancePositions(snapshot);
-  return positions.unit.dimension == rule.leverStep.dimension
-      ? positions
-      : null;
+  return instancePositions(snapshot);
+}
+
+/// [rule] (a threshold rule as frozen) as it is evaluated for this
+/// exposure: when it follows the equipment and the positions of the
+/// instance used are known, each stepped lever measured like them moves to
+/// the next position (the step becomes the smallest gap, rounded up to a
+/// position; a deload rounds down) and stops at the highest. Otherwise the
+/// rule as it stands, so that its own steps apply.
+Map<String, Object?> equippedThresholdRule(
+  Map<String, Object?> rule,
+  TrainingSession session,
+  List<TrainingSet> sets,
+) {
+  final step = rule['equipmentStep'] == true;
+  final stop = rule['equipmentMaximum'] == true;
+  if (!step && !stop) return rule;
+  final positions = equipmentPositions(session, sets);
+  if (positions == null) return rule;
+  final parsed = ThresholdRule.fromJson(rule);
+  final ticks = positions.ticks;
+  Decimal? gap;
+  for (var i = 1; i < ticks.length; i++) {
+    final d = ticks[i].quantity.value - ticks[i - 1].quantity.value;
+    if (gap == null || d.compareTo(gap) < 0) gap = d;
+  }
+  final increments = {...rule['increments']! as Map<String, Object?>};
+  final scales = {...?rule['scales'] as Map<String, Object?>?};
+  final maximums = {...?rule['maximums'] as Map<String, Object?>?};
+  for (final lever in parsed.increments.entries) {
+    if (lever.value.dimension != positions.unit.dimension) continue;
+    if (step && gap != null && !scales.containsKey(lever.key)) {
+      scales[lever.key] = {
+        'scale': positions.toJson(),
+        'rounding': 'atLeast',
+        'deloadRounding': 'atMost',
+      };
+      increments[lever.key] = Quantity(
+        '$gap',
+        ticks.first.quantity.unit.name,
+      ).toJson();
+    }
+    if (stop) {
+      final highest = ticks.last.quantity;
+      final own = parsed.maximums[lever.key];
+      if (own == null || highest.compareTo(own) < 0)
+        maximums[lever.key] = highest.toJson();
+    }
+  }
+  return {
+    ...rule,
+    'increments': increments,
+    if (scales.isNotEmpty) 'scales': scales,
+    if (maximums.isNotEmpty) 'maximums': maximums,
+  };
 }
 
 /// Evaluation-only copies in which each substituted set reads as the slot's

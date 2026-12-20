@@ -10,9 +10,14 @@ Json basicBeginner() {
     'implementation': equipment == 'pull-up-bar' ? 'bodyweight' : 'barbell',
     'equipment': equipment,
     'targets': {'load': choice(start), 'reps': reps(5)},
-    'progression': presetRef(
-      const {'squat', 'deadlift'}.contains(id) ? 'lower' : 'upper',
-    ),
+    // The rule is one; the step and the deload are each lift's own.
+    'progression': {
+      ...presetRef('routine'),
+      'step': choice(
+        const {'squat', 'deadlift'}.contains(id) ? 'lower-step' : 'upper-step',
+      ),
+      'deload': {r'$deloadId': 'under-fifteen'},
+    },
   };
   // Three sets of five, the last as many as possible; 2-3 minutes between
   // sets.
@@ -34,7 +39,7 @@ Json basicBeginner() {
       sets(slots[2]['id'] as String),
     ]),
   };
-  Json preset(String step, String bonus) => {
+  Json preset() => {
     'name': 'Basic Beginner Routine',
     'ruleType': 'threshold',
     'rule': {
@@ -46,20 +51,17 @@ Json basicBeginner() {
       },
       'aggregation': {'mode': 'total'},
       'failureAggregation': {'mode': 'total'},
-      'increments': {'load': choice(step)},
       'incrementBands': {
         'aggregation': {'mode': 'last'},
         'bands': [
           {
             'id': 'over-ten',
             'threshold': reps(11),
-            'increments': {'load': choice(bonus)},
+            // Twice the step (5 lb for 2.5 lb, 10 lb for 5 lb).
+            'multiplier': '2',
           },
         ],
       },
-      'deloadAfter': 1,
-      'deloadMetrics': ['load'],
-      'deloadPercent': '10',
     },
   };
   Json start(String id, String label, {String value = '20'}) => quantityChoice(
@@ -114,25 +116,14 @@ Json basicBeginner() {
         'Weight added per session, upper body',
         '1.25',
         '2.5 lb (about 1.25 kg) to rows, bench press, overhead press and '
-            'chin-ups',
+            'chin-ups, and twice that when the last set passes ten reps',
       ),
       step(
         'lower-step',
         'Weight added per session, squat and deadlift',
         '2.5',
-        '5 lb (about 2.5 kg) to squats and deadlifts',
-      ),
-      step(
-        'upper-bonus',
-        'Upper-body step after more than ten reps',
-        '2.5',
-        '5 lb (about 2.5 kg) instead when the last set passes ten reps',
-      ),
-      step(
-        'lower-bonus',
-        'Lower-body step after more than ten reps',
-        '5',
-        '10 lb (about 5 kg) instead when the last set passes ten reps',
+        '5 lb (about 2.5 kg) to squats and deadlifts, and twice that when '
+            'the last set passes ten reps',
       ),
     ],
     'workouts': {
@@ -159,9 +150,13 @@ Json basicBeginner() {
         ],
       },
     },
-    'presets': {
-      'upper': preset('upper-step', 'upper-bonus'),
-      'lower': preset('lower-step', 'lower-bonus'),
+    'presets': {'routine': preset()},
+    'deloads': {
+      'under-fifteen': {
+        'name': 'Basic Beginner: 10 % lighter after a failed session',
+        'after': 1,
+        'percent': '10',
+      },
     },
   };
 }

@@ -545,4 +545,115 @@ void main() {
       await close(tester);
     }
   });
+  testWidgets('a threshold rule takes its step from the exercise', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-thrstep-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+      Map<String, Object?> reps(String n) => {'value': n, 'unit': 'rep'};
+      Map<String, Object?> rule({bool staged = false}) => {
+        'metric': 'reps',
+        'performance': {
+          'direction': 'higher',
+          'failureLimit': reps('2'),
+          'advancementLimit': reps('3'),
+        },
+        if (staged) ...{
+          'deloadAfter': 1,
+          'stages': {
+            'lever': 'scheme',
+            'order': [
+              for (final v in ['first', 'second'])
+                {
+                  'value': v,
+                  'failureLimit': reps('2'),
+                  'advancementLimit': reps('3'),
+                },
+            ],
+          },
+        },
+      };
+      for (final (id, name, staged) in [
+        ('all-threes', 'Every set at 3 reps', false),
+        ('staged-threes', 'Staged threes', true),
+      ]) {
+        await profile.write<Object?>('preset publish', {
+          'preset': {
+            'id': id,
+            'name': name,
+            'ruleType': 'threshold',
+            'rule': rule(staged: staged),
+          },
+          'expectedRevision': 0,
+        });
+      }
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('Upper A'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Upper A').last);
+      await tester.tap(find.text('Upper A').last);
+      await waitFor(tester, find.text('BENCH PRESS'));
+      await settle(tester);
+      await tester.tap(find.byIcon(Icons.edit_outlined).first);
+      await settle(tester);
+      await settle(tester);
+      Future<void> choose(String name) async {
+        await tester.ensureVisible(find.text('Progression'));
+        await tester.tap(
+          find.byKey(const ValueKey('preset/TargetKind.repsWeight')),
+        );
+        await settle(tester);
+        await tester.tap(find.text(name).last);
+        await settle(tester);
+      }
+
+      // A staged scheme keeps what follows its last stage: no deload here.
+      await choose('Staged threes');
+      expect(find.byKey(const ValueKey('progression-step')), findsOneWidget);
+      expect(find.byKey(const ValueKey('new-deload')), findsNothing);
+      // A plain threshold rule: step, equipment use and deload as for a
+      // double progression.
+      await choose('Every set at 3 reps');
+      expect(find.byKey(const ValueKey('step-by')), findsOneWidget);
+      expect(find.byKey(const ValueKey('new-deload')), findsOneWidget);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('progression-step')),
+          matching: find.byType(TextField),
+        ),
+        '5',
+      );
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'upper-a',
+        }),
+      );
+      expect(saved['revision'], 2);
+      final slot = ((saved['definition']! as Map)['slots']! as List)
+          .cast<Map>()
+          .firstWhere((s) => s['id'] == 'bench');
+      final progression = slot['progression']! as Map;
+      expect(progression['preset'], {'id': 'all-threes', 'revision': 1});
+      expect(progression['step'], containsPair('value', '5'));
+      expect(progression['deload'], 'after-3-drop-10');
+      expect(progression.containsKey('objective'), isFalse);
+    } finally {
+      await close(tester);
+    }
+  });
 }

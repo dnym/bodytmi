@@ -365,6 +365,303 @@ void slotProgressionTests() {
     }
   });
 
+  test('a threshold preset is its rule without the exercise settings', () {
+    final preset = <String, Object?>{
+      'metric': 'reps',
+      'performance': {
+        'direction': 'higher',
+        'failureLimit': _q('5', 'rep'),
+        'advancementLimit': _q('8', 'rep'),
+      },
+      'incrementBands': {
+        'aggregation': {'mode': 'last'},
+        'bands': [
+          {'id': 'plenty', 'threshold': _q('10', 'rep'), 'multiplier': '2'},
+        ],
+      },
+    };
+    validatePresetRulePayload('threshold', preset);
+    // Steps, bounds, scales and (without stages) the deload are not its.
+    for (final extra in <Map<String, Object?>>[
+      {
+        'increments': {'mass': _q('2.5', 'kg')},
+      },
+      {
+        'maximums': {'mass': _q('100', 'kg')},
+      },
+      {'equipmentStep': true},
+      {'deloadAfter': 2},
+      {
+        'incrementBands': {
+          'aggregation': {'mode': 'last'},
+          'bands': [
+            {
+              'id': 'plenty',
+              'threshold': _q('10', 'rep'),
+              'increments': {'mass': _q('5', 'kg')},
+            },
+          ],
+        },
+      },
+    ]) {
+      rejects(
+        () => validatePresetRulePayload('threshold', {...preset, ...extra}),
+      );
+    }
+    final deload = DeloadRule.fromJson({
+      'id': 'd',
+      'after': 2,
+      'percent': '15',
+    });
+    final rule = composeThresholdRule(
+      preset,
+      steps: {'mass': Quantity('5', 'lb')},
+      equipmentStep: true,
+      deload: deload,
+    );
+    final parsed = ThresholdRule.fromJson(rule);
+    equal(parsed.increments['mass']!.enteredValue, '5');
+    equal(parsed.deloadAfter, 2);
+    jsonEqual(rule['deloadMetrics'], ['mass']);
+    // A band is the exercise's step times its multiplier, in its unit.
+    jsonEqual(
+      at((at(rule, ['incrementBands', 'bands'])! as List).single, [
+        'increments',
+        'mass',
+        'entered',
+      ]),
+      {'value': '10', 'unit': 'lb'},
+    );
+    // Another step, equipment use or deload is the same track; another
+    // lever or limit is not.
+    final other = composeThresholdRule(
+      preset,
+      steps: {'mass': Quantity('2.5', 'kg')},
+    );
+    jsonEqual(thresholdIdentity(rule), thresholdIdentity(other));
+    check(
+      jsonEncode(thresholdIdentity(rule)) !=
+          jsonEncode(
+            thresholdIdentity(
+              composeThresholdRule(
+                preset,
+                steps: {'load': Quantity('2.5', 'kg')},
+              ),
+            ),
+          ),
+      'another lever is another track',
+    );
+    // A staged rule keeps what follows its last stage; the exercise names
+    // no deload for it.
+    final staged = <String, Object?>{
+      'metric': 'reps',
+      'performance': {
+        'direction': 'higher',
+        'failureLimit': _q('15', 'rep'),
+        'advancementLimit': _q('15', 'rep'),
+      },
+      'aggregation': {'mode': 'total'},
+      'failureAggregation': {'mode': 'total'},
+      'deloadAfter': 1,
+      'stages': {
+        'lever': 'scheme',
+        'order': [
+          {
+            'value': 'triples',
+            'failureLimit': _q('15', 'rep'),
+            'advancementLimit': _q('15', 'rep'),
+          },
+          {
+            'value': 'doubles',
+            'failureLimit': _q('12', 'rep'),
+            'advancementLimit': _q('12', 'rep'),
+          },
+        ],
+      },
+    };
+    validatePresetRulePayload('threshold', staged);
+    composeThresholdRule(staged, steps: {'mass': Quantity('2.5', 'kg')});
+    rejects(
+      () => composeThresholdRule(
+        staged,
+        steps: {'mass': Quantity('2.5', 'kg')},
+        deload: deload,
+      ),
+    );
+  });
+
+  test(
+    'a threshold rule takes step, equipment and deload from the exercise',
+    () async {
+      final dir = await Directory.systemTemp.createTemp('bodytmi-slotthr-');
+      final db = '${dir.path}/db.sqlite';
+      Future<Object?> run(String command, Map<String, Object?> fields) async =>
+          (await executeCommand(command, {
+            'schemaVersion': 1,
+            'database': db,
+            ...fields,
+          }))['data'];
+      try {
+        await run('equipment publish', {
+          'equipment': {'id': 'gym-bar-1', 'name': 'Barbell'},
+          'expectedRevision': 0,
+        });
+        await run('gym publish', {
+          'gym': {'id': 'garage', 'name': 'Garage'},
+          'expectedRevision': 0,
+        });
+        // Bar 20 kg with pairs of 20, 20, 10, 10 and 5: every 10 kg to 150.
+        await run('instance publish', {
+          'instance': example('load-context-instance')['instance'],
+          'expectedRevision': 0,
+        });
+        await run('preset publish', {
+          'preset': {
+            'id': 'all-eights',
+            'name': 'Every set at 8 reps',
+            'ruleType': 'threshold',
+            'rule': {
+              'metric': 'reps',
+              'performance': {
+                'direction': 'higher',
+                'failureLimit': _q('5', 'rep'),
+                'advancementLimit': _q('8', 'rep'),
+              },
+              'incrementBands': {
+                'aggregation': {'mode': 'last'},
+                'bands': [
+                  {
+                    'id': 'plenty',
+                    'threshold': _q('12', 'rep'),
+                    'multiplier': '2',
+                  },
+                ],
+              },
+            },
+          },
+          'expectedRevision': 0,
+        });
+        await run('deload save', {
+          'deload': {'id': 'two-fails', 'after': 2, 'percent': '10'},
+        });
+        Map<String, Object?> workout(Map<String, Object?> settings) {
+          final d = copyJson(
+            jsonObject(example('upper-a')['definition'], 'definition'),
+          );
+          ((d['slots']! as List).first
+              as Map<String, Object?>)['progression'] = {
+            'preset': {'id': 'all-eights', 'revision': 1},
+            ...settings,
+          };
+          return d;
+        }
+
+        // The rule alone does not progress an exercise: it needs the step.
+        try {
+          await run('store publish', {
+            'definition': workout({}),
+            'expectedRevision': 0,
+          });
+          throw StateError('a threshold preset without a step was accepted');
+        } on BodyTmiException catch (e) {
+          equal(e.code, 'validation');
+        }
+        await run('store publish', {
+          'definition': workout({
+            'step': _q('2.5', 'kg'),
+            'equipmentStep': true,
+            'equipmentMaximum': true,
+            'deload': 'two-fails',
+          }),
+          'expectedRevision': 0,
+        });
+        var day = 0;
+        Future<Map<String, Object?>> done(
+          String id,
+          int revision,
+          int reps, {
+          bool bound = true,
+        }) async {
+          day++;
+          final date = '2026-10-${'$day'.padLeft(2, '0')}';
+          var session =
+              await run('store start', {
+                    'id': id,
+                    'templateId': 'upper-a',
+                    'revision': revision,
+                    'startedAt': '${date}T12:00:00Z',
+                    if (bound) 'loadBindings': {'bench-heavy': 'garage-bar-1'},
+                  })
+                  as Map<String, Object?>;
+          for (final set
+              in (session['sets']! as List).cast<Map<String, Object?>>()) {
+            session =
+                await run('store complete', {
+                      'id': id,
+                      'expectedVersion': session['contentVersion'],
+                      'setId': set['id'],
+                      if (set['slot'] == 'bench-heavy' && set['role'] == 'work')
+                        'actuals': {
+                          'mass': at(set, ['suggested', 'mass']),
+                          'reps': _q('$reps', 'rep'),
+                        }
+                      else
+                        'acceptSuggested': true,
+                    })
+                    as Map<String, Object?>;
+          }
+          await run('store finish', {
+            'id': id,
+            'expectedVersion': session['contentVersion'],
+            'finishedAt': '${date}T13:00:00Z',
+          });
+          return await run('progression propose', {
+                'sessionId': id,
+                'slotId': 'bench-heavy',
+              })
+              as Map<String, Object?>;
+        }
+
+        String next(Map<String, Object?> decision) =>
+            '${at((at(decision, ['proposal', 'nextSets'])! as List).first, ['mass', 'value'])}';
+        Future<void> answer(String id, Map<String, Object?> d, bool accept) =>
+            run(accept ? 'progression accept' : 'progression decline', {
+              'sessionId': id,
+              'slotId': 'bench-heavy',
+              'expectedVersion': d['version'],
+              accept ? 'acceptedAt' : 'declinedAt':
+                  '2026-10-${'$day'.padLeft(2, '0')}T14:00:00Z',
+            });
+
+        // No equipment chosen: the exercise's own step.
+        var d = await done('s1', 1, 8, bound: false);
+        equal(d['ruleType'], 'threshold');
+        equal(at(d, ['rule', 'deloadAfter']), 2);
+        jsonEqual(at(d, ['rule', 'deloadMetrics']), ['mass']);
+        equal(at(d, ['preset', 'id']), 'all-eights');
+        equal(next(d), '62.5');
+        await answer('s1', d, false);
+        // On the bar: the next weight its plates make.
+        d = await done('s2', 1, 8);
+        equal(next(d), '70');
+        await answer('s2', d, true);
+        // A different step and no equipment use: the same track, no
+        // reconciliation; twelve reps on the last set doubles the step.
+        await run('store publish', {
+          'definition': workout({'step': _q('5', 'kg')}),
+          'expectedRevision': 1,
+        });
+        d = await done('s3', 2, 12);
+        equal(next(d), '80');
+        await answer('s3', d, true);
+        // The archive (presets, deloads, decisions) still validates.
+        await run('archive export', {'destination': '${dir.path}/out.json'});
+      } finally {
+        await dir.delete(recursive: true);
+      }
+    },
+  );
+
   test('a shared program brings its deloads along', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-sharedeload-');
     final theirs = await TrainingStore.open('${dir.path}/a.sqlite');

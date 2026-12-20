@@ -87,10 +87,7 @@ Lift lift(
       'implementation': l.kind,
       'equipment': ?(l.equipment == '' ? null : l.equipment),
       'targets': {'load': choice(start), 'reps': reps(l.low)},
-      'progression': {
-        ...presetRef(preset),
-        'step': choice('${l.kind}-step'),
-      },
+      'progression': {...presetRef(preset), 'step': choice('${l.kind}-step')},
     });
     if (restSeconds != null && plan.isNotEmpty)
       plan.add(rest('${l.id}-before', restSeconds, max: restMax));

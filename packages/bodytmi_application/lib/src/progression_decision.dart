@@ -305,7 +305,11 @@ final class ProgressionDecision implements ProgressionAnchor {
   ];
   late final ProgressionEvaluation _evaluated = switch (ruleType) {
     'threshold' => ProgressionEvaluation.threshold(
-      boundToInstance(ThresholdRule.fromJson(rule), session, sets),
+      boundToInstance(
+        ThresholdRule.fromJson(equippedThresholdRule(rule, session, sets)),
+        session,
+        sets,
+      ),
       _evaluatedSets,
       previousFailures,
       previousCursor,
@@ -447,6 +451,18 @@ bool presetGivesRule(
   Map<String, Object?> preset,
   Map<String, Object?> rule,
 ) {
+  if (ruleType == 'threshold') {
+    try {
+      final composed = composeThresholdRule(
+        preset,
+        steps: ThresholdRule.fromJson(rule).increments,
+      );
+      return canonicalJson(thresholdIdentity(composed)) ==
+          canonicalJson(thresholdIdentity(rule));
+    } on BodyTmiException {
+      return false;
+    }
+  }
   if (ruleType != 'double') return canonicalJson(preset) == canonicalJson(rule);
   final range = DoubleRange.fromJson(preset);
   final frozen = DoubleProgressionRule.fromJson(rule);
@@ -463,6 +479,9 @@ bool sameTrackRule(
   Map<String, Object?> before,
   Map<String, Object?> rule,
 ) {
+  if (ruleType == 'threshold')
+    return canonicalJson(thresholdIdentity(before)) ==
+        canonicalJson(thresholdIdentity(rule));
   if (ruleType != 'double') return canonicalJson(before) == canonicalJson(rule);
   Map<String, Object?> identity(Map<String, Object?> r) => {
     for (final e in r.entries)
@@ -480,22 +499,38 @@ bool sameTrackRule(
   DeloadRule? deload,
 ) {
   final p = slot.progression!;
-  if (preset.ruleType != 'double') {
+  if (preset.ruleType == 'ordinal') {
     if (p.hasSettings)
       invalid(
-        'Slot ${slot.id}: only a double progression takes a step, equipment '
-        'use or a deload from the exercise.',
+        'Slot ${slot.id}: an ordinal progression takes no step, equipment '
+        'use or deload from the exercise.',
       );
     return (ruleType: preset.ruleType, rule: preset.rule);
   }
-  final step = p.step;
-  if (step == null)
+  if (p.step == null && p.steps == null)
     invalid(
-      'Slot ${slot.id}: a double progression needs progression.step on the '
-      'exercise.',
+      'Slot ${slot.id}: a ${preset.ruleType} progression needs '
+      'progression.step on the exercise.',
     );
   if ((p.deload == null) != (deload == null) || deload?.id != p.deload)
     invalid('Slot ${slot.id}: the deload does not match the one named.');
+  if (preset.ruleType == 'threshold') {
+    if (p.objective != null)
+      invalid('Slot ${slot.id}: a threshold progression names no objective.');
+    return (
+      ruleType: 'threshold',
+      rule: composeThresholdRule(
+        preset.rule,
+        steps: p.stepsOf(slot.targets),
+        equipmentStep: p.equipmentStep,
+        equipmentMaximum: p.equipmentMaximum,
+        deload: deload,
+      ),
+    );
+  }
+  final step = p.step;
+  if (step == null)
+    invalid('Slot ${slot.id}: a double progression moves one lever by step.');
   return (
     ruleType: 'double',
     rule: DoubleRange.fromJson(preset.rule).compose(
@@ -540,11 +575,11 @@ void validateSlotPresets(
       final deload = p.deload == null ? null : saved?[p.deload];
       if (p.deload != null && saved != null && deload == null)
         missing('Slot ${slot.id} names unknown deload ${p.deload}.');
-      if (preset.ruleType == 'double' && p.deload != null && saved == null) {
-        if (p.step == null)
+      if (preset.ruleType != 'ordinal' && p.deload != null && saved == null) {
+        if (p.step == null && p.steps == null)
           invalid(
-            'Slot ${slot.id}: a double progression needs progression.step '
-            'on the exercise.',
+            'Slot ${slot.id}: a ${preset.ruleType} progression needs '
+            'progression.step on the exercise.',
           );
         continue;
       }

@@ -251,13 +251,13 @@ void slotPresetTests() {
       }
 
       jsonEqual(await pins('a1'), {
-        't1': {'id': 'gz-t1-lower', 'revision': 1},
-        't2': {'id': 'gz-t2-upper', 'revision': 1},
+        't1': {'id': 'gz-t1', 'revision': 1},
+        't2': {'id': 'gz-t2', 'revision': 1},
         't3': {'id': 'gz-t3', 'revision': 1},
       });
       jsonEqual(await pins('b1'), {
-        't1': {'id': 'gz-t1-upper', 'revision': 1},
-        't2': {'id': 'gz-t2-lower', 'revision': 1},
+        't1': {'id': 'gz-t1', 'revision': 1},
+        't2': {'id': 'gz-t2', 'revision': 1},
         't3': {'id': 'gz-t3', 'revision': 1},
       });
     } finally {

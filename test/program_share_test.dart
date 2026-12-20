@@ -61,7 +61,7 @@ void programShareTests() {
         ((blueprint['workouts'] as Map).keys.toList()..sort()).join(','),
         'a1,a2,b1,b2',
       );
-      check((blueprint['presets'] as Map).containsKey('t1-lower'), 'presets');
+      check((blueprint['presets'] as Map).containsKey('t1'), 'presets');
       check(text.contains(r'{"$library":"615"}'), 'library exercises by ID');
       check(!shared.containsKey('exercises'), 'library exercises not copied');
       check(

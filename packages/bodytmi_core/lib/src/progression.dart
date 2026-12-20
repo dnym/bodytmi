@@ -392,6 +392,8 @@ final class ThresholdRule {
       'deloadMetrics',
       'stages',
       'retest',
+      'equipmentStep',
+      'equipmentMaximum',
     });
     final performance = json.containsKey('performance')
         ? jsonObject(json['performance'], 'performance predicate')
@@ -415,6 +417,10 @@ final class ThresholdRule {
       performance == null ? json['threshold'] : performance['advancementLimit'],
     );
     final boundComparison = min.compareTo(threshold);
+    // Markers bound to the equipment used when an exposure is evaluated.
+    for (final key in const ['equipmentStep', 'equipmentMaximum'])
+      if (json.containsKey(key) && json[key] is! bool)
+        invalid('$key must be a boolean.');
     final increments = metricsFromJson(json['increments']);
     if (increments.isEmpty) invalid('At least one increment is required.');
     if (increments.values.any((q) => q.value.compareTo(Decimal.zero) <= 0))

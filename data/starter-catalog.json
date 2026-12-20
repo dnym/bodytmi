@@ -590,11 +590,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t1-lower"
+                    "$presetId": "t1"
                   },
                   "revision": {
-                    "$presetRevision": "t1-lower"
+                    "$presetRevision": "t1"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
                 }
               }
             },
@@ -627,11 +630,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t2-upper"
+                    "$presetId": "t2"
                   },
                   "revision": {
-                    "$presetRevision": "t2-upper"
+                    "$presetRevision": "t2"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
                 }
               }
             },
@@ -661,6 +667,9 @@
                   "revision": {
                     "$presetRevision": "t3"
                   }
+                },
+                "step": {
+                  "$choice": "t3-step"
                 }
               }
             }
@@ -993,11 +1002,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t1-upper"
+                    "$presetId": "t1"
                   },
                   "revision": {
-                    "$presetRevision": "t1-upper"
+                    "$presetRevision": "t1"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
                 }
               }
             },
@@ -1030,11 +1042,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t2-lower"
+                    "$presetId": "t2"
                   },
                   "revision": {
-                    "$presetRevision": "t2-lower"
+                    "$presetRevision": "t2"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
                 }
               }
             },
@@ -1062,6 +1077,9 @@
                   "revision": {
                     "$presetRevision": "t3"
                   }
+                },
+                "step": {
+                  "$choice": "t3-step"
                 }
               }
             }
@@ -1394,11 +1412,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t1-upper"
+                    "$presetId": "t1"
                   },
                   "revision": {
-                    "$presetRevision": "t1-upper"
+                    "$presetRevision": "t1"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
                 }
               }
             },
@@ -1431,11 +1452,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t2-lower"
+                    "$presetId": "t2"
                   },
                   "revision": {
-                    "$presetRevision": "t2-lower"
+                    "$presetRevision": "t2"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
                 }
               }
             },
@@ -1465,6 +1489,9 @@
                   "revision": {
                     "$presetRevision": "t3"
                   }
+                },
+                "step": {
+                  "$choice": "t3-step"
                 }
               }
             }
@@ -1797,11 +1824,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t1-lower"
+                    "$presetId": "t1"
                   },
                   "revision": {
-                    "$presetRevision": "t1-lower"
+                    "$presetRevision": "t1"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
                 }
               }
             },
@@ -1834,11 +1864,14 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "t2-upper"
+                    "$presetId": "t2"
                   },
                   "revision": {
-                    "$presetRevision": "t2-upper"
+                    "$presetRevision": "t2"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
                 }
               }
             },
@@ -1866,6 +1899,9 @@
                   "revision": {
                     "$presetRevision": "t3"
                   }
+                },
+                "step": {
+                  "$choice": "t3-step"
                 }
               }
             }
@@ -2221,7 +2257,7 @@
         }
       },
       "presets": {
-        "t1-lower": {
+        "t1": {
           "name": "GZCLP T1",
           "ruleType": "threshold",
           "rule": {
@@ -2242,11 +2278,6 @@
             },
             "failureAggregation": {
               "mode": "total"
-            },
-            "increments": {
-              "load": {
-                "$choice": "lower-step"
-              }
             },
             "deloadAfter": 1,
             "deloadMetrics": [
@@ -2309,95 +2340,7 @@
             }
           }
         },
-        "t1-upper": {
-          "name": "GZCLP T1",
-          "ruleType": "threshold",
-          "rule": {
-            "metric": "reps",
-            "performance": {
-              "direction": "higher",
-              "failureLimit": {
-                "value": "15",
-                "unit": "rep"
-              },
-              "advancementLimit": {
-                "value": "15",
-                "unit": "rep"
-              }
-            },
-            "aggregation": {
-              "mode": "total"
-            },
-            "failureAggregation": {
-              "mode": "total"
-            },
-            "increments": {
-              "load": {
-                "$choice": "upper-step"
-              }
-            },
-            "deloadAfter": 1,
-            "deloadMetrics": [
-              "load"
-            ],
-            "deloadPercent": "15",
-            "stages": {
-              "lever": "scheme",
-              "order": [
-                {
-                  "value": "triples",
-                  "failureLimit": {
-                    "value": "15",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "15",
-                    "unit": "rep"
-                  }
-                },
-                {
-                  "value": "doubles",
-                  "failureLimit": {
-                    "value": "12",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "12",
-                    "unit": "rep"
-                  }
-                },
-                {
-                  "value": "singles",
-                  "failureLimit": {
-                    "value": "10",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "10",
-                    "unit": "rep"
-                  }
-                }
-              ]
-            },
-            "retest": {
-              "metric": "load",
-              "repetitions": {
-                "metric": "reps",
-                "minimum": {
-                  "value": "5",
-                  "unit": "rep"
-                }
-              },
-              "factor": "0.85",
-              "roundTo": {
-                "value": "2.5",
-                "unit": "kg"
-              },
-              "stage": "retest"
-            }
-          }
-        },
-        "t2-lower": {
+        "t2": {
           "name": "GZCLP T2",
           "ruleType": "threshold",
           "rule": {
@@ -2418,87 +2361,6 @@
             },
             "failureAggregation": {
               "mode": "total"
-            },
-            "increments": {
-              "load": {
-                "$choice": "lower-step"
-              }
-            },
-            "deloadAfter": 1,
-            "stages": {
-              "lever": "scheme",
-              "order": [
-                {
-                  "value": "tens",
-                  "failureLimit": {
-                    "value": "30",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "30",
-                    "unit": "rep"
-                  }
-                },
-                {
-                  "value": "eights",
-                  "failureLimit": {
-                    "value": "24",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "24",
-                    "unit": "rep"
-                  }
-                },
-                {
-                  "value": "sixes",
-                  "failureLimit": {
-                    "value": "18",
-                    "unit": "rep"
-                  },
-                  "advancementLimit": {
-                    "value": "18",
-                    "unit": "rep"
-                  }
-                }
-              ],
-              "cycleRestart": {
-                "basis": "cycleStart",
-                "increments": {
-                  "load": {
-                    "$choice": "t2-restart"
-                  }
-                }
-              }
-            }
-          }
-        },
-        "t2-upper": {
-          "name": "GZCLP T2",
-          "ruleType": "threshold",
-          "rule": {
-            "metric": "reps",
-            "performance": {
-              "direction": "higher",
-              "failureLimit": {
-                "value": "30",
-                "unit": "rep"
-              },
-              "advancementLimit": {
-                "value": "30",
-                "unit": "rep"
-              }
-            },
-            "aggregation": {
-              "mode": "total"
-            },
-            "failureAggregation": {
-              "mode": "total"
-            },
-            "increments": {
-              "load": {
-                "$choice": "upper-step"
-              }
             },
             "deloadAfter": 1,
             "stages": {
@@ -2567,13 +2429,7 @@
             },
             "aggregation": {
               "mode": "last"
-            },
-            "increments": {
-              "load": {
-                "$choice": "t3-step"
-              }
-            },
-            "deloadAfter": 1
+            }
           }
         }
       }
@@ -2654,7 +2510,7 @@
           "id": "upper-step",
           "kind": "quantity",
           "label": "Weight added per session, upper body",
-          "notes": "The source: 2.5 lb (about 1.25 kg) to rows, bench press, overhead press and chin-ups, on the total weight (not per side).",
+          "notes": "The source: 2.5 lb (about 1.25 kg) to rows, bench press, overhead press and chin-ups, and twice that when the last set passes ten reps, on the total weight (not per side).",
           "dimension": "mass",
           "minimum": {
             "value": "0.25",
@@ -2669,7 +2525,7 @@
           "id": "lower-step",
           "kind": "quantity",
           "label": "Weight added per session, squat and deadlift",
-          "notes": "The source: 5 lb (about 2.5 kg) to squats and deadlifts, on the total weight (not per side).",
+          "notes": "The source: 5 lb (about 2.5 kg) to squats and deadlifts, and twice that when the last set passes ten reps, on the total weight (not per side).",
           "dimension": "mass",
           "minimum": {
             "value": "0.25",
@@ -2677,36 +2533,6 @@
           },
           "default": {
             "value": "2.5",
-            "unit": "kg"
-          }
-        },
-        {
-          "id": "upper-bonus",
-          "kind": "quantity",
-          "label": "Upper-body step after more than ten reps",
-          "notes": "The source: 5 lb (about 2.5 kg) instead when the last set passes ten reps, on the total weight (not per side).",
-          "dimension": "mass",
-          "minimum": {
-            "value": "0.25",
-            "unit": "kg"
-          },
-          "default": {
-            "value": "2.5",
-            "unit": "kg"
-          }
-        },
-        {
-          "id": "lower-bonus",
-          "kind": "quantity",
-          "label": "Lower-body step after more than ten reps",
-          "notes": "The source: 10 lb (about 5 kg) instead when the last set passes ten reps, on the total weight (not per side).",
-          "dimension": "mass",
-          "minimum": {
-            "value": "0.25",
-            "unit": "kg"
-          },
-          "default": {
-            "value": "5",
             "unit": "kg"
           }
         }
@@ -2734,11 +2560,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "upper"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "upper"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             },
@@ -2761,11 +2593,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "upper"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "upper"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             },
@@ -2788,11 +2626,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "lower"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "lower"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             }
@@ -2955,11 +2799,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "upper"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "upper"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             },
@@ -2982,11 +2832,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "upper"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "upper"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "upper-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             },
@@ -3009,11 +2865,17 @@
               "progression": {
                 "preset": {
                   "id": {
-                    "$presetId": "lower"
+                    "$presetId": "routine"
                   },
                   "revision": {
-                    "$presetRevision": "lower"
+                    "$presetRevision": "routine"
                   }
+                },
+                "step": {
+                  "$choice": "lower-step"
+                },
+                "deload": {
+                  "$deloadId": "under-fifteen"
                 }
               }
             }
@@ -3188,7 +3050,7 @@
         }
       },
       "presets": {
-        "upper": {
+        "routine": {
           "name": "Basic Beginner Routine",
           "ruleType": "threshold",
           "rule": {
@@ -3210,11 +3072,6 @@
             "failureAggregation": {
               "mode": "total"
             },
-            "increments": {
-              "load": {
-                "$choice": "upper-step"
-              }
-            },
             "incrementBands": {
               "aggregation": {
                 "mode": "last"
@@ -3226,73 +3083,18 @@
                     "value": "11",
                     "unit": "rep"
                   },
-                  "increments": {
-                    "load": {
-                      "$choice": "upper-bonus"
-                    }
-                  }
+                  "multiplier": "2"
                 }
               ]
-            },
-            "deloadAfter": 1,
-            "deloadMetrics": [
-              "load"
-            ],
-            "deloadPercent": "10"
+            }
           }
-        },
-        "lower": {
-          "name": "Basic Beginner Routine",
-          "ruleType": "threshold",
-          "rule": {
-            "metric": "reps",
-            "performance": {
-              "direction": "higher",
-              "failureLimit": {
-                "value": "15",
-                "unit": "rep"
-              },
-              "advancementLimit": {
-                "value": "15",
-                "unit": "rep"
-              }
-            },
-            "aggregation": {
-              "mode": "total"
-            },
-            "failureAggregation": {
-              "mode": "total"
-            },
-            "increments": {
-              "load": {
-                "$choice": "lower-step"
-              }
-            },
-            "incrementBands": {
-              "aggregation": {
-                "mode": "last"
-              },
-              "bands": [
-                {
-                  "id": "over-ten",
-                  "threshold": {
-                    "value": "11",
-                    "unit": "rep"
-                  },
-                  "increments": {
-                    "load": {
-                      "$choice": "lower-bonus"
-                    }
-                  }
-                }
-              ]
-            },
-            "deloadAfter": 1,
-            "deloadMetrics": [
-              "load"
-            ],
-            "deloadPercent": "10"
-          }
+        }
+      },
+      "deloads": {
+        "under-fifteen": {
+          "name": "Basic Beginner: 10 % lighter after a failed session",
+          "after": 1,
+          "percent": "10"
         }
       }
     },
@@ -6850,6 +6652,10 @@
                   "revision": {
                     "$presetRevision": "bouts"
                   }
+                },
+                "step": {
+                  "value": "11",
+                  "unit": "W"
                 }
               }
             }
@@ -7369,12 +7175,6 @@
               "advancementLimit": {
                 "value": "20",
                 "unit": "s"
-              }
-            },
-            "increments": {
-              "power": {
-                "value": "11",
-                "unit": "W"
               }
             }
           }

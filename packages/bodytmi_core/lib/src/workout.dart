@@ -182,6 +182,7 @@ final class SlotProgression {
     this.objective,
     this.lever,
     this.step,
+    this.steps,
     this.equipmentStep,
     this.equipmentMaximum,
     this.deload,
@@ -194,6 +195,7 @@ final class SlotProgression {
       'objective',
       'lever',
       'step',
+      'steps',
       'equipmentStep',
       'equipmentMaximum',
       'deload',
@@ -214,17 +216,28 @@ final class SlotProgression {
         (step.value.compareTo(Decimal.zero) <= 0 ||
             step.dimension == Dimension.count))
       invalid('progression.step is a positive quantity that is not a count.');
+    final steps = j['steps'] == null ? null : metricsFromJson(j['steps']);
+    if (steps != null) {
+      if (steps.isEmpty ||
+          steps.values.any((q) => q.value.compareTo(Decimal.zero) <= 0))
+        invalid('progression.steps names positive steps.');
+      if (step != null || j['lever'] != null || j['objective'] != null)
+        invalid(
+          'progression.steps stands instead of step, lever and objective.',
+        );
+    }
     final result = SlotProgression._(
       identifier(preset, 'id'),
       revision,
       j['objective'] == null ? null : identifier(j, 'objective'),
       j['lever'] == null ? null : identifier(j, 'lever'),
       step,
+      steps,
       marker('equipmentStep'),
       marker('equipmentMaximum'),
       j['deload'] == null ? null : identifier(j, 'deload'),
     );
-    if (step == null && result.hasSettings)
+    if (step == null && steps == null && result.hasSettings)
       invalid(
         'progression.objective, lever, equipmentStep, equipmentMaximum and '
         'deload need progression.step.',
@@ -240,6 +253,10 @@ final class SlotProgression {
   /// slot's only count target and its only target measured like [step].
   final String? objective, lever;
   final Quantity? step;
+
+  /// A step per lever, for rules that move several (threshold rules only);
+  /// stands instead of [step] and [lever].
+  final Metrics? steps;
   final bool equipmentStep, equipmentMaximum;
 
   /// The id of the deload used, if any.
@@ -247,6 +264,7 @@ final class SlotProgression {
 
   bool get hasSettings =>
       step != null ||
+      steps != null ||
       objective != null ||
       lever != null ||
       equipmentStep ||
@@ -276,11 +294,26 @@ final class SlotProgression {
   String leverOf(Metrics targets) =>
       lever ?? _only(targets, (q) => q.dimension == step!.dimension, 'lever');
 
+  /// The step of each lever moved: [steps], or [step] on [leverOf].
+  Metrics stepsOf(Metrics targets) =>
+      steps ?? (step == null ? const {} : {leverOf(targets): step!});
+
   /// With a step, the metrics must be targets of the slot.
   void check(Metrics targets) {
+    if (steps case final all?) {
+      for (final e in all.entries)
+        if (targets[e.key]?.dimension != e.value.dimension)
+          invalid(
+            'progression.steps names targets of the slot, each measured '
+            'like its step.',
+          );
+      return;
+    }
     if (step == null) return;
-    final o = objectiveOf(targets), l = leverOf(targets);
-    if (targets[o]?.dimension != Dimension.count ||
+    final l = leverOf(targets);
+    // Only a double progression counts an objective; it checks its own.
+    final o = objective;
+    if ((o != null && targets[o]?.dimension != Dimension.count) ||
         targets[l]?.dimension != step!.dimension)
       invalid(
         'progression counts a count target and moves a target measured '
@@ -293,6 +326,8 @@ final class SlotProgression {
     'objective': ?objective,
     'lever': ?lever,
     'step': ?step?.toJson(),
+    if (steps case final all?)
+      'steps': {for (final e in all.entries) e.key: e.value.toJson()},
     if (equipmentStep) 'equipmentStep': true,
     if (equipmentMaximum) 'equipmentMaximum': true,
     'deload': ?deload,

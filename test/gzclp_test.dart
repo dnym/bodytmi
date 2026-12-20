@@ -54,19 +54,15 @@ void gzclpTests() {
       final programs = ProgramService(store);
       final progression = StoredProgressionService(store);
       Future<ProgressionDecision> propose(String session, String slot) async {
-        final preset = (await PresetService(store).revision(
-          'gz-${switch (slot) {
-            't1' => 't1-lower',
-            't2' => 't2-upper',
-            _ => 't3',
-          }}',
-        ));
+        // One rule per tier; the step is the lift's own.
+        final p = await progression.slotProgression(session, slot);
+        equal(p.preset.id, 'gz-$slot');
         return progression.propose(
           session,
           slot,
-          preset.preset.rule,
-          ruleType: preset.preset.ruleType,
-          preset: (id: preset.preset.id, revision: preset.number),
+          p.rule,
+          ruleType: p.ruleType,
+          preset: p.preset,
         );
       }
 

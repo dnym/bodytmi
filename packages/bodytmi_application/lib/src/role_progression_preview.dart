@@ -40,7 +40,11 @@ final class RoleProgressionPreview {
     final ProgressionEvaluation proposal;
     if (ruleType == 'threshold') {
       proposal = ProgressionEvaluation.threshold(
-        boundToInstance(ThresholdRule.fromJson(rule), session, framed),
+        boundToInstance(
+          ThresholdRule.fromJson(equippedThresholdRule(rule, session, framed)),
+          session,
+          framed,
+        ),
         sets,
         failedSessions,
         cursor,

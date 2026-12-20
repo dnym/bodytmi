@@ -466,16 +466,17 @@ final class StoredProgressionService {
           'not_found',
           'Progression preset revision not found.',
         ));
-    if (preset.ruleType != 'double')
+    if (preset.ruleType == 'ordinal')
       return (ruleType: preset.ruleType, rule: preset.rule, preset: reference);
     if (slot == null ||
         own == null ||
         own.id != reference.id ||
-        own.step == null)
+        (own.step == null && own.steps == null))
       invalid(
-        'A double progression preset holds only its range; the step comes '
-        'from progression on the exercise that pins it, or supply a '
-        'complete rule.',
+        'A ${preset.ruleType} progression preset holds only its '
+        '${preset.ruleType == 'double' ? 'range' : 'rule without steps'}; '
+        'the step comes from progression on the exercise that pins it, or '
+        'supply a complete rule.',
       );
     final deload = own.deload == null
         ? null

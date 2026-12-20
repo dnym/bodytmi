@@ -89,13 +89,14 @@ void starterBlueprintTests() {
         return s.finish(instant(2).add(const Duration(hours: 1)));
       });
       Future<ProgressionDecision> propose(String slot, String preset) async {
-        final p = await PresetService(store).revision('bbr-$preset');
+        final p = await progression.slotProgression('a-1', slot);
+        equal(p.preset.id, 'bbr-routine');
         return progression.propose(
           'a-1',
           slot,
-          p.preset.rule,
-          ruleType: p.preset.ruleType,
-          preset: (id: p.preset.id, revision: p.number),
+          p.rule,
+          ruleType: p.ruleType,
+          preset: p.preset,
         );
       }
 
@@ -174,7 +175,6 @@ void starterBlueprintTests() {
       final programs = ProgramService(store);
       final training = StoredTrainingService(store);
       final progression = StoredProgressionService(store);
-      final p = await PresetService(store).revision('tb-bouts');
       var run = await programs.create('r', 'tb', 1, instant(1), loop: false);
       equal(
         ((await programs.schedule('r', count: 1000))['days']! as List).length,
@@ -195,12 +195,14 @@ void starterBlueprintTests() {
           }
           return s.finish(instant(day).add(const Duration(minutes: 20)));
         });
+        final p = await progression.slotProgression(id, 'bout');
+        equal(p.preset.id, 'tb-bouts');
         return progression.propose(
           id,
           'bout',
-          p.preset.rule,
-          ruleType: p.preset.ruleType,
-          preset: (id: p.preset.id, revision: p.number),
+          p.rule,
+          ruleType: p.ruleType,
+          preset: p.preset,
         );
       }
 

@@ -1139,9 +1139,22 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   _steps = const [];
   String? _stepsFor;
 
+  String? get _ruleType => preset == null
+      ? null
+      : at(widget.data.presets[preset], ['preset', 'ruleType']) as String?;
+
+  /// Whether the exercise gives the chosen rule its weight step here: a
+  /// double or threshold progression on reps with a weight. A rule that
+  /// moves other levers keeps the steps the workout already has.
   bool get _double =>
-      preset != null &&
-      at(widget.data.presets[preset], ['preset', 'ruleType']) == 'double';
+      (_ruleType == 'double' || _ruleType == 'threshold') &&
+      kind == TargetKind.repsWeight &&
+      (widget.existing?.preset?.id != preset ||
+          widget.existing?.progress['steps'] == null);
+
+  /// A staged scheme decides itself what follows its last stage.
+  bool get _ownDeload =>
+      at(widget.data.presets[preset], ['preset', 'rule', 'stages']) == null;
 
   Future<void> _loadSteps() async {
     final wanted = _double ? equipment : null;
@@ -1348,10 +1361,19 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   // A double progression is only a rep range: it fits reps with a weight.
   List<MapEntry<String, Map<String, Object?>>> get _presets => [
     for (final e in widget.data.presets.entries)
-      if (at(e.value, ['preset', 'ruleType']) == 'double'
-          ? kind == TargetKind.repsWeight
-          : ruleMetrics(at(e.value, ['preset', 'rule']))
-                .every(_metrics.contains))
+      if (switch (at(e.value, ['preset', 'ruleType'])) {
+        'double' => kind == TargetKind.repsWeight,
+        // A threshold rule needs a step from the exercise, which this
+        // sheet gives for reps with a weight; one already chosen stays.
+        'threshold' =>
+          (kind == TargetKind.repsWeight ||
+                  widget.existing?.preset?.id == e.key) &&
+              ruleMetrics(at(e.value, ['preset', 'rule']))
+                  .every(_metrics.contains),
+        _ => ruleMetrics(
+          at(e.value, ['preset', 'rule']),
+        ).every(_metrics.contains),
+      })
         e,
   ];
 
@@ -1409,15 +1431,18 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
       }
       progress.addAll({
         // Metrics the workout names stay as long as they are targets.
-        for (final key in const ['objective', 'lever'])
+        for (final key in [if (_ruleType == 'double') 'objective', 'lever'])
           if (existing?.progress[key] case final String metric
               when targets.containsKey(metric))
             key: metric,
         'step': {'value': by, 'unit': unit},
         if (equipment != null && equipmentStep) 'equipmentStep': true,
         if (equipment != null && equipmentMaximum) 'equipmentMaximum': true,
-        'deload': ?deload,
+        if (_ownDeload) 'deload': ?deload,
       });
+    } else if (row != null && existing?.preset?.id == preset) {
+      // Steps this sheet does not edit (other levers) stay as they are.
+      progress.addAll(existing!.progress);
     }
     final pinned = row == null
         ? null
@@ -1736,51 +1761,54 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
               onChanged: (v) => setState(() => equipmentMaximum = v ?? false),
             ),
           ],
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String?>(
-            isExpanded: true,
-            key: ValueKey('deload/$deload'),
-            initialValue: deload,
-            decoration: InputDecoration(
-              labelText: s.deloadField,
-              border: const OutlineInputBorder(),
-            ),
-            items: [
-              DropdownMenuItem(value: null, child: Text(s.noDeload)),
-              for (final d in {
-                ...widget.data.deloads,
-                // One archived since stays shown while it is the choice.
-                if (deload != null && !widget.data.deloads.containsKey(deload))
-                  deload!: <String, Object?>{'id': deload},
-              }.entries)
-                DropdownMenuItem(
-                  value: d.key,
-                  child: Text(
-                    '${d.value['name'] ?? (d.value['after'] == null ? prettyId(d.key) : s.deloadName('${d.value['after']}', '${d.value['percent']}'))}',
+          if (_ownDeload) const SizedBox(height: 10),
+          if (_ownDeload)
+            DropdownButtonFormField<String?>(
+              isExpanded: true,
+              key: ValueKey('deload/$deload'),
+              initialValue: deload,
+              decoration: InputDecoration(
+                labelText: s.deloadField,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: null, child: Text(s.noDeload)),
+                for (final d in {
+                  ...widget.data.deloads,
+                  // One archived since stays shown while it is the choice.
+                  if (deload != null &&
+                      !widget.data.deloads.containsKey(deload))
+                    deload!: <String, Object?>{'id': deload},
+                }.entries)
+                  DropdownMenuItem(
+                    value: d.key,
+                    child: Text(
+                      '${d.value['name'] ?? (d.value['after'] == null ? prettyId(d.key) : s.deloadName('${d.value['after']}', '${d.value['percent']}'))}',
+                    ),
                   ),
-                ),
-            ],
-            onChanged: (v) => setState(() => deload = v),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              key: const ValueKey('new-deload'),
-              onPressed: () async {
-                final saved = await newDeload(
-                  context,
-                  taken: widget.data.deloads.keys.toSet(),
-                );
-                if (saved == null) return;
-                setState(() {
-                  widget.data.deloads['${saved['id']}'] = saved;
-                  deload = '${saved['id']}';
-                });
-              },
-              icon: const Icon(Icons.add),
-              label: Text(s.newDeloadEllipsis),
+              ],
+              onChanged: (v) => setState(() => deload = v),
             ),
-          ),
+          if (_ownDeload)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('new-deload'),
+                onPressed: () async {
+                  final saved = await newDeload(
+                    context,
+                    taken: widget.data.deloads.keys.toSet(),
+                  );
+                  if (saved == null) return;
+                  setState(() {
+                    widget.data.deloads['${saved['id']}'] = saved;
+                    deload = '${saved['id']}';
+                  });
+                },
+                icon: const Icon(Icons.add),
+                label: Text(s.newDeloadEllipsis),
+              ),
+            ),
         ],
         if (kind == TargetKind.repsWeight)
           Align(

@@ -172,7 +172,7 @@ void main() {
       );
       final t1 = (at(a1, ['definition', 'slots']) as List).first as Map;
       expect(at(t1, ['targets', 'load', 'value']), '60');
-      expect(at(t1, ['progression', 'preset', 'id']), 'gzclp-t1-lower');
+      expect(at(t1, ['progression', 'preset', 'id']), 'gzclp-t1');
     } finally {
       await close(tester);
     }
