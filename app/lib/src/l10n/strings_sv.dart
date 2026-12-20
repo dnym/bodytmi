@@ -2737,4 +2737,81 @@ final class StringsSv extends S {
   @override
   String get weeklySetsNote =>
       'Grupperna av set per vecka som Schoenfeld, Ogborn och Krieger (2017) jämförde; de fann mer muskeltillväxt med fler set per vecka. De beskriver hur mycket du gjort och är inget mål.';
+  @override
+  String get assistantTitle => 'Assistent';
+  @override
+  String get assistantHint => 'Fråga en AI-tjänst om dina data';
+  @override
+  String get assistantIntro =>
+      'BodyTMI har ingen egen AI. Du kan ansluta en tjänst du själv väljer (på din egen dator eller på nätet) och ställa frågor om dina data. Den läser dem genom ett fast antal uppslagningar och kan inte ändra något.';
+  @override
+  String get assistantSetUp => 'Ställ in';
+  @override
+  String get assistantNoConversations => 'Inga samtal än.';
+  @override
+  String get newConversation => 'Nytt samtal';
+  @override
+  String get assistantSettingsTitle => 'Inställningar för assistenten';
+  @override
+  String get assistantEndpoint => 'Tjänstens adress';
+  @override
+  String get assistantEndpointHelp =>
+      'Basadressen till en OpenAI-kompatibel tjänst, till exempel http://192.168.1.20:8080/v1';
+  @override
+  String get assistantModel => 'Modell';
+  @override
+  String get assistantModelHelp => 'Modellens namn så som tjänsten anger det';
+  @override
+  String get assistantKey => 'API-nyckel (valfri)';
+  @override
+  String get assistantKeyHelp =>
+      'Sparas i telefonens nyckellager, aldrig i profilen eller i säkerhetskopior.';
+  @override
+  String get assistantKeySaved =>
+      'En nyckel är sparad för den här adressen. Lämna tomt för att behålla den.';
+  @override
+  String get assistantRemoveKey => 'Ta bort den sparade nyckeln';
+  @override
+  String get assistantHttpWarning =>
+      'Adressen är inte krypterad (http). Det går bra för en tjänst i ditt eget nätverk; över internet kan andra läsa det som skickas.';
+  @override
+  String get assistantWhatIsSent => 'Vad som skickas';
+  @override
+  String get assistantWhatIsSentBody =>
+      'Dina frågor, och de data tjänsten slår upp för att svara (till exempel vikt, mat, sömn eller träning för de datum den frågar om), skickas till den här adressen. BodyTMI kan inte styra vad tjänsten sparar. Varje samtal visar exakt vad som skickades.';
+  @override
+  String get assistantSendTitle => 'Skicka till den här tjänsten?';
+  @override
+  String assistantSendBody(String endpoint) =>
+      'Din fråga och de data som behövs för att svara skickas till $endpoint. BodyTMI kan inte styra vad tjänsten sparar.';
+  @override
+  String get send => 'Skicka';
+  @override
+  String get assistantAsk => 'Fråga om dina data';
+  @override
+  String assistantWaiting(String model) => 'Väntar på $model…';
+  @override
+  String assistantFrom(String model, String host) =>
+      'Från $model på $host, inte från BodyTMI';
+  @override
+  String assistantLookups(int n) =>
+      "${plural(n, '$n uppslagning skickad', '$n uppslagningar skickade')} till tjänsten";
+  @override
+  String get assistantLookupError => 'Gav ett fel till tjänsten';
+  @override
+  String assistantCharacters(String n) => '$n tecken';
+  @override
+  String get assistantSentContent => 'Skickat till tjänsten';
+  @override
+  String get assistantFailed => 'Tjänsten svarade inte';
+  @override
+  String get assistantLimitReached =>
+      'Tjänsten använde alla sina uppslagningar för den här frågan och svarade utifrån det den hade.';
+  @override
+  String get deleteConversation => 'Ta bort samtalet';
+  @override
+  String get deleteConversationBody =>
+      'Det tas bort från telefonen. Det som redan skickats till tjänsten finns kvar där.';
+  @override
+  String get deleteAllConversations => 'Ta bort alla samtal';
 }

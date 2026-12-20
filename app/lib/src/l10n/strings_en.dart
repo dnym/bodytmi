@@ -2652,4 +2652,81 @@ final class StringsEn extends S {
   @override
   String get weeklySetsNote =>
       'The weekly-set groups compared by Schoenfeld, Ogborn and Krieger (2017), who found more muscle growth with more weekly sets. They describe how much you did; they are not a target.';
+  @override
+  String get assistantTitle => 'Assistant';
+  @override
+  String get assistantHint => 'Ask an AI service about your records';
+  @override
+  String get assistantIntro =>
+      'BodyTMI has no AI of its own. You can connect a service you choose (one on your own computer, or an online one) and ask it questions about your records. It reads them through a fixed set of lookups and cannot change anything.';
+  @override
+  String get assistantSetUp => 'Set up';
+  @override
+  String get assistantNoConversations => 'No conversations yet.';
+  @override
+  String get newConversation => 'New conversation';
+  @override
+  String get assistantSettingsTitle => 'Assistant settings';
+  @override
+  String get assistantEndpoint => 'Service address';
+  @override
+  String get assistantEndpointHelp =>
+      'The base address of an OpenAI-compatible service, for example http://192.168.1.20:8080/v1';
+  @override
+  String get assistantModel => 'Model';
+  @override
+  String get assistantModelHelp => 'The model name as the service knows it';
+  @override
+  String get assistantKey => 'API key (optional)';
+  @override
+  String get assistantKeyHelp =>
+      "Kept in this phone's keystore, never in the profile or in backups.";
+  @override
+  String get assistantKeySaved =>
+      'A key is saved for this address. Leave empty to keep it.';
+  @override
+  String get assistantRemoveKey => 'Remove the saved key';
+  @override
+  String get assistantHttpWarning =>
+      'This address is not encrypted (http). That is fine for a service on your own network; over the internet others could read what is sent.';
+  @override
+  String get assistantWhatIsSent => 'What is sent';
+  @override
+  String get assistantWhatIsSentBody =>
+      'Your questions, and the records the service looks up to answer them (for example your weight, food, sleep or training for the dates it asks about), go to this address. BodyTMI cannot control what the service keeps. Each conversation shows exactly what was sent.';
+  @override
+  String get assistantSendTitle => 'Send to this service?';
+  @override
+  String assistantSendBody(String endpoint) =>
+      'Your question and the records needed to answer it will be sent to $endpoint. BodyTMI cannot control what that service keeps.';
+  @override
+  String get send => 'Send';
+  @override
+  String get assistantAsk => 'Ask about your records';
+  @override
+  String assistantWaiting(String model) => 'Waiting for $model…';
+  @override
+  String assistantFrom(String model, String host) =>
+      'From $model at $host, not from BodyTMI';
+  @override
+  String assistantLookups(int n) =>
+      "${plural(n, '$n lookup', '$n lookups')} sent to the service";
+  @override
+  String get assistantLookupError => 'Returned an error to the service';
+  @override
+  String assistantCharacters(String n) => '$n characters';
+  @override
+  String get assistantSentContent => 'Sent to the service';
+  @override
+  String get assistantFailed => 'The service did not answer';
+  @override
+  String get assistantLimitReached =>
+      'The service used all its lookups for this question and answered from what it had.';
+  @override
+  String get deleteConversation => 'Delete conversation';
+  @override
+  String get deleteConversationBody =>
+      'It is deleted from this phone. What was already sent to the service stays there.';
+  @override
+  String get deleteAllConversations => 'Delete all conversations';
 }

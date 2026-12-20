@@ -176,6 +176,7 @@ void main() {
         ('Övningar', 'SENASTE PASSEN'),
         ('Mål och försök', 'Rutiner'),
         ('Kostplan', 'UNDERHÅLLSENERGI'),
+        ('Assistent', 'Ställ in'),
         ('Om dig', 'KÖN'),
         ('Gym och utrustning', 'Lägg till'),
         ('Steg från Health Connect', 'STEG'),

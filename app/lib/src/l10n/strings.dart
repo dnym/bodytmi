@@ -1769,6 +1769,39 @@ abstract class S {
   String get sets10plus;
   String get weeklySetsNote;
   String get allGroups;
+  String get assistantTitle;
+  String get assistantHint;
+  String get assistantIntro;
+  String get assistantSetUp;
+  String get assistantNoConversations;
+  String get newConversation;
+  String get assistantSettingsTitle;
+  String get assistantEndpoint;
+  String get assistantEndpointHelp;
+  String get assistantModel;
+  String get assistantModelHelp;
+  String get assistantKey;
+  String get assistantKeyHelp;
+  String get assistantKeySaved;
+  String get assistantRemoveKey;
+  String get assistantHttpWarning;
+  String get assistantWhatIsSent;
+  String get assistantWhatIsSentBody;
+  String get assistantSendTitle;
+  String assistantSendBody(String endpoint);
+  String get send;
+  String get assistantAsk;
+  String assistantWaiting(String model);
+  String assistantFrom(String model, String host);
+  String assistantLookups(int n);
+  String get assistantLookupError;
+  String assistantCharacters(String n);
+  String get assistantSentContent;
+  String get assistantFailed;
+  String get assistantLimitReached;
+  String get deleteConversation;
+  String get deleteConversationBody;
+  String get deleteAllConversations;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

@@ -1,0 +1,227 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:bodytmi/bodytmi.dart';
+import 'package:bodytmi_app/src/app.dart';
+import 'package:bodytmi_app/src/assistant.dart';
+import 'package:bodytmi_app/src/assistant_text.dart';
+import 'package:bodytmi_app/src/profile.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'lock_test.dart' show FakeKeyStore, waitFor;
+
+final class _Keys implements AssistantKeyStore {
+  String? endpoint, key;
+  @override
+  Future<String?> read(String e) async => e == endpoint ? key : null;
+  @override
+  Future<void> write(String e, String k) async {
+    endpoint = e;
+    key = k;
+  }
+
+  @override
+  Future<void> delete() async => endpoint = key = null;
+}
+
+Map<String, Object?> _reply(Map<String, Object?> message) => {
+  'choices': [
+    {'message': message},
+  ],
+};
+
+void main() {
+  final clock = DateTime(2026, 12, 9, 12);
+
+  testWidgets('an answer in simple Markdown is laid out', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: AssistantText(
+            '## Weight\n\nDown **0.5 kg** per week.\n\n'
+            '| Week | Mean |\n|---|---|\n| 1 | 85.0 kg |\n\n'
+            '- first point\n1. numbered',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Weight'), findsOneWidget);
+    expect(find.textContaining('Down 0.5 kg per week.'), findsOneWidget);
+    expect(find.byType(Table), findsOneWidget);
+    expect(find.text('85.0 kg'), findsOneWidget);
+    expect(find.text('first point'), findsOneWidget);
+    expect(find.text('1.'), findsOneWidget);
+    expect(find.textContaining('**'), findsNothing);
+  });
+
+  testWidgets('set up the assistant, ask, see what was sent, delete', (
+    tester,
+  ) async {
+    late Directory dir;
+    late ProfileClient profile;
+    final keys = _Keys();
+    final sent = <({Uri uri, Map<String, String> headers, Map body})>[];
+    final replies = <(int, Object)>[];
+    assistantKeyStore = keys;
+    assistantTransport = (uri, headers, body, timeout) async {
+      sent.add((uri: uri, headers: headers, body: jsonDecode(body) as Map));
+      final (status, reply) = replies.removeAt(0);
+      return (status, reply is String ? reply : jsonEncode(reply));
+    };
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-assistant-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);
+      await waitFor(tester, find.byKey(const ValueKey('assistant-setup')));
+      expect(find.byKey(const ValueKey('new-conversation')), findsNothing);
+
+      // Set up: address, model and a key that stays outside the profile.
+      await tester.tap(find.byKey(const ValueKey('assistant-setup')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-endpoint')));
+      await settle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-endpoint')),
+        'http://192.168.1.20:8080/v1/',
+      );
+      await tester.pump();
+      expect(find.textContaining('not encrypted'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-model')),
+        'test-model',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-key')),
+        'sekret',
+      );
+      await tester.tap(find.byKey(const ValueKey('assistant-save')));
+      await waitFor(tester, find.byKey(const ValueKey('new-conversation')));
+      await settle();
+      expect(keys.endpoint, 'http://192.168.1.20:8080/v1');
+      expect(keys.key, 'sekret');
+
+      // A question: nothing goes out before the place is confirmed.
+      await tester.tap(find.byKey(const ValueKey('new-conversation')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-message')));
+      await settle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-message')),
+        'How is my weight going?',
+      );
+      replies.add((
+        200,
+        _reply({
+          'content': null,
+          'tool_calls': [
+            {
+              'id': 'call-1',
+              'type': 'function',
+              'function': {'name': 'inventory', 'arguments': '{}'},
+            },
+          ],
+        }),
+      ));
+      replies.add((
+        200,
+        _reply({'content': '## Weight\n\nDown **0.5 kg** per week.'}),
+      ));
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await waitFor(tester, find.byKey(const ValueKey('send-confirm')));
+      expect(find.textContaining('http://192.168.1.20:8080/v1'), findsWidgets);
+      expect(sent, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('send-confirm')));
+      await waitFor(tester, find.text('Weight'));
+      await settle();
+      expect(sent.length, 2);
+      expect(sent.first.uri.path, '/v1/chat/completions');
+      expect(sent.first.headers['authorization'], 'Bearer sekret');
+      expect(
+        '${((sent.first.body['messages'] as List).first as Map)['content']}',
+        contains('Today is 2026-12-09'),
+      );
+      expect(find.text('How is my weight going?'), findsWidgets);
+      expect(
+        find.text('From test-model at 192.168.1.20, not from BodyTMI'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Down 0.5 kg per week.'), findsOneWidget);
+
+      // The log of what was sent.
+      await tester.tap(find.text('1 lookup sent to the service'));
+      await settle();
+      await tester.tap(find.textContaining('inventory'));
+      await waitFor(tester, find.text('Sent to the service'));
+      expect(find.textContaining('bodytmi-inventory/1'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await settle();
+
+      // A follow-up needs no new confirmation; a failure is shown and kept.
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-message')),
+        'And sleep?',
+      );
+      replies.add((500, 'model crashed'));
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await waitFor(tester, find.textContaining('The service did not answer'));
+      expect(find.byKey(const ValueKey('send-confirm')), findsNothing);
+      expect(find.textContaining('model crashed'), findsOneWidget);
+      expect(sent.length, 3);
+
+      // Stored in the profile, without the key.
+      final shown = await tester.runAsync(
+        () => profile.call<Map<String, Object?>>('assistant conversations'),
+      );
+      final list = shown!['conversations']! as List;
+      expect(list.length, 1);
+      expect((list.single as Map)['turns'], 2);
+      final export = await tester.runAsync(() => profile.exportArchive());
+      final text = utf8.decode(export!.bytes);
+      expect(text, contains('How is my weight going?'));
+      expect(text, isNot(contains('sekret')));
+
+      // Delete the conversation.
+      await tester.tap(find.byKey(const ValueKey('delete-conversation')));
+      await settle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete for good'));
+      await waitFor(tester, find.text('No conversations yet.'));
+
+      // Another address drops the key saved for the old one.
+      await tester.tap(find.byKey(const ValueKey('assistant-settings')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-endpoint')));
+      await settle();
+      expect(find.textContaining('A key is saved'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-endpoint')),
+        'https://example.org/v1',
+      );
+      await tester.pump();
+      expect(find.textContaining('not encrypted'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('assistant-save')));
+      await waitFor(tester, find.text('No conversations yet.'));
+      expect(keys.key, isNull);
+      await settle();
+    } finally {
+      assistantTransport = null;
+      await tester.runAsync(() => profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+}

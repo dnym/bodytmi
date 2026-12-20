@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'about.dart';
+import 'assistant.dart';
 import 'backup.dart';
 import 'clear_data.dart';
 import 'diet_plan.dart';
@@ -76,6 +77,12 @@ final class MoreScreen extends StatelessWidget {
               s.measuresTitle,
               s.measuresShortHint,
               () => openMeasures(context),
+            ),
+            (
+              Icons.forum_outlined,
+              s.assistantTitle,
+              s.assistantHint,
+              () => openAssistant(context),
             ),
           ],
         ),

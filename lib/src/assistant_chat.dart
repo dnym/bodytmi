@@ -51,6 +51,63 @@ Future<String?> _readKey(String? path) async {
   return key;
 }
 
+/// How a request reaches the service: returns the HTTP status and body.
+typedef AssistantTransport =
+    Future<(int, String)> Function(
+      Uri uri,
+      Map<String, String> headers,
+      String body,
+      Duration timeout,
+    );
+
+/// Replaces the HTTP exchange (tests). A [SocketException] from it means
+/// the service was unreachable.
+AssistantTransport? assistantTransport;
+
+const _keyZone = #bodytmiAssistantKey;
+
+/// Runs [body] with [key] as the API key of `assistant ask` requests that
+/// name no keyFile, so an app can pass a key from its keystore without
+/// writing it to a file or into a request.
+Future<T> withAssistantKey<T>(String? key, Future<T> Function() body) =>
+    runZoned(body, zoneValues: {_keyZone: key});
+
+Future<(int, String)> _post(
+  Uri uri,
+  Map<String, String> headers,
+  String body,
+  Duration timeout,
+) async {
+  final client = HttpClient()
+    ..userAgent = 'BodyTMI/$applicationVersion'
+    ..connectionTimeout = const Duration(seconds: 20);
+  try {
+    final HttpClientRequest request;
+    try {
+      request = await client.postUrl(uri);
+    } on SocketException catch (e) {
+      throw _NotSent('The service is unreachable: ${e.message}');
+    } on TimeoutException {
+      throw _NotSent('The service is unreachable: no connection in 20 s.');
+    }
+    headers.forEach(request.headers.set);
+    request.add(utf8.encode(body));
+    final response = await request.close().timeout(timeout);
+    final bytes = BytesBuilder(copy: false);
+    await for (final chunk in response.timeout(timeout)) {
+      if (bytes.length + chunk.length > 8 * 1024 * 1024)
+        throw _Failed('response', 'The answer exceeds 8 MiB.');
+      bytes.add(chunk);
+    }
+    return (
+      response.statusCode,
+      utf8.decode(bytes.takeBytes(), allowMalformed: true),
+    );
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// One chat-completions request; returns the first choice's message and
 /// the usage block.
 Future<(Map<String, Object?>, Map<String, Object?>?)> _complete(
@@ -59,37 +116,29 @@ Future<(Map<String, Object?>, Map<String, Object?>?)> _complete(
   Map<String, Object?> body,
 ) async {
   final timeout = Duration(seconds: settings.timeoutSeconds);
-  final client = HttpClient()
-    ..userAgent = 'BodyTMI/$applicationVersion'
-    ..connectionTimeout = const Duration(seconds: 20);
   try {
-    final HttpClientRequest request;
+    final int status;
+    final String text;
     try {
-      request = await client.postUrl(
+      (status, text) = await (assistantTransport ?? _post)(
         Uri.parse('${settings.endpoint}/chat/completions'),
+        {
+          'content-type': 'application/json; charset=utf-8',
+          'accept': 'application/json',
+          if (key != null) 'authorization': 'Bearer $key',
+        },
+        jsonEncode(body),
+        timeout,
       );
     } on SocketException catch (e) {
+      if (assistantTransport == null) rethrow;
       throw _NotSent('The service is unreachable: ${e.message}');
-    } on TimeoutException {
-      throw _NotSent('The service is unreachable: no connection in 20 s.');
     }
-    request.headers.contentType = ContentType.json;
-    request.headers.set('accept', 'application/json');
-    if (key != null) request.headers.set('authorization', 'Bearer $key');
-    request.add(utf8.encode(jsonEncode(body)));
-    final response = await request.close().timeout(timeout);
-    final bytes = BytesBuilder(copy: false);
-    await for (final chunk in response.timeout(timeout)) {
-      if (bytes.length + chunk.length > 8 * 1024 * 1024)
-        throw _Failed('response', 'The answer exceeds 8 MiB.');
-      bytes.add(chunk);
-    }
-    final text = utf8.decode(bytes.takeBytes(), allowMalformed: true);
-    if (response.statusCode != 200) {
+    if (status != 200) {
       final detail = text.trim().replaceAll(RegExp(r'\s+'), ' ');
       throw _Failed(
-        'http-${response.statusCode}',
-        'The service answered HTTP ${response.statusCode}'
+        'http-$status',
+        'The service answered HTTP $status'
             '${detail.isEmpty ? '' : ': ${detail.length > 300 ? '${detail.substring(0, 300)}…' : detail}'}',
       );
     }
@@ -120,8 +169,6 @@ Future<(Map<String, Object?>, Map<String, Object?>?)> _complete(
       'timeout',
       'The service did not answer within ${settings.timeoutSeconds} s.',
     );
-  } finally {
-    client.close(force: true);
   }
 }
 
@@ -211,7 +258,7 @@ Future<Map<String, Object?>> askAssistant({
       '${assistantSendNotice(settings.endpoint)} Repeat with '
       'confirmSend:true to send.',
     );
-  final key = await _readKey(keyFile);
+  final key = await _readKey(keyFile) ?? Zone.current[_keyZone] as String?;
   final instructions = assistantInstructions(now);
   final history = before?.chatMessages() ?? const [];
   final context = history.fold<int>(0, (n, m) => n + jsonEncode(m).length);
