@@ -1146,7 +1146,18 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   /// Whether the exercise gives the chosen rule its weight step here: a
   /// double or threshold progression on reps with a weight. A rule that
   /// moves other levers keeps the steps the workout already has.
+  /// A rule saved before rules were reduced to their scheme holds its own
+  /// step and deload, and takes nothing from the exercise.
+  bool get _completeRule {
+    final rule = at(widget.data.presets[preset], ['preset', 'rule']);
+    return rule is Map &&
+        (rule.containsKey('leverStep') ||
+            rule.containsKey('increments') ||
+            rule.containsKey('deloadAfter') && _ruleType == 'ordinal');
+  }
+
   bool get _double =>
+      !_completeRule &&
       (_ruleType == 'double' || _ruleType == 'threshold') &&
       kind == TargetKind.repsWeight &&
       (widget.existing?.preset?.id != preset ||
@@ -1159,6 +1170,7 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
   /// A level ladder takes only a deload, when it names a level to go back
   /// to.
   bool get _ladderDeload =>
+      !_completeRule &&
       _ruleType == 'ordinal' &&
       at(widget.data.presets[preset], ['preset', 'rule', 'deloadLevel']) !=
           null;
@@ -1376,7 +1388,8 @@ final class _ExerciseSheetState extends State<_ExerciseSheet> {
         // sheet gives for reps with a weight; one already chosen stays.
         'threshold' =>
           (kind == TargetKind.repsWeight ||
-                  widget.existing?.preset?.id == e.key) &&
+                  widget.existing?.preset?.id == e.key ||
+                  at(e.value, ['preset', 'rule', 'increments']) != null) &&
               ruleMetrics(at(e.value, ['preset', 'rule']))
                   .every(_metrics.contains),
         _ => ruleMetrics(

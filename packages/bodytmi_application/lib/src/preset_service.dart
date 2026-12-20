@@ -27,6 +27,8 @@ final class PresetService {
     ProgressionPreset preset,
     int expectedRevision,
   ) => repository.transaction(() async {
+    // A new preset is only its scheme; complete rules are read, not saved.
+    validatePresetRulePayload(preset.ruleType, preset.rule);
     final all = await repository.progressionPresetRevisions();
     validateProgressionPresetRevisions(all);
     final matches = all.where((r) => r.preset.id == preset.id).toList()

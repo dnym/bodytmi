@@ -83,7 +83,12 @@ void progressionPresetTests() {
       () => ProgressionPreset.fromJson(_preset(rule: {'objective': 'reps'})),
     );
     // A double progression is its range only: no step, bound or deload.
-    rejects(() => ProgressionPreset.fromJson(_preset(rule: _rule())));
+    // One saved complete by an older version still reads.
+    rejects(() => validatePresetRulePayload('double', _rule()));
+    equal(
+      ProgressionPreset.fromJson(_preset(rule: _rule())).ruleType,
+      'double',
+    );
     rejects(
       () => ProgressionPreset.fromJson(
         _preset(

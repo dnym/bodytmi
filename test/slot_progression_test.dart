@@ -798,6 +798,116 @@ void slotProgressionTests() {
     }
   });
 
+  test('rules saved complete before the change still read and work', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-oldrule-');
+    final db = '${dir.path}/db.sqlite';
+    Future<Object?> run(String command, Map<String, Object?> fields) async =>
+        (await executeCommand(command, {
+          'schemaVersion': 1,
+          'database': db,
+          ...fields,
+        }))['data'];
+    try {
+      final complete = jsonObject(
+        example('double-progression')['rule'],
+        'rule',
+      );
+      // As an older profile holds it: written without today's check.
+      final store = await TrainingStore.open(db);
+      await store.insertProgressionPresetRevision(
+        ProgressionPresetRevision.publish(
+          ProgressionPreset.fromJson({
+            'id': 'old-double',
+            'name': 'Double 8–12 reps, +2.5 kg',
+            'ruleType': 'double',
+            'rule': complete,
+          }),
+        ),
+      );
+      await store.insertProgressionPresetRevision(
+        ProgressionPresetRevision.publish(
+          ProgressionPreset.fromJson({
+            'id': 'old-unused',
+            'ruleType': 'double',
+            'rule': complete,
+          }),
+        ),
+      );
+      await store.close();
+      // One that nothing uses can be deleted for good, by itself.
+      await run('preset delete', {'id': 'old-unused', 'confirm': true});
+      final listed = (await run('preset list', {}))! as List;
+      equal(at(listed.single, ['preset', 'rule', 'leverStep', 'value']), '2.5');
+      // A new preset cannot be saved that way.
+      try {
+        await run('preset publish', {
+          'preset': {'id': 'new', 'ruleType': 'double', 'rule': complete},
+          'expectedRevision': 0,
+        });
+        throw StateError('a complete rule was saved as a new preset');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+      // A workout pins it without settings, as it always did.
+      final d = copyJson(
+        jsonObject(example('upper-a')['definition'], 'definition'),
+      );
+      final slot = (d['slots']! as List).first as Map<String, Object?>;
+      slot['progression'] = {
+        'preset': {'id': 'old-double', 'revision': 1},
+      };
+      await run('store publish', {'definition': d, 'expectedRevision': 0});
+      var session =
+          await run('store start', {
+                'id': 's1',
+                'templateId': 'upper-a',
+                'revision': 1,
+                'startedAt': '2026-10-01T12:00:00Z',
+              })
+              as Map<String, Object?>;
+      for (final set
+          in (session['sets']! as List).cast<Map<String, Object?>>()) {
+        session =
+            await run('store complete', {
+                  'id': 's1',
+                  'expectedVersion': session['contentVersion'],
+                  'setId': set['id'],
+                  'acceptSuggested': true,
+                })
+                as Map<String, Object?>;
+      }
+      await run('store finish', {
+        'id': 's1',
+        'expectedVersion': session['contentVersion'],
+        'finishedAt': '2026-10-01T13:00:00Z',
+      });
+      final decision =
+          await run('progression propose', {
+                'sessionId': 's1',
+                'slotId': slot['id'],
+              })
+              as Map<String, Object?>;
+      equal(at(decision, ['rule', 'leverStep', 'value']), '2.5');
+      equal(at(decision, ['rule', 'deloadAfter']), 3);
+      equal(at(decision, ['rule', 'upper', 'value']), '12');
+      equal(at(decision, ['preset', 'id']), 'old-double');
+      // It takes nothing from the exercise.
+      slot['progression'] = {
+        'preset': {'id': 'old-double', 'revision': 1},
+        'step': _q('5', 'kg'),
+      };
+      try {
+        await run('store publish', {'definition': d, 'expectedRevision': 1});
+        throw StateError('settings on a complete rule were accepted');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'validation');
+      }
+      await run('archive export', {'destination': '${dir.path}/out.json'});
+    } finally {
+      await dir.delete(recursive: true);
+    }
+  });
+
   test('a shared program brings its deloads along', () async {
     final dir = await Directory.systemTemp.createTemp('bodytmi-sharedeload-');
     final theirs = await TrainingStore.open('${dir.path}/a.sqlite');

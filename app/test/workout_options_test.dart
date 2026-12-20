@@ -6,6 +6,8 @@ import 'package:bodytmi_app/src/format.dart' show isoInstant;
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:bodytmi_app/src/program_start.dart';
 import 'package:bodytmi_app/src/train.dart' show openSession;
+import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:bodytmi_storage/bodytmi_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -683,6 +685,93 @@ void main() {
       expect(progression['step'], containsPair('value', '5'));
       expect(progression['deload'], 'after-3-drop-10');
       expect(progression.containsKey('objective'), isFalse);
+    } finally {
+      await close(tester);
+    }
+  });
+  testWidgets('a profile with a rule saved the old way still opens', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-oldrule-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      // As an older version saved it: the step and deload inside the rule.
+      final store = await TrainingStore.open('${dir.path}/p.sqlite');
+      await store.insertProgressionPresetRevision(
+        ProgressionPresetRevision.publish(
+          ProgressionPreset.fromJson({
+            'id': 'old-double',
+            'name': 'Double 8–12 reps, +2.5 kg',
+            'ruleType': 'double',
+            'rule': {
+              'objective': 'reps',
+              'lever': 'mass',
+              'lower': {'value': '8', 'unit': 'rep'},
+              'upper': {'value': '12', 'unit': 'rep'},
+              'objectiveStep': {'value': '1', 'unit': 'rep'},
+              'leverStep': {'value': '2.5', 'unit': 'kg'},
+              'deloadAfter': 3,
+              'deloadPercent': '10',
+            },
+          }),
+        ),
+      );
+      await store.close();
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(480, 3400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle(tester);
+      openProgramStart(tester.element(find.byType(Scaffold).first));
+      await waitFor(tester, find.text('New workout'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('New workout'));
+      await tester.tap(find.text('New workout'));
+      await waitFor(tester, find.text('No exercises yet.'));
+      await tester.tap(find.text('Add exercise'));
+      await settle(tester);
+      await tester.tap(find.text('Tap to choose'));
+      await settle(tester);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Search or name a new exercise'),
+        'Bench',
+      );
+      await settle(tester);
+      await tester.tap(find.text('New exercise: Bench'));
+      await settle(tester);
+      await tester.enterText(find.widgetWithText(TextField, 'Reps'), '10');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '80');
+      // The old rule can still be chosen; it carries its own step and
+      // deload, so the exercise is asked for neither.
+      await tester.ensureVisible(find.text('Progression'));
+      await tester.tap(
+        find.byKey(const ValueKey('preset/TargetKind.repsWeight')),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Double 8–12 reps, +2.5 kg').last);
+      await settle(tester);
+      expect(find.byKey(const ValueKey('progression-step')), findsNothing);
+      expect(find.byKey(const ValueKey('new-deload')), findsNothing);
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Day 1');
+      await tester.tap(find.text('Done').last);
+      await settle(tester);
+      await tester.tap(find.text('Save workout'));
+      await settle(tester);
+      final saved = await pumped(
+        tester,
+        profile.call<Map<String, Object?>>('store revision', {
+          'templateId': 'day-1',
+        }),
+      );
+      final slot =
+          ((saved['definition']! as Map)['slots']! as List).single as Map;
+      expect(slot['progression'], {
+        'preset': {'id': 'old-double', 'revision': 1},
+      });
     } finally {
       await close(tester);
     }

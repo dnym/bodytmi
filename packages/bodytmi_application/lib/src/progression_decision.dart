@@ -451,6 +451,8 @@ bool presetGivesRule(
   Map<String, Object?> preset,
   Map<String, Object?> rule,
 ) {
+  if (isCompletePresetRule(ruleType, preset))
+    return canonicalJson(preset) == canonicalJson(rule);
   if (ruleType == 'threshold') {
     try {
       final composed = composeThresholdRule(
@@ -507,6 +509,15 @@ bool sameTrackRule(
   DeloadRule? deload,
 ) {
   final p = slot.progression!;
+  if (isCompletePresetRule(preset.ruleType, preset.rule)) {
+    if (p.hasSettings)
+      invalid(
+        'Slot ${slot.id}: this preset holds a complete rule and takes no '
+        'settings from the exercise; use a preset that holds only its '
+        'scheme.',
+      );
+    return (ruleType: preset.ruleType, rule: preset.rule);
+  }
   if ((p.deload == null) != (deload == null) || deload?.id != p.deload)
     invalid('Slot ${slot.id}: the deload does not match the one named.');
   if (preset.ruleType == 'ordinal') {

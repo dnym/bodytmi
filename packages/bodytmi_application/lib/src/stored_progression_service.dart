@@ -466,6 +466,8 @@ final class StoredProgressionService {
           'not_found',
           'Progression preset revision not found.',
         ));
+    if (isCompletePresetRule(preset.ruleType, preset.rule))
+      return (ruleType: preset.ruleType, rule: preset.rule, preset: reference);
     // A ladder named for an exercise that does not pin it: no deload.
     if (preset.ruleType == 'ordinal' &&
         (slot == null || own == null || own.id != reference.id))

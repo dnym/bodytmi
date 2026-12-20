@@ -79,6 +79,18 @@ Map<String, Object?> ordinalIdentity(Map<String, Object?> rule) => {
     if (e.key != 'deloadAfter' && e.key != 'deloadLevel') e.key: e.value,
 };
 
+/// Whether [rule] is a complete rule as presets held before they were
+/// reduced to their scheme (the step, bounds and deload inside the rule).
+/// Such a preset is used as it stands and takes no settings from the
+/// exercise; new presets are never saved this way.
+bool isCompletePresetRule(String ruleType, Map<String, Object?> rule) =>
+    switch (ruleType) {
+      'double' => rule.containsKey('leverStep'),
+      'threshold' => rule.containsKey('increments'),
+      'ordinal' => rule.containsKey('deloadAfter'),
+      _ => false,
+    };
+
 /// What the exercise, not the rule, gives a threshold progression: how far
 /// each lever moves, what bounds it and whether the equipment used decides.
 const thresholdRuleSettings = {
@@ -251,7 +263,13 @@ final class ProgressionPreset {
       invalid('Progression preset notes exceed 4000 characters.');
     final ruleType = requiredString(json, 'ruleType');
     final rule = jsonObject(json['rule'], 'progression preset rule');
-    validatePresetRulePayload(ruleType, rule);
+    // Presets saved before rules were reduced to their scheme hold a
+    // complete rule; they stay readable and work as they did.
+    if (isCompletePresetRule(ruleType, rule)) {
+      validateProgressionRulePayload(ruleType, rule);
+    } else {
+      validatePresetRulePayload(ruleType, rule);
+    }
     return ProgressionPreset._(
       identifier(json, 'id'),
       name as String?,
