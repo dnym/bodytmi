@@ -2989,4 +2989,6 @@ final class StringsSv extends S {
   String targetAt(String time) => 'mål $time';
   @override
   String targetReached(String time) => 'mål $time nått';
+  @override
+  String topReached(String time) => 'intervallets topp, $time, nådd';
 }

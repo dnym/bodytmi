@@ -138,11 +138,49 @@ final class _SessionScreenState extends State<SessionScreen>
         });
         await _settle();
         _loadNames();
+        _loadTops();
       }
     } catch (e) {
       if (mounted) setState(() => error = e);
     }
   }
+
+  /// The top of the time range each exercise works through (milliseconds
+  /// by slot), for a cue when a hold reaches it.
+  Map<String, int> _tops = const {};
+
+  Future<void> _loadTops() async {
+    final found = <String, int>{};
+    for (final slot in (definition['slots'] as List?) ?? const []) {
+      final pin = at(slot, ['progression', 'preset']);
+      if (pin is! Map) continue;
+      try {
+        final row = await profile.call<Map<String, Object?>>('preset show', {
+          'presetId': pin['id'],
+          'revision': pin['revision'],
+        });
+        if (at(row, ['preset', 'ruleType']) != 'double') continue;
+        final seconds = switch (at(row, ['preset', 'rule', 'upper', 'unit'])) {
+          'ms' => 0.001,
+          's' => 1,
+          'min' => 60,
+          'h' => 3600,
+          _ => null,
+        };
+        final top = double.tryParse(
+          '${at(row, ['preset', 'rule', 'upper', 'value'])}',
+        );
+        if (seconds == null || top == null) continue;
+        found['${(slot as Map)['id']}'] = (top * seconds * 1000).round();
+      } on BodyTmiException {
+        continue; // no cue for this exercise
+      }
+    }
+    if (mounted) setState(() => _tops = found);
+  }
+
+  /// The top of the range for the set on the clock, if it has one.
+  int? get _top => _tops['${at(_current, ['set', 'slot'])}'];
 
   /// Display names from the catalog, after the session is on screen.
   Future<void> _loadNames() async {
@@ -252,6 +290,8 @@ final class _SessionScreenState extends State<SessionScreen>
     if (clock?.id == timer['id']) return;
     clock?.dispose();
     clock = SetClock(profile, timer)
+      ..top = (() => _top)
+      ..onTop = boundaryCue
       ..onStopped = (c) async {
         HapticFeedback.heavyImpact();
         if (!mounted) return;
@@ -1023,7 +1063,9 @@ final class _SessionScreenState extends State<SessionScreen>
                 if (tempo != null)
                   '$label ${countdown(c.remaining ?? c.elapsed)}',
                 if (held)
-                  c.pastTarget
+                  c.pastTop
+                      ? s.topReached(countdown(c.top!()!))
+                      : c.pastTarget
                       ? s.targetReached(countdown(target))
                       : s.targetAt(countdown(target)),
                 c.running ? s.timing : s.pausedLower,

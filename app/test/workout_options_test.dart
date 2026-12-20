@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_app/src/app.dart';
 import 'package:bodytmi_app/src/format.dart' show isoInstant;
+import 'package:bodytmi_app/src/meditation_audio.dart';
 import 'package:bodytmi_app/src/profile.dart';
 import 'package:bodytmi_app/src/program_start.dart';
 import 'package:bodytmi_app/src/train.dart' show openSession;
@@ -13,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'gym_start_test.dart' show pumped;
 import 'lock_test.dart' show FakeKeyStore, waitFor;
+import 'meditation_test.dart' show FakeAudio;
 
 void main() {
   final clock = DateTime(2026, 11, 18, 9, 30);
@@ -361,6 +363,19 @@ void main() {
         '${dir.path}/p.sqlite',
         keyStore: FakeKeyStore(),
       );
+      // One to three seconds, then more weight.
+      await profile.write('preset publish', {
+        'preset': {
+          'id': 'hold-1-3',
+          'ruleType': 'double',
+          'rule': {
+            'lower': {'value': '1', 'unit': 's'},
+            'upper': {'value': '3', 'unit': 's'},
+            'step': {'value': '1', 'unit': 's'},
+          },
+        },
+        'expectedRevision': 0,
+      });
       await profile.write('store publish', {
         'definition': {
           'id': 'carries',
@@ -375,6 +390,10 @@ void main() {
                 'duration': {'value': '1', 'unit': 's'},
               },
               'timing': {'metric': 'duration', 'overrun': 'continue'},
+              'progression': {
+                'preset': {'id': 'hold-1-3', 'revision': 1},
+                'step': {'value': '4', 'unit': 'kg'},
+              },
             },
           ],
           'plan': {'id': 'set', 'type': 'effort', 'slot': 'carry'},
@@ -390,7 +409,9 @@ void main() {
         ),
       });
     });
+    final audio = FakeAudio();
     try {
+      meditationAudio = audio;
       await tester.binding.setSurfaceSize(const Size(480, 2400));
       await tester.pumpWidget(BodyTmiApp(profile: profile));
       await tester.pump(const Duration(milliseconds: 300));
@@ -400,12 +421,19 @@ void main() {
       await waitFor(tester, find.text('End set'));
       // The target passes and the clock keeps going.
       await waitFor(tester, find.textContaining('target 0:01 reached'));
-      for (var i = 0; i < 15; i++) {
+      expect(audio.calls, isEmpty);
+      // The top of the range rings once; the clock still keeps going.
+      await waitFor(
+        tester,
+        find.textContaining('top of the range, 0:03, reached'),
+      );
+      for (var i = 0; i < 8; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
         await tester.pump(const Duration(milliseconds: 200));
       }
+      expect(audio.calls, ['play cue bell.ogg 0']);
       expect(find.text('End set'), findsOneWidget);
       await tester.tap(find.text('End set'));
       await waitFor(tester, find.text('As planned'));
@@ -432,9 +460,10 @@ void main() {
       // Longer than the one-second target.
       expect(
         double.parse('${(actuals['duration']! as Map)['value']}'),
-        greaterThan(1.5),
+        greaterThan(2.9),
       );
     } finally {
+      meditationAudio = SilentAudio();
       await close(tester);
     }
   });

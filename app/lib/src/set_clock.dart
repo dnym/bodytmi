@@ -61,6 +61,20 @@ final class SetClock extends ChangeNotifier {
   int get effortElapsed =>
       max(0, elapsed - (plan['preparationMilliseconds'] as int? ?? 0));
 
+  /// The top of the range the set works through (effort milliseconds), if
+  /// any; read at each tick because it may be known only later.
+  int? Function()? top;
+
+  /// Called once when an overrunning set reaches [top].
+  void Function()? onTop;
+  bool _toldTop = false;
+
+  /// Whether an overrunning set has reached the top of its range.
+  bool get pastTop {
+    final t = top?.call();
+    return overruns && t != null && effortElapsed >= t;
+  }
+
   /// Whether an overrunning set has reached its target.
   bool get pastTarget =>
       overruns && effortElapsed >= (plan['effortMilliseconds'] as int? ?? 0);
@@ -182,6 +196,10 @@ final class SetClock extends ChangeNotifier {
     if (pastTarget != _wasPast) {
       if (pastTarget) HapticFeedback.heavyImpact();
       _wasPast = pastTarget;
+    }
+    if (pastTop && !_toldTop) {
+      _toldTop = true;
+      onTop?.call();
     }
     final due =
         _watch.elapsedMilliseconds - _sampledAt >= 1000 ||

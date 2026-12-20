@@ -1869,6 +1869,7 @@ abstract class S {
   String get secondsMore;
   String targetAt(String time);
   String targetReached(String time);
+  String topReached(String time);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

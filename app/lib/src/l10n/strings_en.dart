@@ -2902,4 +2902,6 @@ final class StringsEn extends S {
   String targetAt(String time) => 'target $time';
   @override
   String targetReached(String time) => 'target $time reached';
+  @override
+  String topReached(String time) => 'top of the range, $time, reached';
 }
