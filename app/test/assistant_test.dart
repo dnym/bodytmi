@@ -124,6 +124,126 @@ void main() {
     }
   });
 
+  testWidgets('a model without tools gets a chosen summary', (tester) async {
+    late Directory dir;
+    late ProfileClient profile;
+    final sent = <Map>[];
+    final replies = <String>[];
+    assistantKeyStore = _Keys();
+    assistantTransport = (uri, headers, body, timeout) async {
+      sent.add(jsonDecode(body) as Map);
+      return (200, jsonEncode(_reply({'content': replies.removeAt(0)})));
+    };
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-context-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 1600));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);
+      await waitFor(tester, find.byKey(const ValueKey('assistant-setup')));
+      await tester.tap(find.byKey(const ValueKey('assistant-setup')));
+      await waitFor(tester, find.byKey(const ValueKey('assistant-endpoint')));
+      await settle();
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-endpoint')),
+        'https://example.org/v1',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-model')),
+        'plain-model',
+      );
+      await tester.tap(find.byKey(const ValueKey('assistant-context-mode')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('assistant-save')));
+      await waitFor(tester, find.byKey(const ValueKey('new-conversation')));
+      await settle();
+
+      await tester.tap(find.byKey(const ValueKey('new-conversation')));
+      await waitFor(tester, find.byKey(const ValueKey('context-choose')));
+      await settle();
+      expect(
+        find.text('With this question: Overview, last 30 days'),
+        findsOneWidget,
+      );
+      // Choose sleep for a week instead.
+      await tester.tap(find.byKey(const ValueKey('context-choose')));
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('context-topic-overview')));
+      await tester.tap(find.byKey(const ValueKey('context-topic-sleep')));
+      await tester.tap(find.byKey(const ValueKey('context-days-7')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('context-done')));
+      await settle();
+      expect(
+        find.text('With this question: Sleep, last 7 days'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-message')),
+        'How do I sleep?',
+      );
+      replies.add('About seven hours.');
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await waitFor(tester, find.byKey(const ValueKey('send-confirm')));
+      expect(find.textContaining('summaries of your records'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('send-confirm')));
+      await waitFor(tester, find.text('About seven hours.'));
+      await settle();
+      expect(sent.single.containsKey('tools'), isFalse);
+      final question =
+          '${((sent.single['messages'] as List).last as Map)['content']}';
+      expect(
+        question,
+        startsWith('# BodyTMI records: Sleep, 2026-12-03 to 2026-12-09'),
+      );
+      expect(question, endsWith('My question: How do I sleep?'));
+
+      // The log shows the summary that went out.
+      await tester.tap(find.text('1 summary sent to the service'));
+      await settle();
+      await tester.tap(find.text('Summary: Sleep, 2026-12-03 to 2026-12-09'));
+      await waitFor(tester, find.text('Sent to the service'));
+      expect(find.textContaining('# BodyTMI records: Sleep'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await settle();
+
+      // The next question sends no new summary unless one is chosen.
+      expect(find.text('No summary with this question'), findsOneWidget);
+      await tester.enterText(
+        find.byKey(const ValueKey('assistant-message')),
+        'Enough?',
+      );
+      replies.add('Probably.');
+      await tester.tap(find.byKey(const ValueKey('assistant-send')));
+      await waitFor(tester, find.text('Probably.'));
+      await settle();
+      expect(
+        ((sent.last['messages'] as List).last as Map)['content'],
+        'Enough?',
+      );
+    } finally {
+      assistantTransport = null;
+      await tester.runAsync(() => profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+
   testWidgets('set up the assistant, ask, see what was sent, delete', (
     tester,
   ) async {

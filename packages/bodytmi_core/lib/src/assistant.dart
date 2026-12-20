@@ -44,6 +44,7 @@ final class AssistantSettingsRevision {
     this.maxRounds,
     this.maxCharacters,
     this.timeoutSeconds,
+    this.mode,
   );
 
   factory AssistantSettingsRevision.publish(
@@ -72,7 +73,11 @@ final class AssistantSettingsRevision {
       'maxRounds',
       'maxCharacters',
       'timeoutSeconds',
+      'mode',
     });
+    final mode = j['mode'] ?? 'tools';
+    if (mode != 'tools' && mode != 'context')
+      invalid('mode is tools or context.');
     int bounded(String key, ({int min, int max, int fallback}) b) {
       final v = j[key] ?? b.fallback;
       if (v is! int || v < b.min || v > b.max)
@@ -90,6 +95,7 @@ final class AssistantSettingsRevision {
       bounded('maxRounds', assistantRounds),
       bounded('maxCharacters', assistantResultCharacters),
       bounded('timeoutSeconds', assistantTimeoutSeconds),
+      mode as String,
     );
   }
 
@@ -104,6 +110,11 @@ final class AssistantSettingsRevision {
   final int maxCharacters;
   final int timeoutSeconds;
 
+  /// `tools`: the service looks records up through tool calls. `context`:
+  /// for a model that cannot call tools, a summary is sent with the
+  /// question instead and nothing more can be looked up.
+  final String mode;
+
   Map<String, Object?> toJson() => {
     'schemaVersion': 1,
     'revision': number,
@@ -112,6 +123,7 @@ final class AssistantSettingsRevision {
     'maxRounds': maxRounds,
     'maxCharacters': maxCharacters,
     'timeoutSeconds': timeoutSeconds,
+    if (mode != 'tools') 'mode': mode,
   };
 }
 
@@ -182,7 +194,34 @@ Map<String, Object?> _turn(Object? input) {
     final role = m['role'];
     if ((i == 0) != (role == 'user'))
       invalid('A turn starts with its one user message.');
+    if (role == 'context' &&
+        jsonObject(messages[i - 1], 'message')['role'] == 'assistant')
+      invalid('Context summaries come directly after the question.');
     switch (role) {
+      case 'context':
+        checkKeys(m, {
+          'role',
+          'topic',
+          'from',
+          'until',
+          'characters',
+          'commands',
+          'content',
+        });
+        _short(m, 'topic', 64);
+        _short(m, 'from', 10);
+        _short(m, 'until', 10);
+        final content = _content(m['content'], 'content', allowEmpty: false);
+        if (m['characters'] != content.length)
+          invalid('characters is the length of the content.');
+        final commands = m['commands'];
+        if (commands is! List) invalid('commands is a list.');
+        for (final raw in commands) {
+          final c = jsonObject(raw, 'command');
+          checkKeys(c, {'command', 'request'});
+          _short(c, 'command');
+          jsonObject(c['request'], 'request');
+        }
       case 'user':
         checkKeys(m, {'role', 'content'});
         _content(m['content'], 'content', allowEmpty: false);
@@ -230,7 +269,7 @@ Map<String, Object?> _turn(Object? input) {
           jsonObject(c['request'], 'request');
         }
       default:
-        invalid('A message is from user, assistant or tool.');
+        invalid('A message is from user, context, assistant or tool.');
     }
   }
   if (status == 'answered') {
@@ -329,7 +368,33 @@ final class AssistantConversation {
   List<Map<String, Object?>> chatMessages() => [
     for (final t in turns)
       if (t['status'] == 'answered')
-        for (final m in t['messages']! as List) assistantChatMessage(m as Map),
+        ...assistantTurnMessages(t['messages']! as List),
+  ];
+}
+
+/// What separates the summaries sent with a question from the question.
+const assistantQuestionMarker = 'My question:';
+
+/// One turn's stored messages in the OpenAI-compatible chat format. Context
+/// summaries go inside the question's message, before the question, so the
+/// roles still alternate as chat templates expect.
+List<Map<String, Object?>> assistantTurnMessages(List<Object?> messages) {
+  final all = [for (final m in messages) m! as Map<Object?, Object?>];
+  final context = [
+    for (final m in all)
+      if (m['role'] == 'context') '${m['content']}',
+  ];
+  return [
+    for (final m in all)
+      if (m['role'] == 'user' && context.isNotEmpty)
+        {
+          'role': 'user',
+          'content':
+              '${context.join('\n\n')}\n\n'
+              '$assistantQuestionMarker ${m['content']}',
+        }
+      else if (m['role'] != 'context')
+        assistantChatMessage(m),
   ];
 }
 

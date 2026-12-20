@@ -127,6 +127,7 @@ Future<Map<String, Object?>> _conversations(
       'confirmSend',
       'keyFile',
       'exerciseDataset',
+      'context',
     },
     'assistant show' => {'conversationId'},
     'assistant delete' => {'conversationId', 'expectedVersion', 'confirm'},
@@ -165,6 +166,7 @@ Future<Map<String, Object?>> _conversations(
         confirmSend: flag('confirmSend'),
         keyFile: path('keyFile'),
         exerciseDataset: path('exerciseDataset'),
+        context: request['context'],
       ),
     );
   final store = await TrainingStore.open(database);
@@ -177,7 +179,9 @@ Future<Map<String, Object?>> _conversations(
           'configured': s != null,
           'revision': s?.number ?? 0,
           'settings': s?.toJson(),
-          'notice': s == null ? null : assistantSendNotice(s.endpoint),
+          'notice': s == null
+              ? null
+              : assistantSendNotice(s.endpoint, mode: s.mode),
           'key':
               'The API key is not stored in the profile; assistant ask '
               'takes keyFile.',
@@ -189,7 +193,7 @@ Future<Map<String, Object?>> _conversations(
         );
         return ok({
           'settings': s.toJson(),
-          'notice': assistantSendNotice(s.endpoint),
+          'notice': assistantSendNotice(s.endpoint, mode: s.mode),
         });
       case 'assistant conversations':
         return ok({

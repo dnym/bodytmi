@@ -2858,4 +2858,25 @@ final class StringsSv extends S {
   String get shareAction => 'Dela';
   @override
   String get packAnswerLanguage => 'Svara på svenska.';
+  @override
+  String get assistantContextMode => 'Modellen kan inte slå upp saker';
+  @override
+  String get assistantContextModeHint =>
+      'För modeller utan verktygsanrop: en sammanfattning av dina data skickas med frågan i stället, och tjänsten kan inte be om mer.';
+  @override
+  String assistantSendBodyContext(String endpoint) =>
+      'Din fråga och de sammanfattningar av dina data du skickar med den går till $endpoint. BodyTMI kan inte styra vad tjänsten sparar.';
+  @override
+  String get contextNone => 'Ingen sammanfattning med den här frågan';
+  @override
+  String contextLine(String topics, int days) =>
+      'Med den här frågan: $topics, senaste $days dagarna';
+  @override
+  String get contextChooseTitle => 'Sammanfattning att skicka';
+  @override
+  String assistantSummariesSent(int n) =>
+      "${plural(n, '$n sammanfattning skickad', '$n sammanfattningar skickade')} till tjänsten";
+  @override
+  String assistantSummaryOf(String topic, String from, String until) =>
+      'Sammanfattning: $topic, $from till $until';
 }

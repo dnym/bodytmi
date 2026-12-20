@@ -432,4 +432,213 @@ void assistantChatTests() {
       await dir.delete(recursive: true);
     }
   });
+  test('assistant context mode sends summaries instead of tools', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-context-');
+    final service = _Service(
+      await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    );
+    try {
+      final db = '${dir.path}/profile.sqlite';
+      await buildDemoProfile(db, now: DateTime(2026, 12, 9, 12));
+      const now = '2026-12-09T12:00:00+01:00';
+      Future<Map<String, Object?>> run(
+        String action,
+        Map<String, Object?> fields,
+      ) async =>
+          (await executeCommand('assistant $action', {
+                'schemaVersion': 1,
+                'database': db,
+                ...fields,
+              }))['data']!
+              as Map<String, Object?>;
+      Future<void> fails(
+        Map<String, Object?> fields,
+        String code, [
+        String part = '',
+      ]) async {
+        try {
+          await run('ask', fields);
+        } on BodyTmiException catch (e) {
+          check(e.code == code && e.message.contains(part), '$e');
+          return;
+        }
+        throw StateError('$fields was accepted.');
+      }
+
+      Map<String, Object?> ask(
+        String id,
+        int version,
+        String message, [
+        Object? context,
+      ]) => {
+        'conversationId': id,
+        'expectedVersion': version,
+        'message': message,
+        'now': now,
+        'confirmSend': true,
+        'context': ?context,
+      };
+
+      await fails({
+        'conversationId': 'x',
+        'expectedVersion': 0,
+        'message': 'Hi',
+        'now': now,
+      }, 'conflict');
+      // Tool mode takes no context.
+      await run('configure', {
+        'settings': {'endpoint': service.endpoint, 'model': 'm'},
+        'expectedRevision': 0,
+      });
+      await fails(
+        ask('c1', 0, 'Hi', {
+          'topics': ['sleep'],
+          'from': '2026-12-01',
+          'until': '2026-12-10',
+        }),
+        'validation',
+        'mode context',
+      );
+      await fails(
+        {...ask('c1', 0, 'Hi'), 'confirmSend': false},
+        'validation',
+        'tools read',
+      );
+      final configured = await run('configure', {
+        'settings': {
+          'endpoint': service.endpoint,
+          'model': 'm',
+          'mode': 'context',
+        },
+        'expectedRevision': 1,
+      });
+      equal((configured['settings']! as Map)['mode'], 'context');
+      check('${configured['notice']}'.contains('summaries'));
+      for (final bad in <Object?>[
+        {
+          'topics': ['nope'],
+          'from': '2026-12-01',
+          'until': '2026-12-10',
+        },
+        {
+          'topics': ['sleep', 'sleep'],
+          'from': '2026-12-01',
+          'until': '2026-12-10',
+        },
+        {
+          'topics': ['sleep'],
+          'from': '2026-12-10',
+          'until': '2026-12-01',
+        },
+        {
+          'topics': ['sleep'],
+        },
+        'sleep',
+      ])
+        await fails(ask('c1', 0, 'Hi', bad), 'validation');
+      equal(service.requests.length, 0);
+
+      // The first question carries the default summary and no tools.
+      service.answer('You weigh less than a month ago.');
+      final first = await run('ask', ask('c1', 0, 'How am I doing?'));
+      equal(first['status'], 'answered');
+      final body = service.requests.single.body;
+      check(!body.containsKey('tools'), 'tools sent');
+      final sent = [for (final m in body['messages']! as List) m as Map];
+      jsonEqual([for (final m in sent) m['role']], ['system', 'user']);
+      check('${sent[0]['content']}'.contains('cannot look anything else up'));
+      check(!'${sent[0]['content']}'.contains('inventory'));
+      final question = '${sent[1]['content']}';
+      check(
+        question.startsWith(
+          '# BodyTMI records: Overview, 2026-11-10 to 2026-12-09',
+        ),
+        question.substring(0, 80),
+      );
+      check(question.endsWith('My question: How am I doing?'));
+      final log = [
+        for (final m in (first['turn']! as Map)['messages']! as List) m as Map,
+      ];
+      jsonEqual(
+        [for (final m in log) m['role']],
+        ['user', 'context', 'assistant'],
+      );
+      equal(log[0]['content'], 'How am I doing?');
+      equal(log[1]['topic'], 'overview');
+      equal(log[1]['characters'], '${log[1]['content']}'.length);
+      check((log[1]['commands']! as List).isNotEmpty);
+      for (final c in log[1]['commands']! as List)
+        check(assistantReadCommands.contains((c as Map)['command']));
+      equal((first['conversation']! as Map)['title'], 'How am I doing?');
+
+      // A follow-up sends nothing new unless asked; chosen topics are added.
+      service.answer('Sleep was steady.');
+      await run('ask', ask('c1', 1, 'And sleep?'));
+      final again = [
+        for (final m in service.requests.last.body['messages']! as List)
+          m as Map,
+      ];
+      jsonEqual(
+        [for (final m in again) m['role']],
+        ['system', 'user', 'assistant', 'user'],
+      );
+      equal(again[1]['content'], question);
+      equal(again[3]['content'], 'And sleep?');
+      service.answer('Both look fine.');
+      final third = await run(
+        'ask',
+        ask('c1', 2, 'Food too?', {
+          'topics': ['sleep', 'food'],
+          'from': '2026-12-01',
+          'until': '2026-12-10',
+        }),
+      );
+      jsonEqual(
+        [
+          for (final m in (third['turn']! as Map)['messages']! as List)
+            (m as Map)['topic'] ?? m['role'],
+        ],
+        ['user', 'sleep', 'food', 'assistant'],
+      );
+      final last =
+          '${(service.requests.last.body['messages']! as List).last['content']}';
+      check(last.contains('# BodyTMI records: Sleep, 2026-12-01 to'));
+      check(last.contains('# BodyTMI records: Food and drink'));
+      check(last.endsWith('My question: Food too?'));
+      // An empty topic list sends the question alone.
+      service.answer('Yes.');
+      final bare = await run(
+        'ask',
+        ask('c2', 0, 'Just a question', {
+          'topics': <String>[],
+          'from': '2026-12-01',
+          'until': '2026-12-10',
+        }),
+      );
+      equal(((bare['turn']! as Map)['messages']! as List).length, 2);
+
+      // A service that asks for tools anyway is a failed turn.
+      service.tools([('inventory', '{}')]);
+      final failed = await run('ask', ask('c1', 3, 'More?'));
+      equal(failed['status'], 'failed');
+      equal((failed['error']! as Map)['code'], 'response');
+
+      // Stored and restorable like any conversation.
+      final shown = await run('show', {'conversationId': 'c1'});
+      equal((shown['turns']! as List).length, 4);
+      final export = '${dir.path}/export.json';
+      await executeCommand('archive export', {
+        'schemaVersion': 1,
+        'database': db,
+        'destination': export,
+      });
+      await executeCommand('archive validate', {
+        'schemaVersion': 1,
+        'source': export,
+      });
+    } finally {
+      await service.server.close(force: true);
+      await dir.delete(recursive: true);
+    }
+  });
 }

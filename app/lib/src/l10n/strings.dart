@@ -1818,6 +1818,14 @@ abstract class S {
   String get copiedText;
   String get shareAction;
   String get packAnswerLanguage;
+  String get assistantContextMode;
+  String get assistantContextModeHint;
+  String assistantSendBodyContext(String endpoint);
+  String get contextNone;
+  String contextLine(String topics, int days);
+  String get contextChooseTitle;
+  String assistantSummariesSent(int n);
+  String assistantSummaryOf(String topic, String from, String until);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

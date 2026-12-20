@@ -2773,4 +2773,25 @@ final class StringsEn extends S {
   String get shareAction => 'Share';
   @override
   String get packAnswerLanguage => '';
+  @override
+  String get assistantContextMode => 'The model cannot look things up';
+  @override
+  String get assistantContextModeHint =>
+      'For models without tool calling: a summary of your records is sent with your question instead, and the service cannot ask for more.';
+  @override
+  String assistantSendBodyContext(String endpoint) =>
+      'Your question and the summaries of your records you send with it go to $endpoint. BodyTMI cannot control what that service keeps.';
+  @override
+  String get contextNone => 'No summary with this question';
+  @override
+  String contextLine(String topics, int days) =>
+      'With this question: $topics, last $days days';
+  @override
+  String get contextChooseTitle => 'Summary to send';
+  @override
+  String assistantSummariesSent(int n) =>
+      "${plural(n, '$n summary', '$n summaries')} sent to the service";
+  @override
+  String assistantSummaryOf(String topic, String from, String until) =>
+      'Summary: $topic, $from to $until';
 }

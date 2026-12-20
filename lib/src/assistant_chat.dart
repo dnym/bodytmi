@@ -7,6 +7,7 @@ import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
 
+import 'assistant_pack.dart';
 import 'assistant_tools.dart';
 
 const assistantAskPolicy = 'bodytmi-assistant-ask/1';
@@ -22,10 +23,94 @@ const assistantLimitMessage =
     'what you could not check.)';
 
 /// What the user is told before anything is sent.
-String assistantSendNotice(String endpoint) =>
-    'Your messages and the records the tools read to answer them are sent '
-    'to $endpoint. BodyTMI cannot control what that service keeps. Every '
-    'tool result that was sent is kept in the conversation log.';
+String assistantSendNotice(String endpoint, {String mode = 'tools'}) =>
+    mode == 'context'
+    ? 'Your messages and the summaries of your records sent with them go '
+          'to $endpoint. BodyTMI cannot control what that service keeps. '
+          'Every summary that was sent is kept in the conversation log.'
+    : 'Your messages and the records the tools read to answer them are '
+          'sent to $endpoint. BodyTMI cannot control what that service '
+          'keeps. Every tool result that was sent is kept in the '
+          'conversation log.';
+
+/// The standing instructions when the service gets summaries instead of
+/// tools (settings mode `context`).
+String assistantContextInstructions(String now) {
+  final today = now.substring(0, 10);
+  return 'You answer questions about one person\'s own health and training '
+      'records, kept in the app BodyTMI. Today is $today.\n'
+      '- The records you may use are the summaries in the conversation, '
+      'each headed "# BodyTMI records". You cannot look anything else up; '
+      'if the summaries do not cover the question, say what is missing.\n'
+      '- Never guess or invent a number. A value given as unknown, or a '
+      'day without a record, is unknown, not zero.\n'
+      '- In the answer give the numbers with units and the dates they '
+      'cover. Reference values and categories come from the summaries and '
+      'their stated sources, not from memory.\n'
+      '- You cannot change records, plans or targets.';
+}
+
+/// The summaries sent with a question in context mode: [context] is
+/// {topics, from, until}, or null for the default of a conversation's first
+/// question (the overview of the last 30 days) and none afterwards.
+Future<List<Map<String, Object?>>> _contextMessages({
+  required String database,
+  required Object? context,
+  required bool first,
+  required String now,
+  required String? exerciseDataset,
+}) async {
+  final List<String> topics;
+  final String from, until;
+  if (context == null) {
+    if (!first) return const [];
+    final today = now.substring(0, 10);
+    topics = const ['overview'];
+    from = addDays(today, -29);
+    until = addDays(today, 1);
+  } else {
+    final j = jsonObject(context, 'context');
+    checkKeys(j, {'topics', 'from', 'until'});
+    final list = j['topics'];
+    if (list is! List ||
+        list.length > assistantPackTopics.length ||
+        list.toSet().length != list.length ||
+        list.any((t) => !assistantPackTopics.contains(t)))
+      invalid(
+        'context topics are distinct and from: '
+        '${assistantPackTopics.join(', ')}.',
+      );
+    topics = list.cast<String>();
+    if (topics.isEmpty) return const [];
+    from = requiredString(j, 'from');
+    until = requiredString(j, 'until');
+  }
+  final messages = <Map<String, Object?>>[];
+  for (final topic in topics) {
+    final pack = await assistantPack(
+      database: database,
+      topic: topic,
+      from: from,
+      until: until,
+      now: now,
+      exerciseDataset: exerciseDataset,
+    );
+    final content = pack['content']! as String;
+    messages.add({
+      'role': 'context',
+      'topic': topic,
+      'from': from,
+      'until': until,
+      'characters': content.length,
+      'commands': [
+        for (final s in pack['sections']! as List)
+          ...(s as Map)['commands']! as List,
+      ],
+      'content': content,
+    });
+  }
+  return messages;
+}
 
 /// The service could not be reached and nothing was sent.
 final class _NotSent implements Exception {
@@ -221,6 +306,7 @@ Future<Map<String, Object?>> askAssistant({
   required bool confirmSend,
   String? keyFile,
   String? exerciseDataset,
+  Object? context,
 }) async {
   if (message.trim().isEmpty || message.length > assistantMaxMessageCharacters)
     invalid('message is text of 1–$assistantMaxMessageCharacters characters.');
@@ -255,14 +341,20 @@ Future<Map<String, Object?>> askAssistant({
   final knownPlace = before?.turns.last['endpoint'] == settings.endpoint;
   if (!knownPlace && !confirmSend)
     invalid(
-      '${assistantSendNotice(settings.endpoint)} Repeat with '
+      '${assistantSendNotice(settings.endpoint, mode: settings.mode)} '
+      'Repeat with '
       'confirmSend:true to send.',
     );
   final key = await _readKey(keyFile) ?? Zone.current[_keyZone] as String?;
-  final instructions = assistantInstructions(now);
+  final useTools = settings.mode == 'tools';
+  if (useTools && context != null)
+    invalid('context is for the settings mode context.');
+  final instructions = useTools
+      ? assistantInstructions(now)
+      : assistantContextInstructions(now);
   final history = before?.chatMessages() ?? const [];
-  final context = history.fold<int>(0, (n, m) => n + jsonEncode(m).length);
-  if (context > assistantMaxContextCharacters)
+  final sentAgain = history.fold<int>(0, (n, m) => n + jsonEncode(m).length);
+  if (sentAgain > assistantMaxContextCharacters)
     throw const BodyTmiException(
       'conflict',
       'The conversation is too long to send again; start a new one.',
@@ -270,6 +362,14 @@ Future<Map<String, Object?>> askAssistant({
 
   final log = <Map<String, Object?>>[
     {'role': 'user', 'content': message},
+    if (!useTools)
+      ...await _contextMessages(
+        database: database,
+        context: context,
+        first: before == null,
+        now: now,
+        exerciseDataset: exerciseDataset,
+      ),
   ];
   int? promptTokens, completionTokens;
   var limitReached = false;
@@ -277,7 +377,7 @@ Future<Map<String, Object?>> askAssistant({
   final tools = assistantToolDefinitions();
   try {
     for (var round = 0; ; round++) {
-      final last = round >= settings.maxRounds;
+      final last = useTools && round >= settings.maxRounds;
       if (last) limitReached = true;
       final Map<String, Object?> reply;
       final Map<String, Object?>? usage;
@@ -287,12 +387,12 @@ Future<Map<String, Object?>> askAssistant({
           'messages': [
             {'role': 'system', 'content': instructions},
             ...history,
-            for (final m in log) assistantChatMessage(m),
+            ...assistantTurnMessages(log),
             // Not every service honours tool_choice, so the last request
             // carries no tools and says so.
             if (last) {'role': 'user', 'content': assistantLimitMessage},
           ],
-          if (!last) 'tools': tools,
+          if (useTools && !last) 'tools': tools,
         });
       } on _NotSent catch (e) {
         // Nothing left the app on the first request: nothing to record.
@@ -311,6 +411,12 @@ Future<Map<String, Object?>> askAssistant({
         log.add({'role': 'assistant', 'content': content});
         break;
       }
+      if (!useTools)
+        throw _Failed(
+          'response',
+          'The service asked for tools, which the mode context does not '
+              'offer.',
+        );
       if (last)
         throw _Failed(
           'rounds',

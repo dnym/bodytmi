@@ -238,6 +238,8 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
   final _model = TextEditingController();
   final _key = TextEditingController();
   int? _revision;
+  bool _context = false;
+  Map<String, Object?> _other = const {};
   String? _savedFor;
   bool _keySaved = false;
   String? _error;
@@ -262,6 +264,17 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
       _revision = data['revision']! as int;
       _endpoint.text = endpoint ?? '';
       _model.text = '${settings?['model'] ?? ''}';
+      _context = settings?['mode'] == 'context';
+      // Limits set through the CLI are kept.
+      _other = {
+        for (final e in (settings ?? const <String, Object?>{}).entries)
+          if (const {
+            'maxRounds',
+            'maxCharacters',
+            'timeoutSeconds',
+          }.contains(e.key))
+            e.key: e.value,
+      };
       _savedFor = endpoint;
       _keySaved = saved;
     });
@@ -287,8 +300,10 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
         'assistant configure',
         {
           'settings': <String, Object?>{
+            ..._other,
             'endpoint': _endpoint.text.trim(),
             'model': _model.text.trim(),
+            if (_context) 'mode': 'context',
           },
           'expectedRevision': _revision,
         },
@@ -381,6 +396,14 @@ final class _SettingsState extends State<AssistantSettingsScreen> {
                 child: Text(s.assistantRemoveKey),
               ),
             ),
+          SwitchListTile(
+            key: const ValueKey('assistant-context-mode'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.assistantContextMode),
+            subtitle: Text(s.assistantContextModeHint),
+            value: _context,
+            onChanged: (v) => setState(() => _context = v),
+          ),
           const SizedBox(height: 8),
           SectionCard(
             title: s.assistantWhatIsSent,
@@ -427,11 +450,78 @@ final class _ConversationState extends State<ConversationScreen> {
   bool _loaded = false;
   String? _pending, _waitingFor, _error;
 
+  /// Context mode: the summaries sent with the next question.
+  bool _contextMode = false;
+  late Set<String> _topics = {
+    if (widget.conversationId == null) assistantPackTopics.first,
+  };
+  int _days = 30;
+
+  Future<void> _loadMode() async {
+    final data = await ProfileScope.of(context)
+        .call<Map<String, Object?>>('assistant settings');
+    final mode = (data['settings'] as Map?)?['mode'];
+    if (mounted) setState(() => _contextMode = mode == 'context');
+  }
+
+  Future<void> _chooseContext() async {
+    final s = S.of(context);
+    await showDialog<void>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, redraw) => AlertDialog(
+          title: Text(s.contextChooseTitle),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final t in assistantPackTopics)
+                    FilterChip(
+                      key: ValueKey('context-topic-$t'),
+                      label: Text(s.packTopic(t)),
+                      selected: _topics.contains(t),
+                      onSelected: (on) =>
+                          redraw(() => on ? _topics.add(t) : _topics.remove(t)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final d in const [7, 30, 90])
+                    ChoiceChip(
+                      key: ValueKey('context-days-$d'),
+                      label: Text(s.packLastDays(d)),
+                      selected: _days == d,
+                      onSelected: (_) => redraw(() => _days = d),
+                    ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('context-done'),
+              onPressed: () => Navigator.pop(context),
+              child: Text(s.close),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_loaded) {
       _loaded = true;
+      _loadMode();
       if (widget.conversationId != null) _reload();
     }
   }
@@ -476,6 +566,10 @@ final class _ConversationState extends State<ConversationScreen> {
         return;
       }
       final endpoint = '${settings['endpoint']}';
+      final contextMode = settings['mode'] == 'context';
+      if (mounted && contextMode != _contextMode) {
+        setState(() => _contextMode = contextMode);
+      }
       // Sending somewhere this conversation has not been sent before needs
       // a yes, with the place named.
       final known = _turns.lastOrNull?['endpoint'] == endpoint;
@@ -485,7 +579,11 @@ final class _ConversationState extends State<ConversationScreen> {
           context: context,
           builder: (context) => AlertDialog(
             title: Text(s.assistantSendTitle),
-            content: Text(s.assistantSendBody(endpoint)),
+            content: Text(
+              contextMode
+                  ? s.assistantSendBodyContext(endpoint)
+                  : s.assistantSendBody(endpoint),
+            ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, false),
@@ -508,6 +606,8 @@ final class _ConversationState extends State<ConversationScreen> {
       });
       _toEnd();
       final key = await assistantKeyStore.read(endpoint);
+      final clock = widget.clock ?? DateTime.now();
+      final today = DateTime(clock.year, clock.month, clock.day);
       String? dataset;
       try {
         dataset = await exerciseDataset();
@@ -523,10 +623,23 @@ final class _ConversationState extends State<ConversationScreen> {
           'now': isoInstant(widget.clock ?? DateTime.now()),
           if (!known) 'confirmSend': true,
           'exerciseDataset': ?dataset,
+          if (contextMode)
+            'context': <String, Object?>{
+              'topics': [
+                for (final t in assistantPackTopics)
+                  if (_topics.contains(t)) t,
+              ],
+              'from': isoDate(today.subtract(Duration(days: _days - 1))),
+              'until': isoDate(today.add(const Duration(days: 1))),
+            },
         }),
       );
       if (!mounted) return;
-      setState(() => _pending = null);
+      setState(() {
+        _pending = null;
+        // Sent once; it stays in the conversation for later questions.
+        _topics = {};
+      });
       await _reload();
     } catch (e) {
       if (!mounted) return;
@@ -600,6 +713,29 @@ final class _ConversationState extends State<ConversationScreen> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(_error!, style: TextStyle(color: scheme.error)),
+            ),
+          if (_contextMode)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: TextButton.icon(
+                  key: const ValueKey('context-choose'),
+                  icon: const Icon(Icons.attach_file, size: 18),
+                  onPressed: _pending == null ? _chooseContext : null,
+                  label: Text(
+                    _topics.isEmpty
+                        ? s.contextNone
+                        : s.contextLine(
+                            [
+                              for (final t in assistantPackTopics)
+                                if (_topics.contains(t)) s.packTopic(t),
+                            ].join(', '),
+                            _days,
+                          ),
+                  ),
+                ),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 12),
@@ -678,8 +814,9 @@ final class _Turn extends StatelessWidget {
     };
     final results = [
       for (final m in messages)
-        if (m['role'] == 'tool') m,
+        if (m['role'] == 'tool' || m['role'] == 'context') m,
     ];
+    final summaries = results.any((m) => m['role'] == 'context');
     final failed = turn['status'] == 'failed';
     final answer = failed ? null : '${messages.last['content']}';
     return Padding(
@@ -697,22 +834,34 @@ final class _Turn extends StatelessWidget {
                 tilePadding: EdgeInsets.zero,
                 childrenPadding: EdgeInsets.zero,
                 dense: true,
-                title: Muted(s.assistantLookups(results.length)),
+                title: Muted(
+                  summaries
+                      ? s.assistantSummariesSent(results.length)
+                      : s.assistantLookups(results.length),
+                ),
                 children: [
                   for (final r in results)
                     ListTile(
                       dense: true,
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        '${r['name']} '
-                        '${calls['${r['toolCallId']}']?['arguments'] ?? ''}',
-                        style: const TextStyle(
-                          fontFamily: 'monospace',
-                          fontSize: 12,
-                        ),
-                      ),
+                      title: r['role'] == 'context'
+                          ? Text(
+                              s.assistantSummaryOf(
+                                s.packTopic('${r['topic']}'),
+                                '${r['from']}',
+                                addDays('${r['until']}', -1),
+                              ),
+                            )
+                          : Text(
+                              '${r['name']} '
+                              '${calls['${r['toolCallId']}']?['arguments'] ?? ''}',
+                              style: const TextStyle(
+                                fontFamily: 'monospace',
+                                fontSize: 12,
+                              ),
+                            ),
                       subtitle: Text(
-                        r['status'] == 'ok'
+                        r['status'] != 'error'
                             ? s.assistantCharacters(
                                 f.number(r['characters'], digits: 0),
                               )
