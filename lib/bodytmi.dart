@@ -12,6 +12,7 @@ export 'src/removal_commands.dart';
 export 'src/stats_commands.dart';
 export 'src/assistant_chat.dart';
 export 'src/assistant_commands.dart';
+export 'src/assistant_pack.dart';
 export 'src/assistant_tools.dart';
 export 'src/dispatch.dart';
 export 'src/demo_profile.dart';

@@ -2814,4 +2814,48 @@ final class StringsSv extends S {
       'Det tas bort från telefonen. Det som redan skickats till tjänsten finns kvar där.';
   @override
   String get deleteAllConversations => 'Ta bort alla samtal';
+  @override
+  String get sharePackTitle => 'Dela en sammanfattning';
+  @override
+  String get sharePackHint =>
+      'Gör en sammanfattning av dina data att klistra in i valfri AI-tjänst eller app. Inget skickas förrän du kopierar eller delar den.';
+  @override
+  String get packTopicLabel => 'Ämne';
+  @override
+  String packTopic(String id) => switch (id) {
+    'overview' => 'Översikt',
+    'body' => 'Kropp',
+    'food' => 'Mat och dryck',
+    'sleep' => 'Sömn',
+    'training' => 'Träning',
+    'plans' => 'Planer och mål',
+    _ => id,
+  };
+  @override
+  String get packPeriod => 'Period';
+  @override
+  String packLastDays(int n) => 'Senaste $n dagarna';
+  @override
+  String get packIncludeQuestion => 'Börja med en föreslagen fråga';
+  @override
+  String get packCreate => 'Skapa sammanfattning';
+  @override
+  String get packNotice =>
+      'När du kopierar eller delar lämnar texten BodyTMI. Vad den mottagande appen eller tjänsten gör med den kan BodyTMI inte styra. Läs igenom den först.';
+  @override
+  String packCharacters(String n) => '$n tecken';
+  @override
+  String packNotIncluded(int n) =>
+      "${plural(n, '$n del', '$n delar')} kunde inte tas med; sammanfattningen anger vilka.";
+  @override
+  String get packTooLarge =>
+      'Sammanfattningen är för stor. Välj en kortare period.';
+  @override
+  String get copy => 'Kopiera';
+  @override
+  String get copiedText => 'Kopierat';
+  @override
+  String get shareAction => 'Dela';
+  @override
+  String get packAnswerLanguage => 'Svara på svenska.';
 }

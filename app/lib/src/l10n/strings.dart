@@ -1802,6 +1802,22 @@ abstract class S {
   String get deleteConversation;
   String get deleteConversationBody;
   String get deleteAllConversations;
+  String get sharePackTitle;
+  String get sharePackHint;
+  String get packTopicLabel;
+  String packTopic(String id);
+  String get packPeriod;
+  String packLastDays(int n);
+  String get packIncludeQuestion;
+  String get packCreate;
+  String get packNotice;
+  String packCharacters(String n);
+  String packNotIncluded(int n);
+  String get packTooLarge;
+  String get copy;
+  String get copiedText;
+  String get shareAction;
+  String get packAnswerLanguage;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

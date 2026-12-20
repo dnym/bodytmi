@@ -55,6 +55,75 @@ void main() {
     expect(find.textContaining('**'), findsNothing);
   });
 
+  testWidgets('a summary is made, shown and shared only on request', (
+    tester,
+  ) async {
+    late Directory dir;
+    late ProfileClient profile;
+    final shared = <(String, String)>[];
+    shareText = (text, subject) async => shared.add((text, subject));
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 40)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.runAsync(() async {
+      dir = await Directory.systemTemp.createTemp('bodytmi-pack-');
+      await buildDemoProfile('${dir.path}/p.sqlite', now: clock);
+      profile = await ProfileClient.open(
+        '${dir.path}/p.sqlite',
+        keyStore: FakeKeyStore(),
+      );
+    });
+    try {
+      await tester.binding.setSurfaceSize(const Size(420, 2400));
+      await tester.pumpWidget(BodyTmiApp(profile: profile, clock: clock));
+      await settle();
+      openAssistant(tester.element(find.byType(Scaffold).first), clock: clock);
+      // Offered without any service set up.
+      await waitFor(tester, find.byKey(const ValueKey('share-pack')));
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('share-pack')));
+      await waitFor(tester, find.byKey(const ValueKey('pack-create')));
+      await settle();
+      await tester.tap(find.byKey(const ValueKey('pack-topic-sleep')));
+      await tester.tap(find.byKey(const ValueKey('pack-days-7')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('pack-create')));
+      await waitFor(tester, find.byKey(const ValueKey('pack-share')));
+      expect(find.textContaining('takes this text out of BodyTMI'), findsOne);
+      final shown = tester
+          .widget<SelectableText>(find.byKey(const ValueKey('pack-text')))
+          .data!;
+      expect(shown, startsWith('Below is a summary of my sleep.'));
+      expect(shown, contains('# BodyTMI records: Sleep, 2026-12-03 to'));
+      expect(shown, contains('## Averages'));
+      expect(shared, isEmpty);
+      await tester.tap(find.byKey(const ValueKey('pack-share')));
+      await settle();
+      expect(shared.single.$1, shown);
+      expect(shared.single.$2, startsWith('BodyTMI records: Sleep'));
+
+      // Without the question the text starts at the summary.
+      await tester.tap(find.byKey(const ValueKey('pack-question')));
+      await tester.pump();
+      expect(
+        tester
+            .widget<SelectableText>(find.byKey(const ValueKey('pack-text')))
+            .data,
+        startsWith('# BodyTMI records: Sleep'),
+      );
+      await settle();
+    } finally {
+      await tester.runAsync(() => profile.close());
+      await tester.runAsync(() => dir.delete(recursive: true));
+    }
+  });
+
   testWidgets('set up the assistant, ask, see what was sent, delete', (
     tester,
   ) async {

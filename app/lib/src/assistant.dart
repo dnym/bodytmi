@@ -1,10 +1,13 @@
 import 'dart:convert';
 
-import 'package:bodytmi/bodytmi.dart' show withAssistantKey;
+import 'package:bodytmi/bodytmi.dart'
+    show assistantPackTopics, withAssistantKey;
 import 'package:bodytmi_core/bodytmi_core.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show Clipboard, ClipboardData, PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'assistant_text.dart';
 import 'exercise_dataset.dart';
@@ -159,6 +162,21 @@ final class AssistantScreen extends StatelessWidget {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
+              Card(
+                margin: const EdgeInsets.only(bottom: 12),
+                clipBehavior: Clip.antiAlias,
+                child: ListTile(
+                  key: const ValueKey('share-pack'),
+                  leading: const Icon(Icons.ios_share),
+                  title: Text(s.sharePackTitle),
+                  subtitle: Text(s.sharePackHint),
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => SharePackScreen(clock: clock),
+                    ),
+                  ),
+                ),
+              ),
               if (!configured) ...[
                 Text(s.assistantIntro),
                 const SizedBox(height: 16),
@@ -742,6 +760,204 @@ final class _Turn extends StatelessWidget {
               const SizedBox(height: 6),
               Muted(s.assistantLimitReached),
             ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Hands text to another app through the system share menu. Replaced in
+/// tests.
+Future<void> Function(String text, String subject) shareText =
+    (text, subject) async {
+      await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+    };
+
+/// A one-shot summary of one topic to paste into any AI service: made on
+/// the phone, shown in full, and leaving only when copied or shared.
+final class SharePackScreen extends StatefulWidget {
+  const SharePackScreen({super.key, this.clock});
+  final DateTime? clock;
+
+  @override
+  State<SharePackScreen> createState() => _SharePackState();
+}
+
+final class _SharePackState extends State<SharePackScreen> {
+  String _topic = assistantPackTopics.first;
+  int _days = 30;
+  bool _question = true;
+  bool _busy = false;
+  String? _error;
+  Map<String, Object?>? _pack;
+
+  Future<void> _create() async {
+    final s = S.of(context);
+    final profile = ProfileScope.of(context);
+    final now = widget.clock ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _pack = null;
+    });
+    try {
+      String? dataset;
+      try {
+        dataset = await exerciseDataset();
+      } catch (_) {
+        // The pack then names the muscle section as not included.
+      }
+      final pack = await profile.call<Map<String, Object?>>('assistant pack', {
+        'topic': _topic,
+        'from': isoDate(today.subtract(Duration(days: _days - 1))),
+        'until': isoDate(today.add(const Duration(days: 1))),
+        'now': isoInstant(now),
+        'exerciseDataset': ?dataset,
+      });
+      if (mounted) setState(() => _pack = pack);
+    } on BodyTmiException catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = e.code == 'conflict' ? s.packTooLarge : e.message,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  String _text(S s) {
+    final pack = _pack!;
+    if (!_question) return '${pack['content']}';
+    return [
+      '${pack['prompt']}',
+      if (s.packAnswerLanguage.isNotEmpty) s.packAnswerLanguage,
+      '',
+      '${pack['content']}',
+    ].join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    final f = Fmt.of(context);
+    final pack = _pack;
+    return Scaffold(
+      appBar: AppBar(title: Text(s.sharePackTitle)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Text(s.sharePackHint),
+          const SizedBox(height: 16),
+          SectionLabel(s.packTopicLabel),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final t in assistantPackTopics)
+                ChoiceChip(
+                  key: ValueKey('pack-topic-$t'),
+                  label: Text(s.packTopic(t)),
+                  selected: _topic == t,
+                  onSelected: (_) => setState(() {
+                    _topic = t;
+                    _pack = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          SectionLabel(s.packPeriod),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            children: [
+              for (final d in const [7, 30, 90])
+                ChoiceChip(
+                  key: ValueKey('pack-days-$d'),
+                  label: Text(s.packLastDays(d)),
+                  selected: _days == d,
+                  onSelected: (_) => setState(() {
+                    _days = d;
+                    _pack = null;
+                  }),
+                ),
+            ],
+          ),
+          SwitchListTile(
+            key: const ValueKey('pack-question'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(s.packIncludeQuestion),
+            value: _question,
+            onChanged: (v) => setState(() => _question = v),
+          ),
+          FilledButton(
+            key: const ValueKey('pack-create'),
+            onPressed: _busy ? null : _create,
+            child: Text(s.packCreate),
+          ),
+          if (_busy) ...[
+            const SizedBox(height: 12),
+            const LinearProgressIndicator(),
+          ],
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ],
+          if (pack != null) ...[
+            const SizedBox(height: 20),
+            Text(s.packNotice),
+            const SizedBox(height: 8),
+            Muted(s.packCharacters(f.number(_text(s).length, digits: 0))),
+            if ((pack['notIncluded']! as List).isNotEmpty)
+              Muted(s.packNotIncluded((pack['notIncluded']! as List).length)),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('pack-copy'),
+                    icon: const Icon(Icons.copy),
+                    label: Text(s.copy),
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await Clipboard.setData(ClipboardData(text: _text(s)));
+                      messenger.showSnackBar(
+                        SnackBar(content: Text(s.copiedText)),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    key: const ValueKey('pack-share'),
+                    icon: const Icon(Icons.ios_share),
+                    label: Text(s.shareAction),
+                    onPressed: () => shareText(_text(s), '${pack['title']}'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Card(
+              margin: EdgeInsets.zero,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: SelectableText(
+                  _text(s),
+                  key: const ValueKey('pack-text'),
+                  style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+                ),
+              ),
+            ),
           ],
         ],
       ),

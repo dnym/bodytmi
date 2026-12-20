@@ -2729,4 +2729,48 @@ final class StringsEn extends S {
       'It is deleted from this phone. What was already sent to the service stays there.';
   @override
   String get deleteAllConversations => 'Delete all conversations';
+  @override
+  String get sharePackTitle => 'Share a summary';
+  @override
+  String get sharePackHint =>
+      'Make a summary of your records to paste into any AI service or app. Nothing is sent until you copy or share it.';
+  @override
+  String get packTopicLabel => 'Topic';
+  @override
+  String packTopic(String id) => switch (id) {
+    'overview' => 'Overview',
+    'body' => 'Body',
+    'food' => 'Food and drink',
+    'sleep' => 'Sleep',
+    'training' => 'Training',
+    'plans' => 'Plans and goals',
+    _ => id,
+  };
+  @override
+  String get packPeriod => 'Period';
+  @override
+  String packLastDays(int n) => 'Last $n days';
+  @override
+  String get packIncludeQuestion => 'Start with a suggested question';
+  @override
+  String get packCreate => 'Create summary';
+  @override
+  String get packNotice =>
+      "Copying or sharing takes this text out of BodyTMI. What the receiving app or service does with it is outside BodyTMI's control. Read it through first.";
+  @override
+  String packCharacters(String n) => '$n characters';
+  @override
+  String packNotIncluded(int n) =>
+      "${plural(n, '$n part', '$n parts')} could not be included; the summary says which.";
+  @override
+  String get packTooLarge =>
+      'The summary is too large. Choose a shorter period.';
+  @override
+  String get copy => 'Copy';
+  @override
+  String get copiedText => 'Copied';
+  @override
+  String get shareAction => 'Share';
+  @override
+  String get packAnswerLanguage => '';
 }

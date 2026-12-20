@@ -3,6 +3,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
 
 import 'assistant_chat.dart';
+import 'assistant_pack.dart';
 import 'assistant_tools.dart';
 
 /// The AI tool layer (D25): the read-only tools an external AI service may
@@ -10,6 +11,7 @@ import 'assistant_tools.dart';
 const assistantCommandNames = [
   'assistant tools',
   'assistant call',
+  'assistant pack',
   'assistant settings',
   'assistant configure',
   'assistant ask',
@@ -40,6 +42,39 @@ Future<Map<String, Object?>> executeAssistant(
         'readCommands': assistantReadCommands.toList(),
         'defaultMaxCharacters': assistantDefaultCharacters,
       },
+    };
+  }
+  if (command == 'assistant pack') {
+    checkKeys(request, {
+      'schemaVersion',
+      'database',
+      'topic',
+      'from',
+      'until',
+      'now',
+      'format',
+      'maxCharacters',
+      'exerciseDataset',
+    });
+    final max = request['maxCharacters'] ?? assistantPackDefaultCharacters;
+    if (max is! int) invalid('maxCharacters is an integer.');
+    final dataset = request['exerciseDataset'];
+    if (dataset != null && dataset is! String)
+      invalid('exerciseDataset is a file path when given.');
+    final format = request['format'] ?? 'markdown';
+    if (format is! String) invalid('format is markdown or json.');
+    return {
+      'schemaVersion': 1,
+      'data': await assistantPack(
+        database: requiredString(request, 'database'),
+        topic: requiredString(request, 'topic'),
+        from: requiredString(request, 'from'),
+        until: requiredString(request, 'until'),
+        now: now(),
+        format: format,
+        maxCharacters: max,
+        exerciseDataset: dataset as String?,
+      ),
     };
   }
   if (command != 'assistant call') return _conversations(command, request, now);
