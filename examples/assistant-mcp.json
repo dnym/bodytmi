@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "database": "profile.sqlite",
+  "exerciseDataset": "data/exercises/openexercisedb.json.gz",
+  "log": "mcp-log.ndjson"
+}

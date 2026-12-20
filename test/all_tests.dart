@@ -131,6 +131,7 @@ import 'period_digest_test.dart';
 import 'inventory_test.dart';
 import 'domain_stats_test.dart';
 import 'assistant_chat_test.dart';
+import 'assistant_mcp_test.dart';
 import 'assistant_pack_test.dart';
 import 'assistant_tools_test.dart';
 import 'stats_more_test.dart';
@@ -269,6 +270,7 @@ Future<void> main() async {
   assistantToolsTests();
   assistantChatTests();
   assistantPackTests();
+  assistantMcpTests();
   stage6AcceptanceTests();
   planningTests();
   foodTests();

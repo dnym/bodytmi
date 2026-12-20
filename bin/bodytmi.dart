@@ -8,6 +8,57 @@ import 'package:bodytmi_storage/bodytmi_storage.dart'
     show ProfileKey, withProfileKey;
 import 'package:sqlite3/sqlite3.dart';
 
+/// `assistant mcp`: the protocol owns stdin and stdout, so the settings
+/// come from --input FILE.
+Future<void> _mcp(Map<String, String> options) async {
+  final path = options['--input'];
+  if (path == null || path == '-')
+    throw const BodyTmiException(
+      'usage',
+      'assistant mcp reads its settings from --input FILE; standard input '
+          'and output carry the protocol.',
+    );
+  final request = jsonObject(
+    jsonDecode(await File(path).readAsString()),
+    'request',
+  );
+  checkKeys(request, {
+    'schemaVersion',
+    'database',
+    'maxCharacters',
+    'exerciseDataset',
+    'log',
+  });
+  if (request['schemaVersion'] != 1) invalid('schemaVersion must be 1.');
+  final max = request['maxCharacters'] ?? assistantDefaultCharacters;
+  final dataset = request['exerciseDataset'], log = request['log'];
+  if (max is! int) invalid('maxCharacters is an integer.');
+  if (dataset != null && dataset is! String)
+    invalid('exerciseDataset is a file path when given.');
+  if (log != null && log is! String) invalid('log is a file path when given.');
+  final database = requiredString(request, 'database');
+  if (!File(database).existsSync())
+    throw BodyTmiException('not_found', 'Profile not found: $database.');
+  final key = options['--passphrase-file'] == null
+      ? null
+      : await ProfileKey.readFile(options['--passphrase-file']!);
+  final server = McpServer(
+    database: database,
+    maxCharacters: max,
+    exerciseDataset: dataset as String?,
+    onCall: log == null
+        ? null
+        : (entry) => File(log as String).writeAsString(
+            '${jsonEncode(entry)}\n',
+            mode: FileMode.append,
+            flush: true,
+          ),
+  );
+  stderr.writeln(mcpNotice);
+  await withProfileKey(key, () => server.serve(stdin, stdout));
+  await stdout.flush();
+}
+
 Future<void> main(List<String> arguments) async {
   try {
     if (arguments.isEmpty ||
@@ -16,6 +67,7 @@ Future<void> main(List<String> arguments) async {
         jsonEncode({
           'schemaVersion': 1,
           'commands': [
+            'assistant mcp',
             ...commandNames,
             ...storedCommandNames,
             ...foodCommandNames,
@@ -107,7 +159,7 @@ Future<void> main(List<String> arguments) async {
           'families':
               'family validate takes family{id,name,exercises}. family publish requires database/family/expectedRevision; show takes database/familyId and optional revision; list returns all revisions. Families may overlap and do not imply comparable loads. store series accepts familyId and optional familyRevision; history series accepts a family revision snapshot. Reports pin membership and preserve contextual series.',
           'assistant':
-              'The read-only tools an external AI service may call (D25). assistant tools takes now (the current instant with its UTC offset) and returns policy bodytmi-assistant-tools/1: the tool definitions in the OpenAI-compatible tools format (inventory, series_list, series_get, series_stats, digest, food, sleep, training, body, plans, observations; most take an op), the standing instructions with today\'s date, and readCommands, the only commands a tool can run. assistant call takes database/tool/arguments (an object or its JSON text)/now and optional maxCharacters (2000-200000, default 12000) and exerciseDataset (path of the OpenExerciseDB file, for training muscle_sets); it returns policy bodytmi-assistant-tool/1 with status ok or error, the commands it ran with their requests, the result and its size in characters. A wrong tool name, wrong arguments, a record that does not exist or a result over maxCharacters come back as status error with a message the model can act on, never as a truncated result. Results are compact: quantities as "value unit" text, decimals rounded to three places, versions and fingerprints left out; unknown stays unknown. Tools never write. Conversations: assistant configure takes settings {endpoint (base URL of an OpenAI-compatible service, e.g. http://localhost:8080/v1), model, maxRounds? (1-20, default 8), maxCharacters? (per tool result, default 12000), timeoutSeconds? (5-1800, default 300)} and expectedRevision; assistant settings shows them with the notice of where data goes. The API key is never stored in the profile. assistant ask takes conversationId/expectedVersion (0 starts a conversation)/message/now and optional keyFile (a file holding the key), exerciseDataset and confirmSend: it sends the instructions, the earlier answered turns, the message and the tool definitions to <endpoint>/chat/completions, runs the tools the service asks for, and stores the exchange as one turn (policy bodytmi-assistant-ask/1: conversation summary, status answered or failed, answer {from {endpoint, model}, content}, and the turn with every message, tool call, tool result and the commands each ran). confirmSend:true is required whenever the conversation has not been sent to the configured endpoint before. After maxRounds requests with tool calls one last request goes without tools, asking for the answer (turn limitReached). A failure after a request went out is stored as a failed turn (not sent again later); an unreachable service on the first request stores nothing. assistant conversations lists them newest first; assistant show takes conversationId; assistant delete takes conversationId/expectedVersion/confirm:true; assistant delete-all takes confirm:true. Conversations and settings are part of backups and exports. Context mode: settings mode context (default tools) is for a model that cannot call tools; assistant ask then sends no tools and takes optional context {topics (pack topics, distinct; an empty list sends none), from, until}: the pack of each topic is put before the question in the same message (ending "My question: ...") and stored in the turn as a context message {topic, from, until, characters, commands, content}. Without context the first question of a conversation carries the overview of the last 30 days and later ones nothing new; earlier summaries stay in the conversation. A service that asks for tools anyway fails the turn. context is refused in tools mode. Share pack: assistant pack takes database/topic (overview, body, food, sleep, training, plans)/from/until (1-366 days)/now and optional format (markdown default, or json), maxCharacters (2000-400000, default 40000) and exerciseDataset; it returns policy bodytmi-assistant-pack/1: a one-shot summary for pasting into an AI service that cannot look anything up (title, content as Markdown text or a JSON object, a suggested prompt, its size, the tool calls behind each section with the commands they ran, and notIncluded naming every section whose lookup failed or was too large with the reason). Sections are fixed read-only assistant tool calls; a pack over maxCharacters is a conflict (shorten the period), never cut short. It sends nothing anywhere.',
+              'The read-only tools an external AI service may call (D25). assistant tools takes now (the current instant with its UTC offset) and returns policy bodytmi-assistant-tools/1: the tool definitions in the OpenAI-compatible tools format (inventory, series_list, series_get, series_stats, digest, food, sleep, training, body, plans, observations; most take an op), the standing instructions with today\'s date, and readCommands, the only commands a tool can run. assistant call takes database/tool/arguments (an object or its JSON text)/now and optional maxCharacters (2000-200000, default 12000) and exerciseDataset (path of the OpenExerciseDB file, for training muscle_sets); it returns policy bodytmi-assistant-tool/1 with status ok or error, the commands it ran with their requests, the result and its size in characters. A wrong tool name, wrong arguments, a record that does not exist or a result over maxCharacters come back as status error with a message the model can act on, never as a truncated result. Results are compact: quantities as "value unit" text, decimals rounded to three places, versions and fingerprints left out; unknown stays unknown. Tools never write. Conversations: assistant configure takes settings {endpoint (base URL of an OpenAI-compatible service, e.g. http://localhost:8080/v1), model, maxRounds? (1-20, default 8), maxCharacters? (per tool result, default 12000), timeoutSeconds? (5-1800, default 300)} and expectedRevision; assistant settings shows them with the notice of where data goes. The API key is never stored in the profile. assistant ask takes conversationId/expectedVersion (0 starts a conversation)/message/now and optional keyFile (a file holding the key), exerciseDataset and confirmSend: it sends the instructions, the earlier answered turns, the message and the tool definitions to <endpoint>/chat/completions, runs the tools the service asks for, and stores the exchange as one turn (policy bodytmi-assistant-ask/1: conversation summary, status answered or failed, answer {from {endpoint, model}, content}, and the turn with every message, tool call, tool result and the commands each ran). confirmSend:true is required whenever the conversation has not been sent to the configured endpoint before. After maxRounds requests with tool calls one last request goes without tools, asking for the answer (turn limitReached). A failure after a request went out is stored as a failed turn (not sent again later); an unreachable service on the first request stores nothing. assistant conversations lists them newest first; assistant show takes conversationId; assistant delete takes conversationId/expectedVersion/confirm:true; assistant delete-all takes confirm:true. Conversations and settings are part of backups and exports. Context mode: settings mode context (default tools) is for a model that cannot call tools; assistant ask then sends no tools and takes optional context {topics (pack topics, distinct; an empty list sends none), from, until}: the pack of each topic is put before the question in the same message (ending "My question: ...") and stored in the turn as a context message {topic, from, until, characters, commands, content}. Without context the first question of a conversation carries the overview of the last 30 days and later ones nothing new; earlier summaries stay in the conversation. A service that asks for tools anyway fails the turn. context is refused in tools mode. MCP server: assistant mcp --input FILE [--passphrase-file FILE] serves the same read-only tools over the Model Context Protocol on standard input and output (newline-delimited JSON-RPC 2.0; protocol 2024-11-05, 2025-03-26 or 2025-06-18; initialize, ping, tools/list, tools/call; no resources, prompts or writing tools) until input ends. FILE holds {schemaVersion:1, database, maxCharacters? (per result, default 12000), exerciseDataset?, log?}; with log every call is appended to that file as one JSON line {at, tool, arguments, status, characters, commands, content}: exactly what was returned. A tool error is a result with isError true; an unreadable profile is JSON-RPC error -32603. It prints a notice on standard error that the records tools read go to the connected client and the AI service it uses. In an MCP client configure command bodytmi with arguments assistant, mcp, --input, FILE. Share pack: assistant pack takes database/topic (overview, body, food, sleep, training, plans)/from/until (1-366 days)/now and optional format (markdown default, or json), maxCharacters (2000-400000, default 40000) and exerciseDataset; it returns policy bodytmi-assistant-pack/1: a one-shot summary for pasting into an AI service that cannot look anything up (title, content as Markdown text or a JSON object, a suggested prompt, its size, the tool calls behind each section with the commands they ran, and notIncluded naming every section whose lookup failed or was too large with the reason). Sections are fixed read-only assistant tool calls; a pack over maxCharacters is a conflict (shorten the period), never cut short. It sends nothing anywhere.',
           'clear':
               'Mass delete by area (policy bodytmi-clear/1), for good. Record areas: body (mass, body fat, circumferences, skinfolds; height stays), steps, water, journal, measures (values of your own measures), food-diary, sleep, activities, practice-sessions, workouts, imported-workouts. Setup areas: foods, training-setup (workouts, programs, presets, exercises, blueprints, graphs, links, families), gyms, goals (goals, routines and their checks, trials, reviews), practices, diet-plans, measure-definitions. Profile facts and settings are in no area. clear areas takes database and optional before and counts every area on its own. clear preview takes database/areas and optional before/keepEaten and reports per area what would be deleted, what is kept and, when it cannot go, blocked with the reason; it writes nothing. clear apply adds confirm:true and deletes nothing when any named area is blocked. before (YYYY-MM-DD) limits record areas to what is dated before it; setup areas are always whole. A program run is cleared whole: with a date only when all its workouts started before it, otherwise it is listed under kept. Setup areas never take records along: foods need the food diary cleared or keepEaten:true (logged entries become quick entries), training-setup needs every logged workout cleared, practices and measure-definitions need their sessions and values cleared. Everything happens in one transaction that is kept only when the whole profile still validates.',
           'removal':
@@ -244,6 +296,10 @@ Future<void> main(List<String> arguments) async {
         );
       }
       options[name] = arguments[i + 1];
+    }
+    if (command == 'assistant mcp') {
+      await _mcp(options);
+      return;
     }
     if (!isCommand(command)) {
       throw const BodyTmiException(
