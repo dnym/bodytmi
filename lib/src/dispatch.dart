@@ -1,5 +1,6 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 
+import 'assistant_commands.dart';
 import 'commands.dart';
 import 'daily_commands.dart';
 import 'exercise_dataset_commands.dart';
@@ -20,7 +21,8 @@ bool isCommand(String command) =>
     dailyCommandNames.contains(command) ||
     planningCommandNames.contains(command) ||
     removalCommandNames.contains(command) ||
-    statsCommandNames.contains(command);
+    statsCommandNames.contains(command) ||
+    assistantCommandNames.contains(command);
 
 /// Runs one JSON command in this process, as the CLI does: the same
 /// request and response envelopes, errors as [BodyTmiException].
@@ -28,6 +30,8 @@ Future<Map<String, Object?>> executeCommand(
   String command,
   Map<String, Object?> request,
 ) async {
+  if (assistantCommandNames.contains(command))
+    return executeAssistant(command, request);
   if (statsCommandNames.contains(command))
     return executeStats(command, request);
   if (planningCommandNames.contains(command))
