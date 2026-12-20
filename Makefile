@@ -1,6 +1,6 @@
 DART ?= dart
 
-.PHONY: check check-fast format test analyze build simulate flutter-check android-check app-check release-apk demo-profile
+.PHONY: check check-fast format test analyze build simulate flutter-check android-check app-check app-run release-apk demo-profile
 check: analyze test
 	$(DART) --suppress-analytics format --output=none --set-exit-if-changed bin lib packages test
 
@@ -57,6 +57,13 @@ app-check:
 	cd app && $(FLUTTER) --suppress-analytics analyze --fatal-infos
 	# A failed step can leave a widget test waiting; give up after two minutes.
 	cd app && $(FLUTTER) --suppress-analytics test --timeout 120s
+
+# The app in a phone-shaped desktop window (Linux), with hot reload. Flutter's
+# Linux layer misdraws with the NVIDIA EGL library on the owner's machine;
+# EGL_VENDOR selects Mesa. Set EGL_VENDOR= (empty) to use the system default.
+EGL_VENDOR ?= /usr/share/glvnd/egl_vendor.d/50_mesa.json
+app-run:
+	cd app && $(if $(EGL_VENDOR),__EGL_VENDOR_LIBRARY_FILENAMES=$(EGL_VENDOR)) $(FLUTTER) --suppress-analytics run -d linux
 
 # Signed release APK for direct installation (no Google Play). Needs
 # app/android/key.properties (see app/android/app/build.gradle.kts) and
