@@ -51,7 +51,10 @@ final class PracticeDefinition {
       'playlist',
       'presets',
       'sounds',
+      'saveWhenDone',
     });
+    if (j['saveWhenDone'] != null && j['saveWhenDone'] is! bool)
+      invalid('saveWhenDone is a boolean.');
     identifier(j, 'id');
     final name = requiredString(j, 'name');
     if (name.length > 200) invalid('A practice name is at most 200.');
@@ -128,6 +131,11 @@ final class PracticeDefinition {
   /// the GUI.
   Map<String, Object?> get sounds =>
       (json['sounds'] as Map<String, Object?>?) ?? const {};
+
+  /// Your standing choice that a session whose clock reaches its planned
+  /// time is saved without confirming (you may be too relaxed to answer).
+  /// Ending early still asks.
+  bool get saveWhenDone => json['saveWhenDone'] == true;
 
   /// The planned seconds of a session: an explicit choice, else the chosen
   /// track's length, else the practice's own duration (none: open-ended).
@@ -237,7 +245,8 @@ final class PracticeRevision {
 
 /// One practice session: the pinned practice revision, its clock, optional
 /// before/after ratings and, once confirmed, the actual time. A clock
-/// running out does not complete it; confirmation does.
+/// running out does not complete it; confirmation does, or the practice's
+/// own `saveWhenDone`.
 final class PracticeSession {
   PracticeSession._(this.json);
   factory PracticeSession.fromJson(Object? input) {

@@ -15,6 +15,8 @@ const dailyCommandNames = [
   'practice recover',
   'practice end',
   'practice confirm',
+  'practice save-if-done',
+  'practice rate',
   'practice abandon',
   'practice log',
   'practice session',
@@ -72,6 +74,8 @@ Future<Map<String, Object?>> executeDaily(
     'practice run' => {'id', 'runForMilliseconds', 'stream'},
     'practice recover' => {'id', 'at', 'adjustmentMilliseconds'},
     'practice end' => {'id', 'at'},
+    'practice save-if-done' => {'id', 'at'},
+    'practice rate' => {'id', 'expectedVersion', 'after', 'notes'},
     'practice confirm' => {'id', 'expectedVersion', 'at', 'after', 'notes'},
     'practice abandon' => {'id', 'expectedVersion', 'confirm'},
     'practice log' => {
@@ -306,6 +310,22 @@ Future<Map<String, Object?>> executeDaily(
           identifier(request, 'id'),
           integer('expectedVersion'),
           requiredString(request, 'at'),
+          after: request['after'],
+          notes: notes as String?,
+        );
+        return ok(await sessionView(identifier(request, 'id')));
+      case 'practice save-if-done':
+        await practices.saveIfDone(
+          identifier(request, 'id'),
+          requiredString(request, 'at'),
+        );
+        return ok(await sessionView(identifier(request, 'id')));
+      case 'practice rate':
+        final notes = request['notes'];
+        if (notes != null && notes is! String) invalid('notes is text.');
+        await practices.rate(
+          identifier(request, 'id'),
+          integer('expectedVersion'),
           after: request['after'],
           notes: notes as String?,
         );

@@ -32,6 +32,10 @@ final class _PracticesData {
 String _phaseLabel(BuildContext context, String id) =>
     S.of(context).practicePhase(id);
 
+/// Keeps a practice's card when the list around it changes.
+Key _cardKey(Map<String, Object?> revision) =>
+    ValueKey('practice-${at(revision, ['practice', 'id'])}');
+
 /// The ratings a practice asks at [moment] (`before` or `after`).
 List<Map<String, Object?>> _ratings(
   Map<String, Object?> practice,
@@ -82,9 +86,9 @@ final class PracticesScreen extends StatelessWidget {
         final hasBox = d.practices.any(
           (p) => at(p, ['practice', 'id']) == 'box-breathing',
         );
-        final hasMeditation = d.practices.any(
-          (p) => at(p, ['practice', 'id']) == meditationId,
-        );
+        final defined = {
+          for (final p in d.practices) at(p, ['practice', 'id']),
+        };
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
           children: [
@@ -111,10 +115,11 @@ final class PracticesScreen extends StatelessWidget {
               ),
             for (final r in d.practices)
               if (r['archived'] != true)
-                at(r, ['practice', 'id']) == meditationId
-                    ? _MeditationCard(revision: r)
-                    : _PracticeCard(revision: r, now: _now),
-            if (!hasMeditation) const _AddMeditationCard(),
+                _timerPractices.contains(at(r, ['practice', 'id']))
+                    ? _TimerPracticeCard(key: _cardKey(r), revision: r)
+                    : _PracticeCard(key: _cardKey(r), revision: r, now: _now),
+            for (final id in _timerPractices)
+              if (!defined.contains(id)) _AddTimerPracticeCard(id),
             if (!hasBox)
               SectionCard(
                 title: S.of(context).boxBreathing,
@@ -355,11 +360,12 @@ String _practiceName(S s, Map<String, Object?> practice) {
     return s.boxBreathingName(ms ~/ 1000);
   }
   if (practice['id'] == meditationId) return s.meditation;
+  if (practice['id'] == deepRestId) return s.deepRest;
   return '${practice['name']}';
 }
 
 final class _PracticeCard extends StatelessWidget {
-  const _PracticeCard({required this.revision, required this.now});
+  const _PracticeCard({super.key, required this.revision, required this.now});
   final Map<String, Object?> revision;
   final DateTime now;
 
@@ -440,6 +446,7 @@ final class _PracticeCard extends StatelessWidget {
     final practice = revision['practice']! as Map<String, Object?>;
     final profile = ProfileScope.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
     Map<String, int>? before;
     final asked = _ratings(practice, 'before');
     if (asked.isNotEmpty) {
@@ -465,9 +472,11 @@ final class _PracticeCard extends StatelessWidget {
           'trackId': ?trackId,
         },
       );
-      if (context.mounted) {
+      // The list may have refreshed meanwhile and dropped this card; a
+      // started session is opened all the same.
+      if (navigator.mounted) {
         await openPracticeRun(
-          context,
+          navigator.context,
           '${session['id']}',
           autoStart: autoStart,
         );
@@ -610,7 +619,7 @@ final class _RatingInputs extends StatelessWidget {
       for (final r in ratings)
         if (r['minimum'] == 0 && r['maximum'] == 10)
           RatingField(
-            label: '${r['label'] ?? r['id']}',
+            label: _ratingLabel(S.of(context), r),
             anchors: (S.of(context).low, S.of(context).high),
             value: values['${r['id']}'],
             onChanged: (v) {
@@ -622,7 +631,7 @@ final class _RatingInputs extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${r['label'] ?? r['id']}'),
+              Text(_ratingLabel(S.of(context), r)),
               Wrap(
                 spacing: 6,
                 children: [
@@ -717,6 +726,9 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   int _checkedAt = 0;
   int _lastEffort = 0;
   bool _autoStarted = false;
+
+  /// Saved by itself at the planned time; ratings may still be added.
+  bool _saved = false;
   Timer? _ticker;
   bool _sending = false;
   String? _lastPhase;
@@ -806,6 +818,8 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             s['requiresRecovery'] == true ||
             at(s, ['clock', 'status']) == 'running';
       });
+      if (recover) await _recoverFromTrack();
+      await _saveIfDone();
       if (widget.autoStart &&
           !_autoStarted &&
           !recover &&
@@ -915,11 +929,12 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         await _stopTrack(pauseOnly: next['status'] == 'paused');
         meditationAudio.keepScreenOn(false);
         if (next['status'] == 'awaitingConfirmation') {
-          HapticFeedback.heavyImpact();
+          if (practice?['saveWhenDone'] != true) HapticFeedback.heavyImpact();
           if (next['termination'] == 'target') _ring(_sounds['end']);
         }
       }
       if (mounted) setState(() => clock = next);
+      await _saveIfDone();
     } on BodyTmiException catch (e) {
       _show(e.message);
     } finally {
@@ -1058,16 +1073,62 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     }
   }
 
+  /// A practice that saves itself is saved once its time is up; nothing
+  /// needs answering.
+  Future<void> _saveIfDone() async {
+    if (_saved ||
+        practice?['saveWhenDone'] != true ||
+        clock?['status'] != 'awaitingConfirmation' ||
+        clock?['termination'] != 'target') {
+      return;
+    }
+    final s = await profile.write<Map<String, Object?>>(
+      'practice save-if-done',
+      {'id': widget.sessionId, 'at': isoInstant(DateTime.now())},
+    );
+    if (mounted && s['status'] == 'confirmed') setState(() => _saved = true);
+  }
+
+  /// The app stopped while its recording played (closed by the phone, for
+  /// example overnight): the player's own last position says how far it
+  /// got, so the time is not lost.
+  Future<void> _recoverFromTrack() async {
+    if (_trackFile == null) return;
+    final t = await meditationAudio.longStatus();
+    if (t == null || t.tag != _tag || !mounted) return;
+    final missing =
+        _trackTotal(t) - (clock?['elapsedMilliseconds'] as int? ?? 0);
+    if (missing <= 0) return;
+    final next = await profile.call<Map<String, Object?>>('practice recover', {
+      'id': widget.sessionId,
+      'at': isoInstant(DateTime.now()),
+      'adjustmentMilliseconds': missing,
+    });
+    if (!mounted) return;
+    setState(() {
+      clock = next;
+      recover = false;
+    });
+    // Still playing: go on from there.
+    if (t.state == 'playing' && next['status'] == 'paused') {
+      await _resume(attach: true);
+    }
+  }
+
   Future<void> _confirm() async {
+    if (_saved && after.isEmpty && notes.text.trim().isEmpty) {
+      Navigator.pop(context);
+      return;
+    }
     setState(() => busy = true);
     try {
       final s = await profile.call<Map<String, Object?>>('practice session', {
         'id': widget.sessionId,
       });
-      await profile.write('practice confirm', {
+      await profile.write(_saved ? 'practice rate' : 'practice confirm', {
         'id': widget.sessionId,
         'expectedVersion': s['version'],
-        'at': isoInstant(DateTime.now()),
+        if (!_saved) 'at': isoInstant(DateTime.now()),
         if (after.isNotEmpty) 'after': after,
         if (notes.text.trim().isNotEmpty) 'notes': notes.text.trim(),
       });
@@ -1277,6 +1338,10 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             ),
           const SizedBox(height: 16),
           if (done) ...[
+            if (_saved) ...[
+              Muted(S.of(context).savedByItself, align: TextAlign.center),
+              const SizedBox(height: 12),
+            ],
             _RatingInputs(
               ratings: practice == null
                   ? const []
@@ -1287,6 +1352,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             const SizedBox(height: 8),
             TextField(
               controller: notes,
+              onChanged: (_) => setState(() {}),
               maxLines: 2,
               decoration: InputDecoration(
                 labelText: S.of(context).notesOptional,
@@ -1296,7 +1362,13 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
             const SizedBox(height: 12),
             FilledButton(
               onPressed: busy ? null : _confirm,
-              child: Text(S.of(context).saveTime(mmss(elapsed))),
+              child: Text(
+                !_saved
+                    ? S.of(context).saveTime(mmss(elapsed))
+                    : after.isEmpty && notes.text.trim().isEmpty
+                    ? S.of(context).close
+                    : S.of(context).save,
+              ),
             ),
           ] else ...[
             FilledButton.icon(

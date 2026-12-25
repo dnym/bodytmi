@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'linked_audio.dart';
 import 'meditation_audio.dart';
+import 'practice.dart' show openPractices;
 import 'profile.dart';
 import 'quick_entry.dart' show entryId;
 import 'widgets.dart';
@@ -246,6 +247,13 @@ final class _FallAsleepCardState extends State<FallAsleepCard> {
             ),
           ),
           Muted(s.audioLinkedNote),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => openPractices(context),
+              child: Text(s.deepRestInPractices),
+            ),
+          ),
           for (final p in widget.plays.reversed.take(3))
             Row(
               children: [

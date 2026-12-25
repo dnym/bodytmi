@@ -1548,7 +1548,6 @@ abstract class S {
   String get startOnce;
   String removePresetTitle(String duration);
   String get removePresetHint;
-  String get soundSettings;
   String get settleIn;
   String get settleInNote;
   String get off;
@@ -1958,6 +1957,22 @@ abstract class S {
   String audioPlayedAt(String title, String when);
 
   String audioThatNight(String title);
+
+  // Deep rest.
+  String get deepRest;
+  String get deepRestNote;
+  String get addDeepRest;
+  String get deepRestInPractices;
+  String get sessionSettings;
+  String get askCalmSleepy;
+  String get never;
+  String get ratingAfter;
+  String get ratingBeforeAfter;
+  String get ratingCalm;
+  String get ratingSleepy;
+  String get saveWhenDone;
+  String get saveWhenDoneNote;
+  String get savedByItself;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

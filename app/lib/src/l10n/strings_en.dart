@@ -826,6 +826,7 @@ final class StringsEn extends S {
   String practiceKind(String id) => switch (id) {
     'breathing' => 'breathing',
     'meditation' => 'meditation',
+    'deep-rest' => 'deep rest',
     'practice' => 'practice',
     _ => id.replaceAll('-', ' '),
   };
@@ -2136,7 +2137,6 @@ final class StringsEn extends S {
   String get startOnce => 'Start once';
   String removePresetTitle(String duration) => 'Remove the $duration button?';
   String get removePresetHint => 'Long-press a duration to remove it.';
-  String get soundSettings => 'Bells and settling in';
   String get settleIn => 'Settle in';
   String get settleInNote =>
       'Quiet time before the timer starts, to get comfortable.';
@@ -3099,4 +3099,35 @@ final class StringsEn extends S {
 
   @override
   String audioThatNight(String title) => 'Audio at bedtime: $title';
+
+  @override
+  String get deepRest => 'Deep rest';
+  @override
+  String get deepRestNote =>
+      'NSDR, yoga nidra: rest lying down while awake, with a recording or for a set time. Something to try; it does not replace sleep and is not counted as sleep.';
+  @override
+  String get addDeepRest => 'Add deep rest';
+  @override
+  String get deepRestInPractices => 'Resting while awake? Deep rest';
+  @override
+  String get sessionSettings => 'Bells, ratings and saving';
+  @override
+  String get askCalmSleepy => 'Ask how calm and sleepy you are';
+  @override
+  String get never => 'Never';
+  @override
+  String get ratingAfter => 'After';
+  @override
+  String get ratingBeforeAfter => 'Before and after';
+  @override
+  String get ratingCalm => 'Calm';
+  @override
+  String get ratingSleepy => 'Sleepy';
+  @override
+  String get saveWhenDone => 'Save by itself';
+  @override
+  String get saveWhenDoneNote =>
+      'When the time is up or the recording ends. Ending early still asks.';
+  @override
+  String get savedByItself => 'Saved. Ratings are optional.';
 }

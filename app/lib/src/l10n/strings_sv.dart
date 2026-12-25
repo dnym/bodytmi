@@ -837,6 +837,7 @@ final class StringsSv extends S {
   String practiceKind(String id) => switch (id) {
     'breathing' => 'andning',
     'meditation' => 'meditation',
+    'deep-rest' => 'djup vila',
     'practice' => 'övning',
     _ => id.replaceAll('-', ' '),
   };
@@ -2220,7 +2221,6 @@ final class StringsSv extends S {
   String get startOnce => 'Starta en gång';
   String removePresetTitle(String duration) => 'Ta bort knappen $duration?';
   String get removePresetHint => 'Håll in en längd för att ta bort den.';
-  String get soundSettings => 'Klockor och att komma till ro';
   String get settleIn => 'Kom till ro';
   String get settleInNote =>
       'Tyst tid innan timern börjar, för att hitta en bekväm ställning.';
@@ -3192,4 +3192,35 @@ final class StringsSv extends S {
 
   @override
   String audioThatNight(String title) => 'Ljud vid läggdags: $title';
+
+  @override
+  String get deepRest => 'Djup vila';
+  @override
+  String get deepRestNote =>
+      'NSDR, yoga nidra: vila liggande men vaken, med en inspelning eller en bestämd tid. Något att prova; det ersätter inte sömn och räknas inte som sömn.';
+  @override
+  String get addDeepRest => 'Lägg till djup vila';
+  @override
+  String get deepRestInPractices => 'Vila vaken? Djup vila';
+  @override
+  String get sessionSettings => 'Klockor, skattningar och sparande';
+  @override
+  String get askCalmSleepy => 'Fråga hur lugn och sömnig du är';
+  @override
+  String get never => 'Aldrig';
+  @override
+  String get ratingAfter => 'Efteråt';
+  @override
+  String get ratingBeforeAfter => 'Före och efter';
+  @override
+  String get ratingCalm => 'Lugn';
+  @override
+  String get ratingSleepy => 'Sömnig';
+  @override
+  String get saveWhenDone => 'Spara av sig själv';
+  @override
+  String get saveWhenDoneNote =>
+      'När tiden är ute eller inspelningen är slut. Avslutar du tidigare får du frågan.';
+  @override
+  String get savedByItself => 'Sparat. Skattningar är frivilliga.';
 }

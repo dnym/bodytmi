@@ -368,6 +368,49 @@ void practiceTests() {
       final plan = (s['clock']! as Map)['plan'] as Map;
       equal(plan['openEnded'], true);
       equal(plan['effortMilliseconds'], null);
+      await ok('practice abandon', {
+        'id': 'm3',
+        'expectedVersion': s['version'],
+        'confirm': true,
+      });
+
+      // Deep rest: saved by itself at the planned time, rated afterwards.
+      await ok('practice define', {
+        'practice': {
+          'id': 'deep-rest',
+          'name': 'Deep rest',
+          'saveWhenDone': true,
+          'ratings': [
+            {
+              'id': 'calm',
+              'label': 'Calm',
+              'minimum': 0,
+              'maximum': 10,
+              'when': 'after',
+            },
+          ],
+        },
+        'expectedRevision': 0,
+      });
+      s = await ok('practice start', {
+        'id': 'd1',
+        'practiceId': 'deep-rest',
+        'at': '2026-12-09T13:00:00+01:00',
+        'durationSeconds': 1,
+      });
+      const done = {'id': 'd1', 'at': '2026-12-09T13:00:05+01:00'};
+      equal((await ok('practice save-if-done', done))['status'], 'active');
+      await ok('practice run', {'id': 'd1'});
+      s = await ok('practice save-if-done', done);
+      equal(s['status'], 'confirmed');
+      equal((s['actual']! as Map)['milliseconds'], 1000);
+      equal((await ok('practice save-if-done', done))['version'], s['version']);
+      s = await ok('practice rate', {
+        'id': 'd1',
+        'expectedVersion': s['version'],
+        'after': {'calm': 7},
+      });
+      equal((s['after']! as Map)['calm'], 7);
       // The profile still validates as a whole.
       await ok('archive export', {'destination': '${dir.path}/export.json'});
       final validated = await invoke([

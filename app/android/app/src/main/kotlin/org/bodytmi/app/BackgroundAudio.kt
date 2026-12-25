@@ -288,6 +288,15 @@ class BackgroundAudio : Service() {
                     emptyMap()
                 }
         }
+        // Kept if the phone closes the app before it is opened again; only
+        // the session and how far it got, no title.
+        last?.takeIf { it["tag"] != SLEEP_TAG }?.let {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                .putString("tag", it["tag"] as String)
+                .putString("state", how)
+                .putInt("position", it["positionMilliseconds"] as Int)
+                .apply()
+        }
         release()
         request = null
         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -402,6 +411,7 @@ class BackgroundAudio : Service() {
         private const val PAUSE = "org.bodytmi.app.audio.PAUSE"
         private const val STOP = "org.bodytmi.app.audio.STOP"
         private const val CHANNEL = "audio"
+        private const val PREFS = "background-audio"
         private const val NOTIFICATION = 7001
         private const val FADE = 30_000L
         private const val IDLE = 10 * 60_000L
@@ -417,6 +427,7 @@ class BackgroundAudio : Service() {
             waiting?.answer?.invoke(false)
             waiting = request
             last = null
+            context.getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply()
             try {
                 context.startForegroundService(
                     Intent(context, BackgroundAudio::class.java),
@@ -427,7 +438,7 @@ class BackgroundAudio : Service() {
             }
         }
 
-        fun status(): Map<String, Any?>? {
+        fun status(context: Context): Map<String, Any?>? {
             waiting?.let {
                 return mapOf(
                     "tag" to it.tag,
@@ -438,7 +449,19 @@ class BackgroundAudio : Service() {
                     "remainingMilliseconds" to it.stopAfter,
                 )
             }
-            return current?.describe() ?: last
+            return current?.describe() ?: last ?: stored(context)
+        }
+
+        private fun stored(context: Context): Map<String, Any?>? {
+            val p = context.getSharedPreferences(PREFS, MODE_PRIVATE)
+            val tag = p.getString("tag", null) ?: return null
+            return mapOf(
+                "tag" to tag,
+                "title" to "",
+                "state" to p.getString("state", "stopped"),
+                "positionMilliseconds" to p.getInt("position", 0),
+                "remainingMilliseconds" to null,
+            )
         }
 
         private fun of(tag: String?) =

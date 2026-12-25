@@ -209,7 +209,7 @@ void main() {
       ]);
 
       // Bells: no settling in, so the start bell rings at once.
-      await tester.tap(find.byTooltip('Bells and settling in'));
+      await tester.tap(find.byTooltip('Bells, ratings and saving'));
       await waitFor(
         tester,
         find.text('Quiet time before the timer starts, to get comfortable.'),

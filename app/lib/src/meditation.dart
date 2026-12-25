@@ -17,6 +17,36 @@ Map<String, Object?> defaultMeditation(S s) => {
   },
 };
 
+/// The deep rest practice's ID.
+const deepRestId = 'deep-rest';
+
+/// Deep rest as first set up: 10, 20 and 30 minutes, no bells (you may be
+/// nearly asleep), and a session that ran its time saves itself.
+Map<String, Object?> defaultDeepRest(S s) => {
+  'id': deepRestId,
+  'name': s.deepRest,
+  'kind': deepRestId,
+  'presets': [600, 1200, 1800],
+  'saveWhenDone': true,
+  'ratings': _restRatings('after'),
+};
+
+/// Practices shown as a timer-or-recording card.
+const _timerPractices = {meditationId, deepRestId};
+
+const _restRatingIds = {'calm', 'sleepy'};
+List<Map<String, Object?>> _restRatings(String when) => [
+  for (final (id, label) in const [('calm', 'Calm'), ('sleepy', 'Sleepy')])
+    {'id': id, 'label': label, 'minimum': 0, 'maximum': 10, 'when': when},
+];
+
+/// The label of a rating; the app's own ones are stored in English.
+String _ratingLabel(S s, Map<String, Object?> r) => switch (r['id']) {
+  'calm' when r['label'] == 'Calm' => s.ratingCalm,
+  'sleepy' when r['label'] == 'Sleepy' => s.ratingSleepy,
+  _ => '${r['label'] ?? r['id']}',
+};
+
 /// `5 min`, or `2:30` for a duration that is not whole minutes.
 String presetLabel(int seconds) => seconds % 60 == 0
     ? '${seconds ~/ 60} min'
@@ -47,8 +77,8 @@ String bellSummary(S s, Map<String, Object?> practice) {
   return settle == null ? text : '$text · ${s.summarySettle(settle)}';
 }
 
-/// Publishes [practice] as the next revision of the meditation practice.
-Future<bool> _publishMeditation(
+/// Publishes [practice] as its next revision.
+Future<bool> _publishTimerPractice(
   BuildContext context,
   Map<String, Object?> practice,
   int expectedRevision,
@@ -66,24 +96,29 @@ Future<bool> _publishMeditation(
   }
 }
 
-/// Offers meditation when it is not set up yet.
-final class _AddMeditationCard extends StatelessWidget {
-  const _AddMeditationCard();
+/// Offers meditation or deep rest when it is not set up yet.
+final class _AddTimerPracticeCard extends StatelessWidget {
+  const _AddTimerPracticeCard(this.id);
+  final String id;
 
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final rest = id == deepRestId;
     return SectionCard(
-      title: s.meditation,
+      title: rest ? s.deepRest : s.meditation,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Muted(s.meditationNote),
+          Muted(rest ? s.deepRestNote : s.meditationNote),
           const SizedBox(height: 8),
           OutlinedButton(
-            onPressed: () =>
-                _publishMeditation(context, defaultMeditation(s), 0),
-            child: Text(s.addMeditation),
+            onPressed: () => _publishTimerPractice(
+              context,
+              rest ? defaultDeepRest(s) : defaultMeditation(s),
+              0,
+            ),
+            child: Text(rest ? s.addDeepRest : s.addMeditation),
           ),
         ],
       ),
@@ -91,12 +126,13 @@ final class _AddMeditationCard extends StatelessWidget {
   }
 }
 
-/// Meditation: one-tap timer durations with bells, and your own guided
+/// Meditation or deep rest: one-tap timer durations with bells, and your own
+/// guided
 /// recordings, each a wide button with its length. Durations and tracks
 /// are part of the practice, so changing them publishes a new revision
 /// (earlier sessions keep theirs).
-final class _MeditationCard extends StatelessWidget {
-  const _MeditationCard({required this.revision});
+final class _TimerPracticeCard extends StatelessWidget {
+  const _TimerPracticeCard({super.key, required this.revision});
   final Map<String, Object?> revision;
 
   Map<String, Object?> get practice =>
@@ -115,7 +151,7 @@ final class _MeditationCard extends StatelessWidget {
   Future<void> _change(
     BuildContext context,
     Map<String, Object?> Function(Map<String, Object?>) edit,
-  ) => _publishMeditation(context, edit({...practice}), number);
+  ) => _publishTimerPractice(context, edit({...practice}), number);
 
   @override
   Widget build(BuildContext context) {
@@ -123,12 +159,12 @@ final class _MeditationCard extends StatelessWidget {
     final theme = Theme.of(context);
     final heading = theme.textTheme.titleSmall;
     return SectionCard(
-      title: s.meditation,
+      title: _practiceName(s, practice),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
-            tooltip: s.soundSettings,
+            tooltip: s.sessionSettings,
             icon: const Icon(Icons.more_horiz),
             onPressed: () => _settings(context),
           ),
@@ -138,6 +174,10 @@ final class _MeditationCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (practice['id'] == deepRestId) ...[
+            Muted(s.deepRestNote),
+            const SizedBox(height: 12),
+          ],
           Text(s.meditationTimer, style: heading),
           const SizedBox(height: 8),
           Wrap(
@@ -399,6 +439,14 @@ final class _BellSheetState extends State<_BellSheet> {
       ((sounds['interval'] as Map?)?['sound'] as Map<String, Object?>?) ??
       const {'builtIn': 'bell'};
 
+  late bool saveWhenDone = widget.practice['saveWhenDone'] == true;
+
+  /// When calm and sleepiness are asked: null, after or both.
+  late String? asks = [
+    for (final r in (widget.practice['ratings'] as List?) ?? const [])
+      if (_restRatingIds.contains((r as Map)['id'])) '${r['when']}',
+  ].firstOrNull;
+
   Future<void> _preview(Map<String, Object?>? sound) async {
     final file = await soundFile(sound);
     if (file != null) await meditationAudio.play('preview', file);
@@ -477,6 +525,13 @@ final class _BellSheetState extends State<_BellSheet> {
     };
     final p = {...widget.practice, 'sounds': next};
     if (next.isEmpty) p.remove('sounds');
+    final ratings = [
+      for (final r in (p['ratings'] as List?) ?? const [])
+        if (!_restRatingIds.contains((r as Map)['id'])) r,
+      if (asks case final String moment) ..._restRatings(moment),
+    ];
+    ratings.isEmpty ? p.remove('ratings') : p['ratings'] = ratings;
+    saveWhenDone ? p['saveWhenDone'] = true : p.remove('saveWhenDone');
     if (settle == null) {
       p.remove('preparationSeconds');
     } else {
@@ -495,7 +550,7 @@ final class _BellSheetState extends State<_BellSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              s.soundSettings,
+              s.sessionSettings,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
@@ -549,6 +604,36 @@ final class _BellSheetState extends State<_BellSheet> {
             ),
             const SizedBox(height: 12),
             Muted(s.bellsOnlyTimer),
+            const SizedBox(height: 12),
+            Text(
+              s.askCalmSleepy,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final (v, label) in [
+                  (null, s.never),
+                  ('after', s.ratingAfter),
+                  ('both', s.ratingBeforeAfter),
+                ])
+                  ChoiceChip(
+                    key: ValueKey('ask-${v ?? 'never'}'),
+                    label: Text(label),
+                    selected: asks == v,
+                    onSelected: (_) => setState(() => asks = v),
+                  ),
+              ],
+            ),
+            SwitchListTile(
+              key: const ValueKey('save-when-done'),
+              contentPadding: EdgeInsets.zero,
+              title: Text(s.saveWhenDone),
+              subtitle: Text(s.saveWhenDoneNote),
+              value: saveWhenDone,
+              onChanged: (v) => setState(() => saveWhenDone = v),
+            ),
             const SizedBox(height: 12),
             FilledButton(
               key: const ValueKey('save-bells'),

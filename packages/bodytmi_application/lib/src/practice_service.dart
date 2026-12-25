@@ -249,6 +249,45 @@ final class PracticeService {
     return next;
   });
 
+  /// Saves the session when its practice says so (`saveWhenDone`) and its
+  /// clock reached the planned time; otherwise leaves it as it is.
+  Future<PracticeSession> saveIfDone(String id, String at) =>
+      repository.transaction(() async {
+        final s = await session(id);
+        if (s.status != 'active') return s;
+        final p = await revision(s.practiceId, s.practiceRevision);
+        final clock = await TimingService(repository).show(s.clockId!);
+        if (!p.practice.saveWhenDone ||
+            clock.status != 'awaitingConfirmation' ||
+            clock.termination != 'target')
+          return s;
+        return confirm(id, s.version, at);
+      });
+
+  /// Sets the after-ratings and notes of a saved session; one left out
+  /// keeps its value.
+  Future<PracticeSession> rate(
+    String id,
+    int expectedVersion, {
+    Object? after,
+    String? notes,
+  }) => repository.transaction(() async {
+    final s = await session(id);
+    if (s.status != 'confirmed') invalid('Only a saved session is rated.');
+    if (s.version != expectedVersion)
+      throw const BodyTmiException('conflict', 'Practice session changed.');
+    final p = await revision(s.practiceId, s.practiceRevision);
+    final ratings = p.practice.checkRatings(after, 'after');
+    final next = PracticeSession.fromJson({
+      ...s.toJson(),
+      'version': s.version + 1,
+      if (ratings.isNotEmpty) 'after': ratings,
+      'notes': ?notes,
+    });
+    await _save(next);
+    return next;
+  });
+
   /// Discards the clock and marks the session abandoned.
   Future<PracticeSession> abandon(String id, int expectedVersion) =>
       repository.transaction(() async {

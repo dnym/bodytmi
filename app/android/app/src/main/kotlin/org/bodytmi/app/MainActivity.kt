@@ -149,7 +149,7 @@ class MainActivity : FlutterFragmentActivity() {
                         },
                     )
                 }
-                "longStatus" -> result.success(BackgroundAudio.status())
+                "longStatus" -> result.success(BackgroundAudio.status(this))
                 "pauseLong" -> {
                     BackgroundAudio.pause(call.argument<String>("tag"))
                     result.success(null)
