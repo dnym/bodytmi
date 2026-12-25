@@ -202,6 +202,7 @@ final class TimelineEvent {
     this.meta, {
     this.planned = false,
     this.previousEvening = false,
+    this.afterMidnight = false,
     this.onOpen,
   });
   final String time; // HH:MM
@@ -211,6 +212,9 @@ final class TimelineEvent {
 
   /// Belongs to the previous evening (sleep onset): listed first.
   final bool previousEvening;
+
+  /// Late this evening, past midnight: listed last.
+  final bool afterMidnight;
 
   /// Opens the area this row belongs to, when it has one.
   final VoidCallback? onOpen;
@@ -518,6 +522,7 @@ final class _TodayScreenState extends State<TodayScreen> {
             name,
             s.routineLower,
             planned: true,
+            afterMidnight: at(r, ['due', 'dayOffset']) == 1,
             onOpen: open,
           ),
         );
@@ -531,6 +536,9 @@ final class _TodayScreenState extends State<TodayScreen> {
       if (a.previousEvening != b.previousEvening) {
         return a.previousEvening ? -1 : 1;
       }
+      if (a.afterMidnight != b.afterMidnight) {
+        return a.afterMidnight ? 1 : -1;
+      }
       return a.time.compareTo(b.time);
     });
     final now =
@@ -539,7 +547,9 @@ final class _TodayScreenState extends State<TodayScreen> {
     final rows = <Widget>[];
     var nowShown = false;
     for (final e in events) {
-      if (!nowShown && !e.previousEvening && e.time.compareTo(now) > 0) {
+      if (!nowShown &&
+          !e.previousEvening &&
+          (e.afterMidnight || e.time.compareTo(now) > 0)) {
         rows.add(_NowMarker(now));
         nowShown = true;
       }

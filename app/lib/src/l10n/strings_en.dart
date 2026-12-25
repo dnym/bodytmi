@@ -980,8 +980,6 @@ final class StringsEn extends S {
   String get activity => 'Activity';
   String get practiceId => 'Practice id';
   String get activityCategory => 'Activity category';
-  String get relativeToWaking => 'Relative to waking up';
-  String get minutesAfterWaking => 'Minutes after waking';
   String get dueAt => 'Due at';
   String get writeQuestion => 'Write the question and what you will change.';
   String get chooseMeasureToCompare =>
@@ -3061,10 +3059,6 @@ final class StringsEn extends S {
   String everyInterval(int count, String unit) => unit == 'week'
       ? plural(count, 'Every week', 'Every $count weeks')
       : plural(count, 'Every month', 'Every $count months');
-  @override
-  String afterWaking(int minutes) => minutes < 0
-      ? '${-minutes} min before waking'
-      : '$minutes min after waking';
 
   @override
   String get stop => 'Stop';
@@ -3240,4 +3234,42 @@ final class StringsEn extends S {
   String timesRounds(int count) => '× $count';
   @override
   String forLength(String length) => 'for $length';
+
+  @override
+  String get remindMeOfThis => 'Remind me';
+  @override
+  String get atAClockTime => 'At a time';
+  @override
+  String get beforeAnchor => 'Before';
+  @override
+  String get afterAnchor => 'After';
+  @override
+  String anchorName(String anchor) => switch (anchor) {
+    'wake' => 'Waking',
+    'bedtime' => 'Bedtime',
+    'sunrise' => 'Sunrise',
+    _ => 'Sunset',
+  };
+  @override
+  String relativeTime(String anchor, int minutes) {
+    final name = anchorName(anchor).toLowerCase();
+    if (minutes == 0) return 'At $name';
+    return '${_span(minutes.abs())} ${minutes < 0 ? 'before' : 'after'} $name';
+  }
+
+  static String _span(int minutes) =>
+      minutes % 60 == 0 ? '${minutes ~/ 60} h' : '$minutes min';
+  @override
+  String anchorSource(String clock, String anchor, String time, String basis) =>
+      'Today $clock. ${anchorName(anchor)} is $time, ${switch (basis) {
+        'actual' => 'as logged',
+        'planned' => 'from your sleep schedule',
+        'usual' => 'your usual time the last four weeks',
+        _ => 'at your location; it moves with the seasons',
+      }}.';
+  @override
+  String anchorMissing(String anchor) => switch (anchor) {
+    'wake' || 'bedtime' => 'No time known yet, so there is no reminder. Set a sleep schedule under Sleep, or log five nights.',
+    _ => 'No time today. Set your location under About you; far north the sun may not rise or set.',
+  };
 }

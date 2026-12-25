@@ -131,6 +131,18 @@ final class MeasureItem {
   }
 }
 
+/// What a routine's time can follow, in the order offered. The times come
+/// from `routine anchors`: logged, planned or usual sleep, and the sun.
+const scheduleAnchors = ['wake', 'bedtime', 'sunrise', 'sunset'];
+
+/// Offsets offered with one tap, in minutes after the anchor.
+const _suggestedOffsets = {
+  'wake': [0, 30, 60],
+  'bedtime': [-90, -60, -30],
+  'sunrise': [0, 30, 60],
+  'sunset': [-60, -30, 0],
+};
+
 /// The days and time of a routine while they are edited.
 final class ScheduleDraft {
   ScheduleDraft({Set<int>? days, int hour = 8}) {
@@ -158,9 +170,11 @@ final class ScheduleDraft {
         int.parse(clock.substring(0, 2)),
         int.parse(clock.substring(3)),
       );
-    } else if (relative?['anchor'] == 'wake') {
-      d.when = 'wake';
-      d.offset.text = '${relative!['offsetMinutes'] ?? 0}';
+    } else if (scheduleAnchors.contains(relative?['anchor'])) {
+      d.relativeTo(
+        '${relative!['anchor']}',
+        (relative['offsetMinutes'] as int?) ?? 0,
+      );
     } else {
       // Any time, or an anchor the app does not edit: kept as it is.
       d.when = 'kept';
@@ -173,9 +187,26 @@ final class ScheduleDraft {
   String repeat = 'days';
   final days = <int>{};
   final count = TextEditingController(text: '4');
+
+  /// `clock`, one of [scheduleAnchors], or `kept`.
   String when = 'clock';
+
+  /// Sets the time to [minutes] after [anchor] (before it when negative).
+  void relativeTo(String anchor, int minutes) {
+    when = anchor;
+    before = minutes < 0;
+    offset.text = '${minutes.abs()}';
+  }
+
+  /// Minutes after the anchor; null when what is typed is no number.
+  int? get offsetMinutes {
+    final n = int.tryParse(offset.text.trim());
+    return n == null || n < 0 || n > 720 ? null : (before ? -n : n);
+  }
+
   late DateTime time;
   final offset = TextEditingController(text: '30');
+  bool before = false;
   Map<String, Object?>? _relative;
   Object? _window;
 
@@ -195,8 +226,9 @@ final class ScheduleDraft {
     if (repeat == 'days' && days.isEmpty) {
       return (schedule: null, problem: s.chooseADay);
     }
-    final minutes = int.tryParse(offset.text.trim());
-    if (when == 'wake' && (minutes == null || minutes.abs() > 720)) {
+    final minutes = offsetMinutes;
+    final anchored = scheduleAnchors.contains(when);
+    if (anchored && minutes == null) {
       return (schedule: null, problem: s.minutesWholeNumber);
     }
     String two(int v) => v.toString().padLeft(2, '0');
@@ -206,8 +238,7 @@ final class ScheduleDraft {
           'weekdays': days.toList()..sort(),
         if (repeat != 'days') 'every': {'count': n, 'unit': repeat},
         if (when == 'clock') 'at': '${two(time.hour)}:${two(time.minute)}',
-        if (when == 'wake')
-          'relative': {'anchor': 'wake', 'offsetMinutes': minutes},
+        if (anchored) 'relative': {'anchor': when, 'offsetMinutes': minutes},
         if (when == 'kept') 'relative': ?_relative,
         'windowMinutes': ?_window,
       },
@@ -238,20 +269,145 @@ String scheduleText(S s, Map<String, Object?> schedule) {
     else
       names,
     if (schedule['at'] != null) '${schedule['at']}',
-    if (relative?['anchor'] == 'wake')
-      s.afterWaking((relative!['offsetMinutes'] as int?) ?? 0),
+    if (scheduleAnchors.contains(relative?['anchor']))
+      s.relativeTime(
+        '${relative!['anchor']}',
+        (relative['offsetMinutes'] as int?) ?? 0,
+      ),
   ].join(' · ');
 }
 
 /// Edits a [ScheduleDraft]: which days or how often, and when.
-final class ScheduleFields extends StatelessWidget {
+final class ScheduleFields extends StatefulWidget {
   const ScheduleFields({
     super.key,
     required this.draft,
     required this.onChanged,
+    required this.date,
   });
   final ScheduleDraft draft;
   final VoidCallback onChanged;
+
+  /// The day whose sleep and sun times are shown.
+  final DateTime date;
+
+  @override
+  State<ScheduleFields> createState() => _ScheduleFieldsState();
+}
+
+final class _ScheduleFieldsState extends State<ScheduleFields> {
+  Map<String, Map<String, Object?>>? anchors;
+  bool _asked = false;
+
+  ScheduleDraft get draft => widget.draft;
+  VoidCallback get onChanged => widget.onChanged;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final r = await ProfileScope.of(context).call<Map<String, Object?>>(
+        'routine anchors',
+        {'date': isoDate(widget.date)},
+      );
+      if (!mounted) return;
+      setState(
+        () => anchors = {
+          for (final a in r['anchors']! as List)
+            '${(a as Map)['anchor']}': a.cast<String, Object?>(),
+        },
+      );
+    } on BodyTmiException {
+      // No suggestions; a clock time can still be set.
+    }
+  }
+
+  /// That day's time [minutes] after [anchor], or null when unknown.
+  String? _clock(String anchor, int minutes) {
+    final clock = anchors?[anchor]?['clock'] as String?;
+    if (clock == null) return null;
+    final m =
+        (int.parse(clock.substring(0, 2)) * 60 +
+            int.parse(clock.substring(3)) +
+            minutes) %
+        1440;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(m ~/ 60)}:${two(m % 60)}';
+  }
+
+  List<Widget> _anchorFields(S s) {
+    final when = draft.when;
+    final minutes = draft.offsetMinutes;
+    final clock = minutes == null ? null : _clock(when, minutes);
+    return [
+      Wrap(
+        spacing: 6,
+        children: [
+          for (final m in _suggestedOffsets[when]!)
+            ChoiceChip(
+              key: ValueKey('offset-$m'),
+              label: Text(
+                [s.relativeTime(when, m), ?_clock(when, m)].join(' · '),
+              ),
+              selected: minutes == m,
+              onSelected: (_) {
+                draft.relativeTo(when, m);
+                onChanged();
+              },
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Row(
+        children: [
+          Expanded(
+            child: TextField(
+              key: const ValueKey('anchor-minutes'),
+              controller: draft.offset,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => onChanged(),
+              decoration: InputDecoration(
+                labelText: s.minutesLabel,
+                suffixText: 'min',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SegmentedButton<bool>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(value: true, label: Text(s.beforeAnchor)),
+              ButtonSegment(value: false, label: Text(s.afterAnchor)),
+            ],
+            selected: {draft.before},
+            onSelectionChanged: (v) {
+              draft.before = v.single;
+              onChanged();
+            },
+          ),
+        ],
+      ),
+      const SizedBox(height: 6),
+      if (anchors != null)
+        Muted(
+          clock == null
+              ? s.anchorMissing(when)
+              : s.anchorSource(
+                  clock,
+                  when,
+                  '${anchors![when]!['clock']}',
+                  '${anchors![when]!['basis']}',
+                ),
+        ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -310,25 +466,33 @@ final class ScheduleFields extends StatelessWidget {
           ],
         ),
         if (interval) Muted(s.intervalDayHelp),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.relativeToWaking),
-          value: draft.when == 'wake',
-          onChanged: (v) {
-            draft.when = v ? 'wake' : 'clock';
-            onChanged();
-          },
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 6,
+          children: [
+            for (final w in ['clock', ...scheduleAnchors])
+              ChoiceChip(
+                key: ValueKey('when-$w'),
+                label: Text(
+                  w == 'clock'
+                      ? s.atAClockTime
+                      : [s.anchorName(w), ?_clock(w, 0)].join(' '),
+                ),
+                selected: draft.when == w,
+                onSelected: (_) {
+                  if (w == 'clock') {
+                    draft.when = w;
+                  } else if (draft.when != w) {
+                    draft.relativeTo(w, _suggestedOffsets[w]![1]);
+                  }
+                  onChanged();
+                },
+              ),
+          ],
         ),
-        if (draft.when == 'wake')
-          TextField(
-            key: const ValueKey('after-waking'),
-            controller: draft.offset,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: s.minutesAfterWaking,
-              suffixText: 'min',
-            ),
-          )
+        const SizedBox(height: 6),
+        if (scheduleAnchors.contains(draft.when))
+          ..._anchorFields(s)
         else if (draft.when == 'clock')
           TimeRow(
             label: s.dueAt,
@@ -346,9 +510,17 @@ final class ScheduleFields extends StatelessWidget {
 /// Sets, changes or ends the reminder of [item], or changes the days and
 /// time of any [routine].
 final class ReminderSheet extends StatefulWidget {
-  const ReminderSheet({super.key, this.item, this.routine, required this.now})
-    : assert(item != null || routine != null);
+  const ReminderSheet({
+    super.key,
+    this.item,
+    this.practice,
+    this.routine,
+    required this.now,
+  }) : assert(item != null || practice != null || routine != null);
   final MeasureItem? item;
+
+  /// A practice to be reminded of, as its ID and shown name.
+  final (String, String)? practice;
 
   /// The routine behind the reminder; an ended one starts again.
   final Map<String, Object?>? routine;
@@ -359,12 +531,22 @@ final class ReminderSheet extends StatefulWidget {
 }
 
 final class _ReminderSheetState extends State<ReminderSheet> {
-  late final draft = widget.routine == null
+  late final draft = widget.routine == null && widget.item == null
+      ? _practiceDraft(widget.practice!.$1)
+      : widget.routine == null
       // Weight is best taken daily; the rest on Sundays.
       ? ScheduleDraft(
           days: widget.item!.measure == 'body-mass' ? null : const {7},
         )
       : ScheduleDraft.of(widget.routine!['schedule']! as Map<String, Object?>);
+
+  /// Deep rest is suggested an hour before bed; anything else at a time.
+  static ScheduleDraft _practiceDraft(String id) {
+    final d = ScheduleDraft();
+    if (id == 'deep-rest') d.relativeTo('bedtime', -60);
+    return d;
+  }
+
   String? problem;
   bool busy = false;
   bool? notifying;
@@ -407,9 +589,13 @@ final class _ReminderSheetState extends State<ReminderSheet> {
       await profile.write<Object?>('routine save', {
         'routine': <String, Object?>{
           if (before == null) ...{
-            'id': 'routine-${stamp(DateTime.now())}-${widget.item!.measure}',
-            'name': widget.item!.reminderName(s),
-            'action': widget.item!.action,
+            'id':
+                'routine-${stamp(DateTime.now())}-'
+                '${widget.item?.measure ?? widget.practice!.$1}',
+            'name': widget.item?.reminderName(s) ?? widget.practice!.$2,
+            'action':
+                widget.item?.action ??
+                {'kind': 'practice', 'practiceId': widget.practice!.$1},
           } else
             for (final e in before.entries)
               if (e.key != 'version' && e.key != 'until') e.key: e.value,
@@ -442,7 +628,10 @@ final class _ReminderSheetState extends State<ReminderSheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return EntrySheet(
-      title: widget.item?.name ?? '${widget.routine!['name']}',
+      title:
+          widget.item?.name ??
+          widget.practice?.$2 ??
+          '${widget.routine!['name']}',
       action: s.save,
       onAction: busy ? null : _save,
       children: [
@@ -450,11 +639,15 @@ final class _ReminderSheetState extends State<ReminderSheet> {
           Muted(s.remindMeToMeasure),
           const SizedBox(height: 8),
         ],
-        ScheduleFields(draft: draft, onChanged: () => setState(() {})),
+        ScheduleFields(
+          draft: draft,
+          date: widget.now,
+          onChanged: () => setState(() {}),
+        ),
         if (widget.item != null)
           Muted(draft.staysDue ? s.staysDueNote : s.lapsesNote),
         if (notifying == false) const ReminderSwitch(),
-        if (_active && widget.item != null)
+        if (_active && (widget.item != null || widget.practice != null))
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(

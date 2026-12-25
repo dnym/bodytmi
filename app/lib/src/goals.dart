@@ -997,7 +997,7 @@ final class _GoalSheetState extends State<GoalSheet> {
 
 /// Adds a routine: a check, a measurement, a practice or an activity
 /// category, on chosen days or every few weeks or months, at a clock time
-/// or a number of minutes after waking.
+/// or relative to waking, bedtime, sunrise or sunset.
 final class RoutineSheet extends StatefulWidget {
   const RoutineSheet({super.key, required this.today});
   final DateTime today;
@@ -1152,7 +1152,11 @@ final class _RoutineSheetState extends State<RoutineSheet> {
             ),
           ),
         const SizedBox(height: 10),
-        ScheduleFields(draft: draft, onChanged: () => setState(() {})),
+        ScheduleFields(
+          draft: draft,
+          date: widget.today,
+          onChanged: () => setState(() {}),
+        ),
         if (problem != null) ProblemText(problem!),
       ],
     );

@@ -265,7 +265,31 @@ void stage6AcceptanceTests() {
       // A day nothing was logged: not-logged, never missed.
       today = await ok('today show', {'date': _date(30)});
       equal(routine('daily-walk')['status'], 'not-logged');
-      equal(at(routine('daylight'), ['due'])['basis'], 'unknown');
+      // Waking is not logged that day: the usual time of earlier nights.
+      equal(at(routine('daylight'), ['due'])['basis'], 'usual');
+
+      // Without a schedule, five logged nights give the usual times; a
+      // bedtime after midnight belongs to the evening before.
+      for (var n = 0; n < 5; n++) {
+        await ok('sleep record', {
+          'sleep': {
+            'id': 'usual-$n',
+            'kind': 'main',
+            'asleepAt': '${_date(60 + n)}T00:${20 + n * 5}:00+02:00',
+            'wakeAt': '${_date(60 + n)}T08:00:00+02:00',
+          },
+        });
+      }
+      final anchors = await ok('routine anchors', {'date': _date(66)});
+      jsonEqual((anchors['anchors']! as List).take(2).toList(), [
+        {'anchor': 'wake', 'clock': '08:00', 'basis': 'usual'},
+        {
+          'anchor': 'bedtime',
+          'clock': '00:30',
+          'dayOffset': 1,
+          'basis': 'usual',
+        },
+      ]);
 
       // A waist reminder every two weeks: only a waist value answers it,
       // it stays due until then, and a skip counts like a value.

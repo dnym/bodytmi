@@ -419,8 +419,7 @@ final class PlanningService {
     }
   }
 
-  /// When the routine is due: a clock time, or an anchor (actual if logged,
-  /// else planned from the sleep schedule) plus offset.
+  /// When the routine is due: a clock time, or an anchor plus offset.
   Future<Map<String, Object?>> _due(Routine r, String date) async {
     final s = r.schedule;
     final window = s['windowMinutes'];
@@ -429,6 +428,56 @@ final class PlanningService {
     if (s['relative'] == null) return {'basis': 'any-time'};
     final rel = s['relative']! as Map<String, Object?>;
     final offset = (rel['offsetMinutes'] as int?) ?? 0;
+    final anchor = await _anchor(rel, date);
+    if (anchor.minutes == null)
+      return {
+        'basis': 'unknown',
+        'anchor': rel['anchor'],
+        'reason': anchor.reason,
+      };
+    return {
+      ..._clockOf(anchor.minutes! + offset),
+      'basis': anchor.basis,
+      'anchor': rel['anchor'],
+      'anchorAt': ?anchor.at,
+      'offsetMinutes': offset,
+      'windowMinutes': ?window,
+    };
+  }
+
+  static Map<String, Object?> _clockOf(int minutes) => {
+    'clock': clockText(minutes),
+    if (minutes < 0 || minutes >= 1440) 'dayOffset': (minutes / 1440).floor(),
+  };
+
+  /// The times a routine can be set relative to, on [date], and where each
+  /// comes from: `actual` (logged), `planned` (sleep schedule), `usual`
+  /// (your logged nights) or `sun` (at the profile location).
+  Future<Map<String, Object?>> anchorTimes(String date) async {
+    checkDate(date, 'date');
+    final anchors = <Map<String, Object?>>[];
+    for (final name in const ['wake', 'bedtime', 'sunrise', 'sunset']) {
+      final a = await _anchor({'anchor': name}, date);
+      anchors.add({
+        'anchor': name,
+        if (a.minutes != null) ..._clockOf(a.minutes!),
+        'basis': a.basis,
+        'reason': ?a.reason,
+      });
+    }
+    return {
+      'policy': 'bodytmi-anchor-times/1',
+      'date': date,
+      'anchors': anchors,
+    };
+  }
+
+  /// An anchor's minutes after midnight on [date]: the logged time, else
+  /// the sleep schedule's, else the usual one of logged nights.
+  Future<({int? minutes, String basis, String? at, String? reason})> _anchor(
+    Map<String, Object?> rel,
+    String date,
+  ) async {
     ({int minutes, String basis, String? at})? anchor;
     final sleep = SleepService(repository);
     switch (rel['anchor']) {
@@ -457,7 +506,36 @@ final class PlanningService {
               basis: 'planned',
               at: null,
             );
+          else if (await sleep.usual(date) case final u?)
+            anchor = (minutes: u.wake, basis: 'usual', at: null);
         }
+      case 'sunrise' || 'sunset':
+        final rise = rel['anchor'] == 'sunrise';
+        final location = await sleep.location();
+        if (location == null) return _unknown('Set a location in the profile.');
+        final day = sunDay(
+          date,
+          location.latitude,
+          location.longitude,
+          timeZone(location.timeZone),
+        );
+        final events = [
+          for (final e
+              in ((day['thresholds']! as Map)['sun']! as Map)['events']!
+                  as List)
+            if ((e as Map)['event'] == (rise ? 'rise' : 'set'))
+              e['at']! as String,
+        ];
+        if (events.isEmpty)
+          return _unknown(
+            'The sun does not ${rise ? 'rise' : 'set'} on this date.',
+          );
+        final at = rise ? events.first : events.last;
+        anchor = (
+          minutes: clockMinutes(at.substring(11, 16), 'at'),
+          basis: 'sun',
+          at: at,
+        );
       case 'bedtime':
         final next = addDays(date, 1);
         final night = (await repository.sleepRecords(
@@ -485,6 +563,8 @@ final class PlanningService {
               basis: 'planned',
               at: null,
             );
+          } else if (await sleep.usual(date) case final u?) {
+            anchor = (minutes: u.bedtime, basis: 'usual', at: null);
           }
         }
       case 'meal':
@@ -527,22 +607,18 @@ final class PlanningService {
           );
     }
     if (anchor == null)
-      return {
-        'basis': 'unknown',
-        'anchor': rel['anchor'],
-        'reason': 'The ${rel['anchor']} time is not logged or planned.',
-      };
-    final minutes = anchor.minutes + offset;
-    return {
-      'clock': clockText(minutes),
-      if (minutes < 0 || minutes >= 1440) 'dayOffset': (minutes / 1440).floor(),
-      'basis': anchor.basis,
-      'anchor': rel['anchor'],
-      'anchorAt': ?anchor.at,
-      'offsetMinutes': offset,
-      'windowMinutes': ?window,
-    };
+      return _unknown('No ${rel['anchor']} time is logged or planned.');
+    return (
+      minutes: anchor.minutes,
+      basis: anchor.basis,
+      at: anchor.at,
+      reason: null,
+    );
   }
+
+  static ({int? minutes, String basis, String? at, String? reason}) _unknown(
+    String reason,
+  ) => (minutes: null, basis: 'unknown', at: null, reason: reason);
 
   // Trials.
 

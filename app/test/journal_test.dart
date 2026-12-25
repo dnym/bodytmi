@@ -119,6 +119,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Save').last);
       await waitFor(tester, find.text('Saved to the journal'));
       await settle();
+      // The previous save's message may still show, so wait for the entry.
+      for (var i = 0; i < 50 && (await list('pain')).isEmpty; i++) {
+        await settle();
+      }
       final pain = (await list('pain')).single;
       expect(pain['attributes'], {
         'impact': 'minor',

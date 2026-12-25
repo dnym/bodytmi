@@ -996,8 +996,6 @@ final class StringsSv extends S {
   String get activity => 'Aktivitet';
   String get practiceId => 'Övningens id';
   String get activityCategory => 'Aktivitetskategori';
-  String get relativeToWaking => 'I förhållande till uppvaknandet';
-  String get minutesAfterWaking => 'Minuter efter uppvaknandet';
   String get dueAt => 'Klockan';
   String get writeQuestion => 'Skriv frågan och vad du ska ändra.';
   String get chooseMeasureToCompare => 'Välj minst ett mått att jämföra.';
@@ -3155,11 +3153,6 @@ final class StringsSv extends S {
   }
 
   @override
-  String afterWaking(int minutes) => minutes < 0
-      ? '${-minutes} min före uppvaknandet'
-      : '$minutes min efter uppvaknandet';
-
-  @override
   String get stop => 'Stoppa';
   @override
   String get audioChannel => 'Ljuduppspelning';
@@ -3333,4 +3326,47 @@ final class StringsSv extends S {
   String timesRounds(int count) => '× $count';
   @override
   String forLength(String length) => 'i $length';
+
+  @override
+  String get remindMeOfThis => 'Påminn mig';
+  @override
+  String get atAClockTime => 'Klockslag';
+  @override
+  String get beforeAnchor => 'Före';
+  @override
+  String get afterAnchor => 'Efter';
+  @override
+  String anchorName(String anchor) => switch (anchor) {
+    'wake' => 'Uppvaknande',
+    'bedtime' => 'Läggdags',
+    'sunrise' => 'Soluppgång',
+    _ => 'Solnedgång',
+  };
+  @override
+  String relativeTime(String anchor, int minutes) {
+    final name = switch (anchor) {
+      'wake' => 'uppvaknandet',
+      'bedtime' => 'läggdags',
+      'sunrise' => 'soluppgången',
+      _ => 'solnedgången',
+    };
+    if (minutes == 0) return 'Vid $name';
+    final m = minutes.abs();
+    return '${m % 60 == 0 ? '${m ~/ 60} h' : '$m min'} '
+        '${minutes < 0 ? 'före' : 'efter'} $name';
+  }
+
+  @override
+  String anchorSource(String clock, String anchor, String time, String basis) =>
+      'I dag $clock. ${anchorName(anchor)} är $time, ${switch (basis) {
+        'actual' => 'som loggat',
+        'planned' => 'enligt ditt sömnschema',
+        'usual' => 'din vanliga tid de senaste fyra veckorna',
+        _ => 'där du bor; tiden följer årstiderna',
+      }}.';
+  @override
+  String anchorMissing(String anchor) => switch (anchor) {
+    'wake' || 'bedtime' => 'Ingen tid är känd än, så det kommer ingen påminnelse. Ange ett sömnschema under Sömn, eller logga fem nätter.',
+    _ => 'Ingen tid i dag. Ange din plats under Om dig; långt norrut kan solen utebli eller vara uppe hela dygnet.',
+  };
 }

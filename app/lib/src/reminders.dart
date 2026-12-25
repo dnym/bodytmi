@@ -256,8 +256,8 @@ final class ReminderSettings {
 
 /// Schedules a reminder for each routine due in the next [days] days that
 /// is not done yet and still ahead, at its due time from `today show` (a
-/// clock time, or relative to the logged or planned waking time), and for
-/// routines next due later than that, their next date. Measurements due at
+/// clock time, or relative to sleep or the sun), and for routines
+/// next due later than that, their next date. Measurements due at
 /// the same time share one reminder. Clears all reminders when they are
 /// off. Returns how many were scheduled within [days].
 Future<int> rescheduleReminders(
@@ -293,7 +293,7 @@ Future<int> _reschedule(
     final today = await profile.call<Map<String, Object?>>('today show', {
       'date': isoDate(date),
     });
-    final measurements = <String, List<(String, String)>>{};
+    final measurements = <DateTime, List<(String, String)>>{};
     for (final r in (today['routines'] as List?) ?? const []) {
       final row = r as Map;
       final id = '${at(row, ['routine', 'id'])}';
@@ -301,32 +301,35 @@ Future<int> _reschedule(
       if (only != null && !only.contains(id)) continue;
       final due = at(row, ['due', 'clock']);
       if (due is! String || due.length != 5) continue;
+      // A bedtime past midnight belongs to the evening before.
+      final when = _on(date, due, at(row, ['due', 'dayOffset']) as int? ?? 0);
+      if (!when.isAfter(clock)) continue;
       final name = '${at(row, ['routine', 'name']) ?? s.routine}';
       if (at(row, ['routine', 'action', 'kind']) == 'observation') {
-        (measurements[due] ??= []).add((id, name));
-      } else if (_on(date, due).isAfter(clock)) {
+        (measurements[when] ??= []).add((id, name));
+      } else {
         planned.add((
-          at: _on(date, due),
+          at: when,
           title: name,
           body: s.reminderDue(due),
           payload: null,
         ));
       }
     }
-    for (final MapEntry(key: due, value: items) in measurements.entries) {
-      if (!_on(date, due).isAfter(clock)) continue;
+    for (final MapEntry(key: time, value: items) in measurements.entries) {
       planned.add((
-        at: _on(date, due),
+        at: time,
         title: items.length == 1 ? items.single.$2 : s.dueMeasurements,
         body: items.length == 1
-            ? s.reminderDue(due)
+            ? s.reminderDue(_clockText(time))
             : items.map((i) => i.$2).join(', '),
         payload: measurementsPayload(items.map((i) => i.$1)),
       ));
     }
   }
 
-  for (var d = 0; d < days; d++) {
+  // From yesterday: its bedtime reminder may come after midnight.
+  for (var d = -1; d < days; d++) {
     await plan(DateTime(clock.year, clock.month, clock.day + d));
   }
   final soon = planned.length;
@@ -355,13 +358,17 @@ Future<int> _reschedule(
   return soon;
 }
 
-DateTime _on(DateTime date, String clock) => DateTime(
+DateTime _on(DateTime date, String clock, int dayOffset) => DateTime(
   date.year,
   date.month,
-  date.day,
+  date.day + dayOffset,
   int.parse(clock.substring(0, 2)),
   int.parse(clock.substring(3)),
 );
+
+String _clockText(DateTime t) =>
+    '${t.hour.toString().padLeft(2, '0')}:'
+    '${t.minute.toString().padLeft(2, '0')}';
 
 /// Whether [command] can make a routine due, done or skipped.
 bool movesReminders(String? command) => const {
@@ -371,6 +378,7 @@ bool movesReminders(String? command) => const {
   'activity',
   'practice',
   'sleep',
+  'profile',
 }.contains(command?.split(' ').first);
 
 /// [rescheduleReminders] for app start and routine changes: Android only,

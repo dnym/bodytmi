@@ -242,6 +242,36 @@ final class SleepService {
     return best?.schedule;
   }
 
+  /// The usual bedtime (or sleep onset where bedtime is not logged) and
+  /// waking of the main nights in the four weeks up to [date], in minutes
+  /// after midnight; a bedtime after midnight counts on from 1440. Null
+  /// with fewer than five nights.
+  Future<({int bedtime, int wake})?> usual(String date) async {
+    final nights = [
+      for (final r in await repository.sleepRecords(
+        fromDate: addDays(date, -27),
+        untilDate: addDays(date, 1),
+      ))
+        if (r.isMain) r,
+    ];
+    if (nights.length < 5) return null;
+    int mean(Iterable<(DateTime, int)> times) => clockMinutes(
+      _clock([
+        for (final (time, offset) in times)
+          () {
+            final t = time.toUtc().add(Duration(minutes: offset));
+            return t.hour * 60 + t.minute;
+          }(),
+      ])!['mean'],
+      'mean',
+    );
+    final bed = mean([for (final r in nights) (r.start, r.onsetOffset)]);
+    return (
+      bedtime: bed < 12 * 60 ? bed + 1440 : bed,
+      wake: mean([for (final r in nights) (r.wakeAt, r.wakeOffset)]),
+    );
+  }
+
   Future<ProfileLocation?> location() async =>
       (await BodyService(repository).profile())?.profile.location;
 

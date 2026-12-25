@@ -22,6 +22,7 @@ const planningCommandNames = [
   'routine check',
   'routine skip',
   'routine next',
+  'routine anchors',
   'routine delete',
   'today show',
   'trial save',
@@ -81,7 +82,7 @@ Future<Map<String, Object?>> executePlanning(
     'goal progress' => {'id', 'asOf'},
     'routine save' => {'routine', 'expectedVersion'},
     'routine check' || 'routine skip' => {'routineId', 'date', 'at', 'undo'},
-    'routine next' => {'date'},
+    'routine next' || 'routine anchors' => {'date'},
     'goal delete' ||
     'routine delete' ||
     'trial delete' ||
@@ -254,6 +255,10 @@ Future<Map<String, Object?>> executePlanning(
         );
       case 'routine list':
         return ok([for (final r in await planning.routines()) r.toJson()]);
+      case 'routine anchors':
+        return ok(
+          await planning.anchorTimes(checkDate(request['date'], 'date')),
+        );
       case 'routine next':
         return ok(await planning.nextDue(checkDate(request['date'], 'date')));
       case 'routine check' || 'routine skip':

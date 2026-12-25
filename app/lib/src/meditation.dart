@@ -164,6 +164,11 @@ final class _TimerPracticeCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
+            tooltip: s.remindMeOfThis,
+            icon: const Icon(Icons.notifications_none),
+            onPressed: () => _remind(context),
+          ),
+          IconButton(
             tooltip: s.sessionSettings,
             icon: const Icon(Icons.more_horiz),
             onPressed: () => _settings(context),
@@ -271,6 +276,30 @@ final class _TimerPracticeCard extends StatelessWidget {
       return;
     }
     if (context.mounted) await _start(context, trackId: '${track['id']}');
+  }
+
+  /// The reminder of this practice: its running routine, or a new one.
+  Future<void> _remind(BuildContext context) async {
+    final now = DateTime.now();
+    final name = _practiceName(S.of(context), practice);
+    final routines = await ProfileScope.of(context)
+        .call<List<Object?>>('routine list');
+    if (!context.mounted) return;
+    final own = [
+      for (final r in routines.cast<Map<String, Object?>>())
+        if (at(r, ['action', 'practiceId']) == practice['id'] &&
+            !routineEnded(r, isoDate(now)))
+          r,
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => ReminderSheet(
+        practice: ('${practice['id']}', name),
+        routine: own.firstOrNull,
+        now: now,
+      ),
+    );
   }
 
   Future<void> _addPreset(BuildContext context) async {

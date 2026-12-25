@@ -470,6 +470,23 @@ void stage4AcceptanceTests() {
         equal(d['value'] == null ? null : num.parse('${d['value']}'), expected);
       }
 
+      // 4c. Times to set a routine relative to, and where they come from.
+      final june21 = await ok('routine anchors', {'date': '2026-06-21'});
+      jsonEqual(june21['anchors'], [
+        {
+          'anchor': 'wake',
+          'basis': 'unknown',
+          'reason': 'No wake time is logged or planned.',
+        },
+        {
+          'anchor': 'bedtime',
+          'basis': 'unknown',
+          'reason': 'No bedtime time is logged or planned.',
+        },
+        {'anchor': 'sunrise', 'clock': '03:30', 'basis': 'sun'},
+        {'anchor': 'sunset', 'clock': '22:08', 'basis': 'sun'},
+      ]);
+
       // 5. Backup and logical export keep sleep, marks and the schedule.
       final reference = await ok('sleep plan-view', {
         'from': '2026-10-25',

@@ -347,8 +347,17 @@ final class Routine {
     if (s['relative'] != null) {
       final r = jsonObject(s['relative'], 'relative');
       checkKeys(r, {'anchor', 'meal', 'offsetMinutes'});
-      if (!const {'wake', 'bedtime', 'meal', 'workout'}.contains(r['anchor']))
-        invalid('An anchor is wake, bedtime, meal or workout.');
+      if (!const {
+        'wake',
+        'bedtime',
+        'sunrise',
+        'sunset',
+        'meal',
+        'workout',
+      }.contains(r['anchor']))
+        invalid(
+          'An anchor is wake, bedtime, sunrise, sunset, meal or workout.',
+        );
       if ((r['anchor'] == 'meal') != (r['meal'] != null))
         invalid('A meal anchor, and only one, names its meal label.');
       final o = r['offsetMinutes'] ?? 0;

@@ -682,8 +682,6 @@ abstract class S {
   String get activity;
   String get practiceId;
   String get activityCategory;
-  String get relativeToWaking;
-  String get minutesAfterWaking;
   String get dueAt;
   String get writeQuestion;
   String get chooseMeasureToCompare;
@@ -1939,7 +1937,6 @@ abstract class S {
   String everyWeekday(int day);
   String weekdayShort(int day);
   String everyInterval(int count, String unit);
-  String afterWaking(int minutes);
 
   // Fall asleep and long audio.
   String get stop;
@@ -2026,6 +2023,18 @@ abstract class S {
   String dayTimerHasRuns(int count);
   String timesRounds(int count);
   String forLength(String length);
+
+  // Times relative to sleep and the sun.
+  String get remindMeOfThis;
+  String get atAClockTime;
+  String get beforeAnchor;
+  String get afterAnchor;
+  String anchorName(String anchor);
+
+  /// `30 min after waking`, `1 h before bedtime` or `at sunrise`.
+  String relativeTime(String anchor, int minutes);
+  String anchorSource(String clock, String anchor, String time, String basis);
+  String anchorMissing(String anchor);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
