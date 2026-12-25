@@ -7,7 +7,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:bodytmi_core/bodytmi_core.dart' show timeZone;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'format.dart';
@@ -57,7 +57,9 @@ final class LocalNotifier implements Notifier {
 
   Future<void> _init() async {
     if (_ready) return;
-    tzdata.initializeTimeZones();
+    // The app's one time zone database; loading the package's smaller one
+    // here would replace it and lose names such as Europe/Stockholm.
+    timeZone('UTC');
     await _plugin.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('@drawable/ic_notification'),

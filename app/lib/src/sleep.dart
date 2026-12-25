@@ -1,6 +1,7 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'fall_asleep.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'profile.dart';
@@ -23,8 +24,12 @@ final class _SleepData {
     this.sun,
     this.location,
     this.marked,
+    this.audio,
+    this.plays,
   );
   final Set<String> marked;
+  final Map<String, Object?> audio;
+  final List<Map<String, Object?>> plays;
   final List<Map<String, Object?>> nights;
   final Map<String, Object?> stats;
   final Map<String, Object?>? schedule;
@@ -81,6 +86,10 @@ final class SleepScreen extends StatelessWidget {
       sun,
       location,
       {for (final m in marks) '${(m! as Map)['date']}'},
+      await p.call<Map<String, Object?>>('sleep audio'),
+      (await p.call<List<Object?>>('sleep plays', {
+        'from': isoDate(today.subtract(const Duration(days: 14))),
+      })).cast<Map<String, Object?>>(),
     );
   }
 
@@ -118,6 +127,18 @@ final class SleepScreen extends StatelessWidget {
                 nights: d.nights,
                 schedule: d.schedule,
               ),
+            ),
+            FallAsleepCard(
+              revision: d.audio,
+              plays: [
+                for (final p in d.plays)
+                  if ('${p['at']}'.compareTo(
+                        isoDate(today.subtract(const Duration(days: 1))),
+                      ) >=
+                      0)
+                    p,
+              ],
+              now: () => _now,
             ),
             SectionCard(
               title: s.averages4Weeks,
@@ -205,6 +226,13 @@ final class SleepScreen extends StatelessWidget {
                                           '${f.clock(n['onset'])} → ${f.clock(n['wakeAt'])}'
                                           '${n['quality'] == null ? '' : ' · ${s.sleepQuality(n['quality']!)}'}',
                                         ),
+                                        if (n['kind'] == 'main')
+                                          for (final t in {
+                                            for (final p in d.plays)
+                                              if (p['night'] == n['date'])
+                                                '${p['title']}',
+                                          })
+                                            Muted(s.audioThatNight(t)),
                                       ],
                                     ),
                                   ),

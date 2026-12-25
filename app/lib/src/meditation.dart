@@ -22,14 +22,6 @@ String presetLabel(int seconds) => seconds % 60 == 0
     ? '${seconds ~/ 60} min'
     : '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 
-/// `25:32`, or `1:05:10` past an hour.
-String trackLength(int? seconds) {
-  if (seconds == null) return '–:––';
-  final h = seconds ~/ 3600, m = seconds % 3600 ~/ 60, sec = seconds % 60;
-  final ss = sec.toString().padLeft(2, '0');
-  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
-}
-
 String _soundLabel(S s, Object? sound) => switch (sound) {
   {'builtIn': final String id} => s.soundName(id),
   {'title': final String title} => title,
@@ -187,53 +179,12 @@ final class _MeditationCard extends StatelessWidget {
           Text(s.guidedAudio, style: heading),
           const SizedBox(height: 8),
           for (final t in tracks)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      key: ValueKey('track-${t['id']}'),
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 14,
-                        ),
-                      ),
-                      onPressed: () => _startTrack(context, t),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.headphones, size: 20),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              '${t['title']}',
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            trackLength(t['durationSeconds'] as int?),
-                            style: const TextStyle(
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    tooltip: s.moreOptions,
-                    onSelected: (v) => v == 'relink'
-                        ? _relink(context, t)
-                        : _removeTrack(context, t),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(value: 'relink', child: Text(s.relink)),
-                      PopupMenuItem(value: 'remove', child: Text(s.remove)),
-                    ],
-                  ),
-                ],
-              ),
+            TrackRow(
+              track: t,
+              icon: Icons.headphones,
+              onPlay: () => _startTrack(context, t),
+              onRelink: () => _relink(context, t),
+              onRemove: () => _removeTrack(context, t),
             ),
           Align(
             alignment: Alignment.centerLeft,
@@ -276,29 +227,7 @@ final class _MeditationCard extends StatelessWidget {
     BuildContext context,
     Map<String, Object?> track,
   ) async {
-    final s = S.of(context);
-    // A file moved or deleted since it was linked cannot play: offer to
-    // relink it rather than starting a silent session.
-    if (await meditationAudio.probe('${track['file']}') == null) {
-      if (!context.mounted) return;
-      final relink = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text('${track['title']}'),
-          content: Text(s.audioMissing('${track['title']}')),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(s.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(s.relink),
-            ),
-          ],
-        ),
-      );
-      if (relink == true && context.mounted) await _relink(context, track);
+    if (!await trackReadable(context, track, () => _relink(context, track))) {
       return;
     }
     if (context.mounted) await _start(context, trackId: '${track['id']}');
@@ -348,92 +277,34 @@ final class _MeditationCard extends StatelessWidget {
     });
   }
 
-  /// The playlist entry for a picked file, keeping [id].
-  static Map<String, Object?> _trackOf(String id, LinkedAudio a) {
-    final ms = a.durationMilliseconds;
-    final title = a.name.length > 200 ? a.name.substring(0, 200) : a.name;
-    return {
-      'id': id,
-      'title': title,
-      'file': a.file,
-      'sha256': ?a.sha256,
-      if (ms != null && ms >= 500) 'durationSeconds': (ms / 1000).round(),
-    };
-  }
+  Future<void> _saveTracks(
+    BuildContext context,
+    List<Map<String, Object?>> tracks,
+  ) => _change(
+    context,
+    (p) => tracks.isEmpty
+        ? ({...p}..remove('playlist'))
+        : {...p, 'playlist': tracks},
+  );
 
-  Future<void> _addTrack(BuildContext context) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final s = S.of(context);
-    final picked = await meditationAudio.pick();
-    if (picked == null || !context.mounted) return;
-    final id = freshId(picked.name.replaceAll(RegExp(r'\.[^.]*$'), ''), {
-      for (final t in tracks) '${t['id']}',
-    }, fallback: 'track');
-    final track = _trackOf(id.length > 100 ? id.substring(0, 100) : id, picked);
-    if (track['durationSeconds'] == null) {
-      messenger.showSnackBar(SnackBar(content: Text(s.audioLengthUnknown)));
-    }
-    await _change(
-      context,
-      (p) => {
-        ...p,
-        'playlist': [...tracks, track],
-      },
-    );
-  }
+  Future<void> _addTrack(BuildContext context) =>
+      addLinkedTrack(context, tracks, (t) => _saveTracks(context, t));
 
-  Future<void> _relink(BuildContext context, Map<String, Object?> old) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final s = S.of(context);
-    final picked = await meditationAudio.pick();
-    if (picked == null || !context.mounted) return;
-    final track = _trackOf('${old['id']}', picked);
-    final ok = await _change(
-      context,
-      (p) => {
-        ...p,
-        'playlist': [for (final t in tracks) t['id'] == old['id'] ? track : t],
-      },
-    );
-    if (old['sha256'] != null &&
-        picked.sha256 != null &&
-        old['sha256'] != picked.sha256) {
-      messenger.showSnackBar(SnackBar(content: Text(s.audioDifferentFile)));
-    }
-    return ok;
-  }
+  Future<void> _relink(BuildContext context, Map<String, Object?> old) =>
+      relinkTrack(context, tracks, old, (t) => _saveTracks(context, t));
 
   Future<void> _removeTrack(
     BuildContext context,
     Map<String, Object?> track,
   ) async {
-    final s = S.of(context);
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(s.removeTrackTitle('${track['title']}')),
-        content: Text(s.removeTrackBody),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(s.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(s.remove),
-          ),
-        ],
-      ),
-    );
-    if (ok != true || !context.mounted) return;
-    final rest = [
+    final body = S.of(context).removeTrackBody;
+    if (!await confirmRemoveTrack(context, track, body) || !context.mounted) {
+      return;
+    }
+    await _saveTracks(context, [
       for (final t in tracks)
         if (t['id'] != track['id']) t,
-    ];
-    await _change(context, (p) {
-      if (rest.isEmpty) return {...p}..remove('playlist');
-      return {...p, 'playlist': rest};
-    });
+    ]);
   }
 
   Future<void> _settings(BuildContext context) async {

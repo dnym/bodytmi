@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'errors.dart';
+import 'sleep_audio.dart' show parseAudioTracks;
 import 'instant.dart';
 import 'tempo.dart';
 import 'timing.dart';
@@ -75,27 +76,8 @@ final class PracticeDefinition {
     }
     if (ratings.length > 16) invalid('A practice has at most 16 ratings.');
     if (j['playlist'] != null) {
-      final tracks = jsonList(j, 'playlist');
-      if (tracks.isEmpty || tracks.length > 200)
+      if (parseAudioTracks(j['playlist'], 'A playlist').isEmpty)
         invalid('A playlist has 1–200 tracks.');
-      final trackIds = <String>{};
-      for (final t in tracks) {
-        final x = jsonObject(t, 'track');
-        checkKeys(x, {'id', 'title', 'file', 'sha256', 'durationSeconds'});
-        if (!trackIds.add(identifier(x, 'id')))
-          invalid('Duplicate track ${x['id']}.');
-        final title = requiredString(x, 'title');
-        if (title.length > 200) invalid('A track title is at most 200.');
-        final file = requiredString(x, 'file');
-        if (file.length > 1000) invalid('A track file is at most 1000.');
-        final hash = x['sha256'];
-        if (hash != null &&
-            (hash is! String || !RegExp(r'^[0-9a-f]{64}$').hasMatch(hash)))
-          invalid('A track sha256 is 64 lowercase hex digits.');
-        final d = x['durationSeconds'];
-        if (d != null && (d is! int || d < 1 || d > 86400))
-          invalid('A track duration is 1–86400 seconds.');
-      }
     }
     if (j['presets'] != null) {
       final presets = jsonList(j, 'presets');

@@ -8,12 +8,12 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'journal.dart' show RatingField;
+import 'linked_audio.dart';
 import 'meditation_audio.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show stamp;
 import 'theme.dart';
 import 'widgets.dart';
-import 'workout_model.dart' show freshId;
 
 part 'meditation.dart';
 
@@ -661,7 +661,8 @@ Future<void> openPracticeRun(
 /// Runs one practice session in the foreground. The clock is the profile's
 /// single timing clock: it is resumed with a fresh owner, sampled from a
 /// monotonic stopwatch about once a second, and paused when the app leaves
-/// the screen. Phases are shown from the clock's own tempo state, animated
+/// the screen, unless a guided track plays: that goes on with the screen off
+/// and sets the clock when the app is back. Phases are shown from the clock's own tempo state, animated
 /// between samples. Reaching the duration ends the clock; confirming records
 /// the session with its after-ratings.
 final class PracticeRunScreen extends StatefulWidget {
@@ -691,14 +692,29 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   final _watch = Stopwatch();
   int _sampledAt = 0;
 
+  /// Elapsed time last reported for this owner, and the clock time it
+  /// started from.
+  int _sent = 0;
+  int _base = 0;
+
   /// Total clock time (preparation and effort) at the last sample.
   int _sampledTotal = 0;
 
-  // Meditation sound: the guided track (when the session chose one) plays
-  // in step with the clock; otherwise the practice's bells ring.
+  // Meditation sound: the practice's bells ring, or the guided track the
+  // session chose plays. While a track plays it is the clock: it goes on
+  // with the screen off or the app locked, so its position, not this
+  // screen's stopwatch, says how far the session got.
   String? _trackFile;
+  String? _trackTitle;
   bool _trackPlaying = false;
   bool _trackFailed = false;
+
+  /// Away from the screen with a track playing: nothing is written (the
+  /// profile may be locked) until the app is back.
+  bool _away = false;
+  bool _stopping = false;
+  bool _checking = false;
+  int _checkedAt = 0;
   int _lastEffort = 0;
   bool _autoStarted = false;
   Timer? _ticker;
@@ -730,7 +746,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     _ticker?.cancel();
     notes.dispose();
     if (_running) _pause();
-    meditationAudio.stop('track');
+    meditationAudio.stopLong(_tag);
     meditationAudio.keepScreenOn(false);
     super.dispose();
   }
@@ -739,8 +755,26 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused) {
-      if (_running) _pause();
+      if (_running && _trackPlaying) {
+        _away = true;
+      } else if (_running) {
+        _pause();
+      }
+    } else if (state == AppLifecycleState.resumed) {
+      _away = false;
     }
+  }
+
+  String get _tag => 'practice:${widget.sessionId}';
+
+  /// Clock time (settling in included) at the track's position.
+  int _trackTotal(LongAudio t) {
+    final total = _total;
+    final position = t.positionMilliseconds;
+    // The planned length is the file's, rounded to whole seconds.
+    final whole =
+        t.state == 'ended' && total != null && total - position < 2000;
+    return _preparation + (whole ? max(total, position) : position);
   }
 
   bool get _running => clock?['status'] == 'running' && owner != null;
@@ -759,13 +793,12 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
       setState(() {
         session = s;
         practice = p['practice'] as Map<String, Object?>?;
-        _trackFile = track == null
-            ? null
-            : [
-                for (final t
-                    in (practice?['playlist'] as List?) ?? const <Object?>[])
-                  if ((t as Map)['id'] == track) '${t['file']}',
-              ].firstOrNull;
+        final chosen = [
+          for (final t in (practice?['playlist'] as List?) ?? const <Object?>[])
+            if (track != null && (t as Map)['id'] == track) t,
+        ].firstOrNull;
+        _trackFile = chosen?['file'] as String?;
+        _trackTitle = chosen?['title'] as String?;
         clock = s['clock'] as Map<String, Object?>?;
         // A clock found running belongs to an earlier, stopped app: its
         // owner is gone, so it needs explicit recovery.
@@ -786,7 +819,9 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     }
   }
 
-  Future<void> _resume() async {
+  /// Resumes the clock; [attach] when the track already plays (resumed from
+  /// the lock screen).
+  Future<void> _resume({bool attach = false}) async {
     final c = clock!;
     owner =
         'app-${Random.secure().nextInt(1 << 32).toRadixString(16)}-'
@@ -802,10 +837,16 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         ..reset()
         ..start();
       _sampledAt = 0;
+      _sent = 0;
       _sampledTotal = next['elapsedMilliseconds'] as int? ?? 0;
+      _base = _sampledTotal;
       _lastEffort = next['effortElapsedMilliseconds'] as int? ?? 0;
-      meditationAudio.keepScreenOn(true);
-      setState(() => clock = next);
+      if (_trackFile == null || _trackFailed) {
+        meditationAudio.keepScreenOn(true);
+      }
+      if (attach) _trackPlaying = true;
+      if (mounted) setState(() => clock = next);
+      if (!attach) await _startTrack();
       _ticker ??= Timer.periodic(
         const Duration(milliseconds: 100),
         (_) => _tick(),
@@ -817,7 +858,8 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   }
 
   void _tick() {
-    if (!mounted) return;
+    if (!mounted || _away) return;
+    if (!_running) _followTrack();
     if (_running &&
         !_sending &&
         _watch.elapsedMilliseconds - _sampledAt >= 1000) {
@@ -835,8 +877,27 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
   Future<void> _sample(String action) async {
     final c = clock!;
     _sending = true;
-    final elapsed = _watch.elapsedMilliseconds;
     try {
+      var watch = _watch.elapsedMilliseconds;
+      var elapsed = _sent + watch - _sampledAt;
+      if (_trackPlaying) {
+        final t = await meditationAudio.longStatus();
+        watch = _watch.elapsedMilliseconds;
+        if (t != null && t.tag == _tag) {
+          elapsed = max(_sent, _trackTotal(t) - _base);
+          final reached =
+              _total != null && _base + elapsed >= _preparation + _total!;
+          if (reached) {
+            action = 'advance';
+          } else if (t.state != 'playing' && t.state != 'starting') {
+            action = 'pause'; // Paused or stopped from the lock screen.
+          }
+        } else {
+          // Other audio took over: nothing past the last reading is known.
+          elapsed = _sent;
+          action = 'pause';
+        }
+      }
       final step = await profile.call<Map<String, Object?>>('timer $action', {
         'id': c['id'],
         'expectedVersion': c['version'],
@@ -845,12 +906,13 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         'at': isoInstant(DateTime.now()),
       });
       final next = (step['timer'] ?? step) as Map<String, Object?>;
-      _sampledAt = elapsed;
+      _sampledAt = watch;
+      _sent = elapsed;
       _sampledTotal = next['elapsedMilliseconds'] as int? ?? 0;
       if (next['status'] != 'running') {
         _watch.stop();
         owner = null;
-        _stopTrack(pauseOnly: next['status'] == 'paused');
+        await _stopTrack(pauseOnly: next['status'] == 'paused');
         meditationAudio.keepScreenOn(false);
         if (next['status'] == 'awaitingConfirmation') {
           HapticFeedback.heavyImpact();
@@ -870,10 +932,15 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     while (_sending) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
-    if (_running) await _sample('pause');
-    _watch.stop();
-    owner = null;
-    _stopTrack(pauseOnly: true);
+    _stopping = true;
+    try {
+      if (_running) await _sample('pause');
+      _watch.stop();
+      owner = null;
+      if (clock?['status'] == 'paused') await _stopTrack(pauseOnly: true);
+    } finally {
+      _stopping = false;
+    }
     meditationAudio.keepScreenOn(false);
   }
 
@@ -887,16 +954,64 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
     if (file != null) await meditationAudio.play('bell', file);
   }
 
-  void _stopTrack({required bool pauseOnly}) {
+  Future<void> _stopTrack({required bool pauseOnly}) async {
     if (_trackFile == null) return;
     _trackPlaying = false;
-    pauseOnly ? meditationAudio.pause('track') : meditationAudio.stop('track');
+    await (pauseOnly
+        ? meditationAudio.pauseLong(_tag)
+        : meditationAudio.stopLong(_tag));
+  }
+
+  /// Starts the guided track where the clock is, after any settling in.
+  Future<void> _startTrack() async {
+    final file = _trackFile;
+    if (file == null || _trackFailed) return;
+    final total = _totalNow;
+    final ok = await meditationAudio.startLong(
+      _tag,
+      file,
+      title: _trackTitle ?? '',
+      positionMilliseconds: max(0, total - _preparation),
+      delayMilliseconds: max(0, _preparation - total),
+    );
+    if (!mounted) {
+      if (ok) await meditationAudio.stopLong(_tag);
+      return;
+    }
+    if (ok && _running) {
+      _trackPlaying = true;
+    } else if (ok) {
+      await meditationAudio.pauseLong(_tag);
+    } else {
+      _trackFailed = true;
+      meditationAudio.keepScreenOn(_running);
+      _show(S.of(context).audioUnplayable);
+    }
+  }
+
+  /// With the clock paused: a track resumed from the lock screen resumes
+  /// the clock too.
+  Future<void> _followTrack() async {
+    if (_trackFile == null || _stopping || _sending || _checking || busy) {
+      return;
+    }
+    if (clock?['status'] != 'paused' || recover) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (now - _checkedAt < 1000) return;
+    _checkedAt = now;
+    _checking = true;
+    try {
+      final t = await meditationAudio.longStatus();
+      if (!mounted || _stopping || _running) return;
+      if (t?.tag == _tag && t?.state == 'playing') await _resume(attach: true);
+    } finally {
+      _checking = false;
+    }
   }
 
   /// Bells at the start of effort time (after settling in) and at each
-  /// interval, and the guided track in step with the clock. Ticks follow
-  /// the clock estimate, so a pause stops them and a resume picks up where
-  /// the clock is.
+  /// interval. Ticks follow the clock estimate, so a pause stops them and a
+  /// resume picks up where the clock is.
   void _sound() {
     final effort = _effortNow;
     final before = _lastEffort;
@@ -912,22 +1027,6 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         _ring(interval!['sound']);
       }
     }
-    final file = _trackFile;
-    if (file != null &&
-        !_trackPlaying &&
-        !_trackFailed &&
-        (effort > 0 || _preparation == 0)) {
-      _trackPlaying = true;
-      meditationAudio.play('track', file, positionMilliseconds: effort).then((
-        ok,
-      ) {
-        if (!ok && mounted) {
-          _trackFailed = true;
-          _trackPlaying = false;
-          _show(S.of(context).audioUnplayable);
-        }
-      });
-    }
   }
 
   Future<void> _endNow() async {
@@ -937,6 +1036,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         'id': widget.sessionId,
         'at': isoInstant(DateTime.now()),
       });
+      await _stopTrack(pauseOnly: false);
       setState(() => clock = next);
     } on BodyTmiException catch (e) {
       _show(e.message);
@@ -1007,6 +1107,7 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
         'expectedVersion': s['version'],
         'confirm': true,
       });
+      await _stopTrack(pauseOnly: false);
       if (mounted) Navigator.pop(context);
     } on BodyTmiException catch (e) {
       _show(e.message);
@@ -1219,7 +1320,12 @@ final class _PracticeRunScreenState extends State<PracticeRunScreen>
               child: Text(S.of(context).endNow),
             ),
             TextButton(onPressed: _abandon, child: Text(S.of(context).abandon)),
-            Muted(S.of(context).screenStaysOn, align: TextAlign.center),
+            Muted(
+              _trackFile == null || _trackFailed
+                  ? S.of(context).screenStaysOn
+                  : S.of(context).trackKeepsPlaying,
+              align: TextAlign.center,
+            ),
           ],
         ],
       ),

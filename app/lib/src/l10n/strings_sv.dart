@@ -3158,4 +3158,38 @@ final class StringsSv extends S {
   String afterWaking(int minutes) => minutes < 0
       ? '${-minutes} min före uppvaknandet'
       : '$minutes min efter uppvaknandet';
+
+  @override
+  String get stop => 'Stoppa';
+  @override
+  String get audioChannel => 'Ljuduppspelning';
+  @override
+  String get trackKeepsPlaying =>
+      'Du kan släcka skärmen; ljudet och timern fortsätter.';
+  @override
+  String get fallAsleep => 'Somna';
+  @override
+  String get fallAsleepNote =>
+      'Musik, regn, en berättelse, yoga nidra: ditt eget ljud. Det spelar vidare med släckt skärm, och inget ringer när det är slut.';
+  @override
+  String get sleepTimer => 'Stoppa efter';
+  @override
+  String get wholeTrack => 'Hela filen';
+  @override
+  String get wholeTrackNote => 'Spelas en gång, till slutet.';
+  @override
+  String get sleepTimerNote =>
+      'Upprepas om filen är kortare, och tonas ut på slutet.';
+  @override
+  String get removeSleepTrackBody =>
+      'Bara länken tas bort; filen och nätterna den spelades finns kvar.';
+  @override
+  String get audioCannotPlay => 'Ljudet gick inte att spela.';
+  @override
+  String audioStopsIn(String time) => 'Stoppar om $time';
+  @override
+  String audioPlayedAt(String title, String when) => 'Spelades $when: $title';
+
+  @override
+  String audioThatNight(String title) => 'Ljud vid läggdags: $title';
 }

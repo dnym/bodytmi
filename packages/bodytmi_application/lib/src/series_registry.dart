@@ -43,6 +43,11 @@ const _sleepFields = {
         '(before midnight is negative).',
   ),
   'wakeClock': ('min after midnight', 'Final waking time.'),
+  'audio': (
+    'yes=1 no=0',
+    'Audio to fall asleep to was played in the app that night (logged '
+        'nights, from the first time it was used).',
+  ),
   'midpointClock': ('min after midnight', 'Midpoint of the sleep period.'),
 };
 

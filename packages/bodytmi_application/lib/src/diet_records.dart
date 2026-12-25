@@ -61,6 +61,8 @@ final Map<String, _Decoder> _decoders = {
     final m = SleepDayMark.fromJson(s);
     return (sleepMarkId(m.date), 1);
   },
+  sleepAudioKind: (s) => ('audio', SleepAudioRevision.fromJson(s).number),
+  sleepAudioPlayKind: (s) => (SleepAudioPlay.fromJson(s).id, 1),
   sleepScheduleKind: (s) =>
       ('schedule', SleepScheduleRevision.fromJson(s).number),
   csvMappingKind: decodeCsvMapping,

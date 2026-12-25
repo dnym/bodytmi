@@ -13,9 +13,10 @@ import 'sleep.dart' show clockMinutes;
 ///   (default mean), resolved?: true for the measure's resolution policy at
 ///   the end of the day};
 /// * `sleep` {field asleepMinutes|sleepPeriodMinutes|inBedMinutes|quality|
-///   awakenings|onsetClock|wakeClock|midpointClock} of the main sleep that
+///   awakenings|onsetClock|wakeClock|midpointClock|audio} of the main sleep that
 ///   ends on the date (clock fields are minutes after local midnight, onset
-///   before midnight negative);
+///   before midnight negative; audio is 1 when audio to fall asleep to was
+///   played that night, 0 on another logged night after the first such one);
 /// * `diary` {nutrient, field total (default) | lastIntakeClock}: totals of
 ///   complete days whose items all declare it; the last intake time of a
 ///   nutrient (clock minutes, `none` on a complete day without it);
@@ -66,6 +67,7 @@ final class DailyMetric {
         fields({'field'});
         oneOf('field', {
           'asleepMinutes',
+          'audio',
           'sleepPeriodMinutes',
           'inBedMinutes',
           'quality',

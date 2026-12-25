@@ -36,6 +36,59 @@ final class FakeAudio extends SilentAudio {
   Future<void> pause(String player) async => calls.add('pause $player');
   @override
   Future<void> stop(String player) async => calls.add('stop $player');
+
+  /// The long file; tests move its position and state by hand.
+  LongAudio? long;
+  void setLong(String state, {int? position}) => long = (
+    tag: long!.tag,
+    title: long!.title,
+    state: state,
+    positionMilliseconds: position ?? long!.positionMilliseconds,
+    remainingMilliseconds: long!.remainingMilliseconds,
+  );
+
+  @override
+  Future<bool> startLong(
+    String tag,
+    String file, {
+    required String title,
+    int positionMilliseconds = 0,
+    int delayMilliseconds = 0,
+    int? stopAfterMilliseconds,
+  }) async {
+    calls.add(
+      'long ${file.split('/').last} at $positionMilliseconds '
+      'delay $delayMilliseconds stop $stopAfterMilliseconds',
+    );
+    long = (
+      tag: tag,
+      title: title,
+      state: 'playing',
+      positionMilliseconds: delayMilliseconds > 0
+          ? -delayMilliseconds
+          : positionMilliseconds,
+      remainingMilliseconds: stopAfterMilliseconds,
+    );
+    return true;
+  }
+
+  @override
+  Future<LongAudio?> longStatus() async => long;
+  @override
+  Future<void> pauseLong(String tag) async {
+    if (long?.tag == tag && long?.state == 'playing') setLong('paused');
+  }
+
+  @override
+  Future<void> resumeLong(String tag) async {
+    if (long?.tag == tag && long?.state == 'paused') setLong('playing');
+  }
+
+  @override
+  Future<void> stopLong(String tag) async {
+    if (long?.tag == tag) setLong('stopped');
+  }
+
   @override
   Future<void> keepScreenOn(bool on) async => screenOn = on;
 }
@@ -210,19 +263,89 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('track-scan')));
       await waitFor(tester, find.text('End now'));
       await realTime(1200);
-      expect(audio.calls, contains('play track scan.mp3 0'));
+      expect(audio.calls, contains('long scan.mp3 at 0 delay 0 stop null'));
       expect(audio.calls.where((c) => c.contains('bell')), isEmpty);
+      // The track goes on with the screen off, so nothing keeps it on.
+      expect(audio.screenOn, isFalse);
       s = (await sessions()).last;
       expect(s['trackId'], 'scan');
+      Future<Map<String, Object?>> clockNow() async =>
+          (await pumped(
+                profile.call<Map<String, Object?>>('practice session', {
+                  'id': s['id'],
+                }),
+              ))['clock']!
+              as Map<String, Object?>;
+
+      // Screen off: the track plays on and nothing is written; back in the
+      // app the clock follows the track.
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      audio.setLong('playing', position: 600000);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1500)),
+      );
+      expect(audio.long!.state, 'playing');
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+      }
+      await realTime(1500);
+      var c = await clockNow();
+      expect(c['status'], 'running');
+      expect(c['effortElapsedMilliseconds'], 600000);
+
+      // Paused and resumed from the lock screen: the clock does the same.
+      audio.setLong('paused', position: 610000);
+      await realTime(1800);
+      c = await clockNow();
+      expect(c['status'], 'paused');
+      expect(c['effortElapsedMilliseconds'], 610000);
+      audio.setLong('playing', position: 615000);
+      await realTime(3000);
+      c = await clockNow();
+      expect(c['status'], 'running');
+      expect(c['effortElapsedMilliseconds'], 615000);
+
       await tester.tap(find.text('Pause'));
       await realTime(500);
-      expect(audio.calls, contains('pause track'));
+      expect(audio.long!.state, 'paused');
+      audio.calls.clear();
+      await tester.tap(find.text('Resume'));
+      await realTime(500);
+      expect(
+        audio.calls,
+        contains('long scan.mp3 at 615000 delay 0 stop null'),
+      );
+      // The end of the file ends the session.
+      audio.setLong('ended', position: 1531800);
+      await waitFor(tester, find.text('Done'));
+      c = await clockNow();
+      expect(c['effortElapsedMilliseconds'], 1532000);
+      await tester.tap(find.textContaining('Save '));
+      await waitFor(tester, find.text('25:32'));
+      await realTime(600);
+      expect((await sessions()).last['status'], 'confirmed');
+
+      // Leaving a session stops its track.
+      await tester.tap(find.byKey(const ValueKey('track-scan')));
+      await waitFor(tester, find.text('End now'));
+      await realTime(1200);
       await tester.tap(find.text('Abandon'));
       await waitFor(tester, find.text('Abandon this practice?'));
       await realTime(300);
       await tester.tap(find.widgetWithText(FilledButton, 'Abandon'));
       await waitFor(tester, find.text('25:32'));
       await realTime(300);
+      expect(audio.long!.state, 'stopped');
 
       // A moved file offers relinking instead of a silent session.
       audio.missing.add('content://fake/scan.mp3');

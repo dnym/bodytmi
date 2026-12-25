@@ -13,6 +13,7 @@ export 'src/nnr2023.dart';
 export 'src/open_food_facts.dart';
 export 'src/solar.dart';
 export 'src/sleep.dart';
+export 'src/sleep_audio.dart';
 export 'src/sleep_import.dart';
 export 'src/import_origin.dart';
 export 'src/food_import.dart';

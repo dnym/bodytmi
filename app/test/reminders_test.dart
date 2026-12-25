@@ -45,6 +45,19 @@ final class FakeNotifier implements Notifier {
 }
 
 void main() {
+  test('nothing in the app replaces the full time zone database', () {
+    // package:timezone's smaller lists lack names such as
+    // Europe/Stockholm; loading one breaks Sleep until a restart.
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      expect(
+        f.readAsStringSync().contains('package:timezone/data/'),
+        isFalse,
+        reason: f.path,
+      );
+    }
+  });
+
   final clock = DateTime(2026, 11, 18, 9, 30);
 
   testWidgets('due, not done routines of the next week are reminded', (

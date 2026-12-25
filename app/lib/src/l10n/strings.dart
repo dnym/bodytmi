@@ -1941,6 +1941,23 @@ abstract class S {
   String weekdayShort(int day);
   String everyInterval(int count, String unit);
   String afterWaking(int minutes);
+
+  // Fall asleep and long audio.
+  String get stop;
+  String get audioChannel;
+  String get trackKeepsPlaying;
+  String get fallAsleep;
+  String get fallAsleepNote;
+  String get sleepTimer;
+  String get wholeTrack;
+  String get wholeTrackNote;
+  String get sleepTimerNote;
+  String get removeSleepTrackBody;
+  String get audioCannotPlay;
+  String audioStopsIn(String time);
+  String audioPlayedAt(String title, String when);
+
+  String audioThatNight(String title);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

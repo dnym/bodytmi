@@ -3065,4 +3065,38 @@ final class StringsEn extends S {
   String afterWaking(int minutes) => minutes < 0
       ? '${-minutes} min before waking'
       : '$minutes min after waking';
+
+  @override
+  String get stop => 'Stop';
+  @override
+  String get audioChannel => 'Audio playback';
+  @override
+  String get trackKeepsPlaying =>
+      'You can turn the screen off; the audio and the timer go on.';
+  @override
+  String get fallAsleep => 'Fall asleep';
+  @override
+  String get fallAsleepNote =>
+      'Music, rain, a story, yoga nidra: your own audio. It plays on with the screen off, and nothing rings when it ends.';
+  @override
+  String get sleepTimer => 'Stop after';
+  @override
+  String get wholeTrack => 'Whole file';
+  @override
+  String get wholeTrackNote => 'Plays once, to the end.';
+  @override
+  String get sleepTimerNote =>
+      'Repeats if the file is shorter, and fades out at the end.';
+  @override
+  String get removeSleepTrackBody =>
+      'Only the link is removed; the file and the nights it was played stay.';
+  @override
+  String get audioCannotPlay => "Couldn't play the audio.";
+  @override
+  String audioStopsIn(String time) => 'Stops in $time';
+  @override
+  String audioPlayedAt(String title, String when) => 'Played $when: $title';
+
+  @override
+  String audioThatNight(String title) => 'Audio at bedtime: $title';
 }

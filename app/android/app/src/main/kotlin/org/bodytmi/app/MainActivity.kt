@@ -127,6 +127,41 @@ class MainActivity : FlutterFragmentActivity() {
                     players.remove(call.argument<String>("player")!!)?.release()
                     result.success(null)
                 }
+                // Long audio plays in its own service, so it goes on with the
+                // screen off (BackgroundAudio).
+                "startLong" -> {
+                    var answered = false
+                    BackgroundAudio.start(
+                        this,
+                        BackgroundAudio.Request(
+                            tag = call.argument<String>("tag")!!,
+                            file = call.argument<String>("file")!!,
+                            title = call.argument<String>("title")!!,
+                            position = call.argument<Int>("positionMilliseconds") ?: 0,
+                            delay = (call.argument<Number>("delayMilliseconds") ?: 0).toLong(),
+                            stopAfter = call.argument<Number>("stopAfterMilliseconds")?.toLong(),
+                            labels = call.argument<Map<String, String>>("labels") ?: emptyMap(),
+                        ) { ok ->
+                            if (!answered) {
+                                answered = true
+                                result.success(ok)
+                            }
+                        },
+                    )
+                }
+                "longStatus" -> result.success(BackgroundAudio.status())
+                "pauseLong" -> {
+                    BackgroundAudio.pause(call.argument<String>("tag"))
+                    result.success(null)
+                }
+                "resumeLong" -> {
+                    BackgroundAudio.resume(call.argument<String>("tag"))
+                    result.success(null)
+                }
+                "stopLong" -> {
+                    BackgroundAudio.stop(call.argument<String>("tag"))
+                    result.success(null)
+                }
                 "keepScreenOn" -> {
                     if (call.arguments == true) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

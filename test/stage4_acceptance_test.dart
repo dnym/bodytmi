@@ -397,6 +397,79 @@ void stage4AcceptanceTests() {
         'confirm': true,
       });
 
+      // 4b. Audio for falling asleep: linked files, plays by night, and a
+      // series that is unknown before the first night it was used.
+      equal((await ok('sleep audio', {}))['revision'], 0);
+      const audio = {
+        'tracks': [
+          {'id': 'rain', 'title': 'Rain', 'file': 'content://x/rain'},
+        ],
+        'timerMinutes': 45,
+      };
+      await ok('sleep set-audio', {'audio': audio, 'expectedRevision': 0});
+      await fails('sleep set-audio', {
+        'audio': audio,
+        'expectedRevision': 0,
+      }, 5);
+      await fails('sleep set-audio', {
+        'audio': {...audio, 'timerMinutes': 0},
+        'expectedRevision': 1,
+      }, 2);
+      final play = {
+        'id': 'p1',
+        'at': '2026-10-27T22:40:00+01:00',
+        'trackId': 'rain',
+        'timerMinutes': 45,
+      };
+      equal((await ok('sleep play', play))['night'], '2026-10-28');
+      await fails('sleep play', play, 5);
+      await fails('sleep play', {...play, 'id': 'p2', 'trackId': 'no'}, 3);
+      equal(
+        (await ok('sleep play', {
+          ...play,
+          'id': 'p2',
+          'at': '2026-10-28T00:20:00+01:00',
+        }))['night'],
+        '2026-10-28',
+      );
+      equal(
+        (await ok('sleep play', {
+          ...play,
+          'id': 'nap',
+          'at': '2026-10-28T14:00:00+01:00',
+        }))['night'],
+        null,
+      );
+      await fails('sleep play-delete', {'id': 'nap'}, 2);
+      await ok('sleep play-delete', {'id': 'nap', 'confirm': true});
+      equal(((await ok('sleep plays', {}))['list']! as List).length, 2);
+      final audioNights = {
+        for (final n
+            in (await ok('sleep list', {
+                  'from': '2026-10-25',
+                  'until': '2026-11-03',
+                }))['list']!
+                as List)
+          if ((n as Map)['kind'] == 'main') '${n['date']}',
+      };
+      final series = await ok('metric evaluate', {
+        'metric': {'source': 'sleep', 'field': 'audio'},
+        'from': '2026-10-25',
+        'until': '2026-11-03',
+      });
+      final days =
+          (series['days'] ?? series['values'] ?? series['list'])! as List;
+      for (final d in days.cast<Map<String, Object?>>()) {
+        final date = '${d['date']}';
+        final expected =
+            !audioNights.contains(date) || date.compareTo('2026-10-28') < 0
+            ? null
+            : date == '2026-10-28'
+            ? 1
+            : 0;
+        equal(d['value'] == null ? null : num.parse('${d['value']}'), expected);
+      }
+
       // 5. Backup and logical export keep sleep, marks and the schedule.
       final reference = await ok('sleep plan-view', {
         'from': '2026-10-25',
@@ -425,6 +498,8 @@ void stage4AcceptanceTests() {
           ),
           canonicalJson(reference),
         );
+        equal(((await ok('sleep plays', {}))['list']! as List).length, 2);
+        equal((await ok('sleep audio', {}))['revision'], 1);
       }
     } finally {
       await dir.delete(recursive: true);

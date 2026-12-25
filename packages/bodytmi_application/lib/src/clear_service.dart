@@ -318,6 +318,10 @@ final class ClearService {
         sleepDayKind,
         (r) => _old('${r.snapshot['date']}', before),
       ),
+      'audioPlays': await _records(
+        sleepAudioPlayKind,
+        (r) => _old(SleepAudioPlay.fromJson(r.snapshot).date, before),
+      ),
     });
   }
 

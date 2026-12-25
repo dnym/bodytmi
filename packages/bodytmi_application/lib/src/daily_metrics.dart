@@ -6,6 +6,7 @@ import 'diet_service.dart';
 import 'food_service.dart';
 import 'observation_service.dart';
 import 'practice_service.dart';
+import 'sleep_service.dart';
 import 'training_repository.dart';
 
 /// Evaluates [DailyMetric]s over date ranges (policy bodytmi-daily-metric/1).
@@ -130,6 +131,15 @@ final class DailyMetricService {
     String from,
     String until,
   ) async {
+    // Nights with audio to fall asleep to. Before the first one the app
+    // cannot tell, so those nights stay unknown rather than "no".
+    final audio = <String>{
+      if (m.field == 'audio')
+        for (final p in await SleepService(repository).plays()) ?p.night,
+    };
+    final firstAudio = audio.isEmpty
+        ? null
+        : audio.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
     final out = <String, DayValue>{};
     for (final r in await repository.sleepRecords(
       fromDate: from,
@@ -142,6 +152,12 @@ final class DailyMetricService {
         'inBedMinutes' => r.inBedMinutes,
         'quality' => r.quality,
         'awakenings' => r.awakenings,
+        'audio' =>
+          audio.contains(r.date)
+              ? 1
+              : firstAudio != null && r.date.compareTo(firstAudio) > 0
+              ? 0
+              : null,
         'onsetClock' => clockOn(r.date, r.onset, r.onsetOffset),
         'wakeClock' => clockOn(r.date, r.wakeAt, r.wakeOffset),
         _ => clockOn(

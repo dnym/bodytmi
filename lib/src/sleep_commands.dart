@@ -14,6 +14,11 @@ const sleepCommandNames = [
   'sleep schedule',
   'sleep schedules',
   'sleep sun',
+  'sleep audio',
+  'sleep set-audio',
+  'sleep play',
+  'sleep plays',
+  'sleep play-delete',
   'sleep stats',
   'sleep plan-view',
   'sleep import-validate',
@@ -38,6 +43,11 @@ Future<Map<String, Object?>> executeSleep(
     'sleep schedule' => {'schedule', 'expectedRevision'},
     'sleep schedules' => <String>{},
     'sleep sun' => {'from', 'days'},
+    'sleep audio' => <String>{},
+    'sleep set-audio' => {'audio', 'expectedRevision'},
+    'sleep play' => {'id', 'at', 'trackId', 'timerMinutes'},
+    'sleep plays' => {'from', 'until'},
+    'sleep play-delete' => {'id', 'confirm'},
     'sleep stats' => {'from', 'until'},
     'sleep plan-view' => {'from', 'until'},
     'sleep import-validate' => {'document'},
@@ -123,6 +133,49 @@ Future<Map<String, Object?>> executeSleep(
           ))
             r.describe(),
         ]);
+      case 'sleep audio':
+        return ok(
+          (await sleep.audio())?.toJson() ??
+              {
+                'schemaVersion': 1,
+                'revision': 0,
+                'audio': {'tracks': <Object?>[]},
+              },
+        );
+      case 'sleep set-audio':
+        return ok(
+          (await sleep.setAudio(
+            jsonObject(request['audio'], 'audio'),
+            integer('expectedRevision', min: 0),
+          )).toJson(),
+        );
+      case 'sleep play':
+        final play = await sleep.play(
+          identifier(request, 'id'),
+          requiredString(request, 'at'),
+          identifier(request, 'trackId'),
+          timerMinutes: request['timerMinutes'] == null
+              ? null
+              : integer('timerMinutes'),
+        );
+        return ok({...play.toJson(), 'night': play.night});
+      case 'sleep plays':
+        return ok([
+          for (final p in await sleep.plays(
+            from: request['from'] == null
+                ? null
+                : checkDate(request['from'], 'from'),
+            until: request['until'] == null
+                ? null
+                : checkDate(request['until'], 'until'),
+          ))
+            {...p.toJson(), 'night': p.night},
+        ]);
+      case 'sleep play-delete':
+        if (request['confirm'] != true)
+          invalid('Deleting a play requires confirm:true.');
+        await sleep.deletePlay(identifier(request, 'id'));
+        return ok({'deleted': identifier(request, 'id')});
       case 'sleep mark':
         return ok(
           (await sleep.mark(

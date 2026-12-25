@@ -8,6 +8,8 @@ import 'training_repository.dart';
 
 const sleepDayKind = 'sleep-day';
 const sleepScheduleKind = 'sleep-schedule';
+const sleepAudioKind = 'sleep-audio';
+const sleepAudioPlayKind = 'sleep-audio-play';
 
 String sleepMarkId(String date) => 's${date.replaceAll('-', '')}';
 
@@ -29,6 +31,26 @@ final class SleepScheduleRevision {
     'schemaVersion': 1,
     'revision': number,
     'schedule': schedule.toJson(),
+  };
+}
+
+/// A numbered revision of the audio for falling asleep.
+final class SleepAudioRevision {
+  SleepAudioRevision._(this.number, this.audio);
+  factory SleepAudioRevision.fromJson(Object? input) {
+    final j = jsonObject(input, 'sleep audio revision');
+    checkKeys(j, {'schemaVersion', 'revision', 'audio'});
+    final n = j['revision'];
+    if (j['schemaVersion'] != 1 || n is! int || n < 1)
+      invalid('Invalid sleep audio revision.');
+    return SleepAudioRevision._(n, SleepAudio.fromJson(j['audio']));
+  }
+  final int number;
+  final SleepAudio audio;
+  Map<String, Object?> toJson() => {
+    'schemaVersion': 1,
+    'revision': number,
+    'audio': audio.toJson(),
   };
 }
 
@@ -129,6 +151,81 @@ final class SleepService {
       DietRecord(sleepScheduleKind, 'schedule', next.number, next.toJson()),
     );
     return next;
+  });
+
+  Future<SleepAudioRevision?> audio() async {
+    SleepAudioRevision? latest;
+    for (final r in await repository.dietRecords(kind: sleepAudioKind)) {
+      final x = SleepAudioRevision.fromJson(r.snapshot);
+      if (latest == null || x.number > latest.number) latest = x;
+    }
+    return latest;
+  }
+
+  Future<SleepAudioRevision> setAudio(
+    Map<String, Object?> audio,
+    int expectedRevision,
+  ) => repository.transaction(() async {
+    if (((await this.audio())?.number ?? 0) != expectedRevision)
+      throw const BodyTmiException('conflict', 'Sleep audio changed.');
+    final next = SleepAudioRevision.fromJson({
+      'schemaVersion': 1,
+      'revision': expectedRevision + 1,
+      'audio': audio,
+    });
+    await repository.saveDietRecord(
+      DietRecord(sleepAudioKind, 'audio', next.number, next.toJson()),
+    );
+    return next;
+  });
+
+  /// Audio plays, oldest first, by the date they were started.
+  Future<List<SleepAudioPlay>> plays({String? from, String? until}) async =>
+      [
+          for (final r in await repository.dietRecords(
+            kind: sleepAudioPlayKind,
+          ))
+            SleepAudioPlay.fromJson(r.snapshot),
+        ].where((p) {
+          return (from == null || p.date.compareTo(from) >= 0) &&
+              (until == null || p.date.compareTo(until) < 0);
+        }).toList()
+        ..sort(
+          (a, b) =>
+              parseInstant(a.at, 'at').compareTo(parseInstant(b.at, 'at')),
+        );
+
+  /// Records that a track of the current audio was started.
+  Future<SleepAudioPlay> play(
+    String id,
+    String at,
+    String trackId, {
+    int? timerMinutes,
+  }) => repository.transaction(() async {
+    final track = (await audio())?.audio.tracks
+        .where((t) => t['id'] == trackId)
+        .firstOrNull;
+    if (track == null)
+      throw BodyTmiException('not_found', 'No sleep audio $trackId.');
+    final play = SleepAudioPlay.fromJson({
+      'id': id,
+      'at': at,
+      'trackId': trackId,
+      'title': track['title'],
+      'timerMinutes': ?timerMinutes,
+    });
+    if ((await plays()).any((p) => p.id == id))
+      throw BodyTmiException('conflict', 'Play $id exists.');
+    await repository.saveDietRecord(
+      DietRecord(sleepAudioPlayKind, id, 1, play.toJson()),
+    );
+    return play;
+  });
+
+  Future<void> deletePlay(String id) => repository.transaction(() async {
+    if (!(await plays()).any((p) => p.id == id))
+      throw BodyTmiException('not_found', 'No play $id.');
+    await repository.deleteDietRecord(sleepAudioPlayKind, id);
   });
 
   /// The schedule in force on [date]: latest `from` on or before it, later
