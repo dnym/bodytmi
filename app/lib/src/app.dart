@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +11,8 @@ import 'help.dart';
 import 'l10n/strings.dart';
 import 'language.dart';
 import 'health_connect.dart' show refreshStepsQuietly;
-import 'reminders.dart' show refreshRemindersQuietly;
+import 'measure_reminder.dart' show showDueMeasurements;
+import 'reminders.dart';
 import 'more.dart';
 import 'my_foods.dart' show importSharedBytes;
 import 'shared_file.dart';
@@ -72,8 +74,13 @@ final class _HomeShellState extends State<HomeShell> {
     // preview) once the app is unlocked and showing.
     listenForSharedFiles();
     sharedFileArrived.addListener(_takeSharedFile);
+    tappedReminder.addListener(_openReminder);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _takeSharedFile();
+      _openReminder();
+      if (Platform.isAndroid) {
+        if (notifier case final LocalNotifier n) unawaited(n.listen());
+      }
       if (mounted) loadMeals(ProfileScope.of(context));
     });
   }
@@ -84,8 +91,25 @@ final class _HomeShellState extends State<HomeShell> {
     await importSharedBytes(context, bytes);
   }
 
+  /// Opens the entry sheet of a tapped measurement reminder, after
+  /// unlocking when the profile is locked.
+  Future<void> _openReminder() async {
+    final payload = tappedReminder.value;
+    if (payload == null || !mounted) return;
+    tappedReminder.value = null;
+    await showDueMeasurements(
+      context,
+      measurementsOf(payload),
+      clock: widget.clock,
+    );
+  }
+
+  Timer? _reminders;
+
   @override
   void dispose() {
+    _reminders?.cancel();
+    tappedReminder.removeListener(_openReminder);
     sharedFileArrived.removeListener(_takeSharedFile);
     foodDay.dispose();
     super.dispose();
@@ -100,6 +124,16 @@ final class _HomeShellState extends State<HomeShell> {
       final profile = ProfileScope.of(context);
       refreshStepsQuietly(profile);
       refreshRemindersQuietly(profile);
+    } else if (Platform.isAndroid) {
+      // Something was logged: it may no longer be due.
+      final profile = ProfileScope.of(context);
+      if (movesReminders(profile.lastWrite)) {
+        _reminders?.cancel();
+        _reminders = Timer(
+          const Duration(seconds: 3),
+          () => refreshRemindersQuietly(profile),
+        );
+      }
     }
   }
 

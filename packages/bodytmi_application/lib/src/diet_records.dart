@@ -45,8 +45,8 @@ final Map<String, _Decoder> _decoders = {
     checkKeys(s, {'routineId', 'date', 'at', 'status'});
     final date = checkDate(s['date'], 'date');
     parseInstant(s['at'], 'at');
-    if (s['status'] != 'checked' && s['status'] != 'unchecked')
-      invalid('A routine check is checked or unchecked.');
+    if (!const {'checked', 'unchecked', 'skipped'}.contains(s['status']))
+      invalid('A routine check is checked, unchecked or skipped.');
     return (routineCheckId(identifier(s, 'routineId'), date), 1);
   },
   trialKind: (s) => (Trial.fromJson(s).id, 1),

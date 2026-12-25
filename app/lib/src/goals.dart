@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'help.dart';
 import 'l10n/strings.dart';
+import 'measure_reminder.dart';
 import 'reminders.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
@@ -96,7 +97,11 @@ final class _GoalsData {
     this.routines,
     this.trials,
     this.reviews,
+    this.items,
   );
+
+  /// What routines can ask to measure, for their names.
+  final List<MeasureItem> items;
   final List<Map<String, Object?>> routines;
   final List<Map<String, Object?>> reviews;
   final List<Map<String, Object?>> goals;
@@ -214,6 +219,7 @@ final class _GoalsScreenState extends State<GoalsScreen> {
     // Any change (a routine ticked, added or done by its evidence) can move
     // reminders; the schedule is rebuilt in the background.
     unawaited(refreshRemindersQuietly(p));
+    final s = S.of(context);
     final list = await p.call<Map<String, Object?>>('goal list');
     final goals = [
       for (final g in (list['goals'] as List?) ?? const [])
@@ -249,6 +255,7 @@ final class _GoalsScreenState extends State<GoalsScreen> {
         for (final r in await p.call<List<Object?>>('review list'))
           r! as Map<String, Object?>,
       ],
+      await MeasureItem.all(p, s),
     );
   }
 
@@ -464,8 +471,7 @@ final class _GoalsScreenState extends State<GoalsScreen> {
       for (final r in (d.today['routines'] as List?) ?? const [])
         '${at(r, ['routine', 'id'])}': r as Map<String, Object?>,
     };
-    bool ended(Map<String, Object?> r) =>
-        r['until'] != null && '${r['until']}'.compareTo(_today) <= 0;
+    bool ended(Map<String, Object?> r) => routineEnded(r, _today);
     Widget card(Map<String, Object?> routine) {
       final today = due['${routine['id']}'];
       final r = today ?? {'routine': routine};
@@ -492,7 +498,10 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                   ),
                   Muted(
                     [
-                      _routineLine(s, r),
+                      _routineLine(s, d.items, r),
+                      if (today?['since'] case final String since)
+                        if (today?['status'] == 'not-logged')
+                          s.dueSince(f.shortDate(since)),
                       if (ended(routine))
                         s.routineEnded(f.shortDate('${routine['until']}'))
                       else if (today == null)
@@ -509,7 +518,32 @@ final class _GoalsScreenState extends State<GoalsScreen> {
                 onPressed: () => _check(context, today),
                 child: Text(done ? s.undo : s.done),
               ),
+            if (today?['status'] == 'not-logged' &&
+                at(routine, ['action', 'kind']) == 'observation')
+              TextButton(
+                onPressed: () => showDueMeasurements(context, [
+                  '${routine['id']}',
+                ], clock: widget.clock),
+                child: Text(s.log),
+              ),
             _ItemMenu([
+              if (today?['status'] == 'not-logged')
+                (
+                  s.skipThisTime,
+                  () => _guarded(
+                    context,
+                    (p) => skipRoutine(p, '${routine['id']}', _now),
+                  ),
+                ),
+              if (!ended(routine))
+                (
+                  s.changeSchedule,
+                  () => showModalBottomSheet<void>(
+                    context: context,
+                    isScrollControlled: true,
+                    builder: (_) => ReminderSheet(routine: routine, now: _now),
+                  ),
+                ),
               if (ended(routine))
                 (
                   s.startRoutineAgain,
@@ -557,19 +591,32 @@ final class _GoalsScreenState extends State<GoalsScreen> {
     ];
   }
 
-  static String _routineLine(S s, Map<String, Object?> r) {
+  static String _routineLine(
+    S s,
+    List<MeasureItem> items,
+    Map<String, Object?> r,
+  ) {
+    final routine = r['routine']! as Map<String, Object?>;
     final action = (at(r, ['routine', 'action']) as Map?) ?? const {};
     final what = switch (action['kind']) {
       'practice' => s.routinePractice('${action['practiceId']}'),
       'activity' => s.routineActivity('${action['category']}'),
-      'observation' => s.routineLog('${action['measure']}'),
+      'observation' =>
+        items
+                .where((i) => i.remindedBy(routine))
+                .firstOrNull
+                ?.reminderName(s) ??
+            s.routineLog('${action['measure']}'),
       _ => s.tickWhenDone,
     };
     final due = at(r, ['due', 'clock']);
     return [
       what,
-      if (due != null) s.routineDue('$due'),
+      scheduleText(s, routine['schedule']! as Map<String, Object?>),
+      if (due != null && at(routine, ['schedule', 'at']) == null)
+        s.routineDue('$due'),
       if (r['status'] == 'done') s.routineDone,
+      if (r['status'] == 'skipped') s.routineSkipped,
     ].join(' · ');
   }
 
@@ -948,8 +995,9 @@ final class _GoalSheetState extends State<GoalSheet> {
   }
 }
 
-/// Adds a routine: a check, a practice or an activity category, due at a
-/// clock time or a number of minutes after waking.
+/// Adds a routine: a check, a measurement, a practice or an activity
+/// category, on chosen days or every few weeks or months, at a clock time
+/// or a number of minutes after waking.
 final class RoutineSheet extends StatefulWidget {
   const RoutineSheet({super.key, required this.today});
   final DateTime today;
@@ -961,28 +1009,38 @@ final class RoutineSheet extends StatefulWidget {
 final class _RoutineSheetState extends State<RoutineSheet> {
   final name = TextEditingController();
   final detail = TextEditingController();
-  final offset = TextEditingController(text: '30');
+  final draft = ScheduleDraft();
   String kind = 'check';
-  bool afterWaking = false;
-  late DateTime time = DateTime(
-    widget.today.year,
-    widget.today.month,
-    widget.today.day,
-    8,
-  );
+  List<MeasureItem>? items;
+  MeasureItem? item;
   String? problem;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (items == null) {
+      items = const [];
+      MeasureItem.all(ProfileScope.of(context), S.of(context)).then((v) {
+        if (mounted) setState(() => items = v);
+      });
+    }
+  }
 
   @override
   void dispose() {
     name.dispose();
     detail.dispose();
-    offset.dispose();
+    draft.dispose();
     super.dispose();
   }
 
   void _save() {
     final s = S.of(context);
-    if (name.text.trim().isEmpty) {
+    if (kind == 'observation' && item == null) {
+      setState(() => problem = s.chooseWhatToMeasure);
+      return;
+    }
+    if (name.text.trim().isEmpty && kind != 'observation') {
       setState(() => problem = s.nameRoutine);
       return;
     }
@@ -990,7 +1048,7 @@ final class _RoutineSheetState extends State<RoutineSheet> {
       RegExp(r'[^a-z0-9]+'),
       '-',
     );
-    if (kind != 'check' && slug.isEmpty) {
+    if ((kind == 'practice' || kind == 'activity') && slug.isEmpty) {
       setState(
         () => problem = kind == 'practice'
             ? s.namePracticeId
@@ -998,25 +1056,23 @@ final class _RoutineSheetState extends State<RoutineSheet> {
       );
       return;
     }
-    final minutes = int.tryParse(offset.text.trim());
-    if (afterWaking && minutes == null) {
-      setState(() => problem = s.minutesWholeNumber);
+    final (:schedule, problem: wrong) = draft.read(s);
+    if (schedule == null) {
+      setState(() => problem = wrong);
       return;
     }
-    String two(int v) => v.toString().padLeft(2, '0');
     final routine = {
       'id': 'routine-${stamp(DateTime.now())}',
-      'name': name.text.trim(),
+      'name': name.text.trim().isEmpty
+          ? item!.reminderName(s)
+          : name.text.trim(),
       'action': switch (kind) {
+        'observation' => item!.action,
         'practice' => {'kind': 'practice', 'practiceId': slug},
         'activity' => {'kind': 'activity', 'category': slug},
         _ => {'kind': 'check'},
       },
-      'schedule': afterWaking
-          ? {
-              'relative': {'anchor': 'wake', 'offsetMinutes': minutes},
-            }
-          : {'at': '${two(time.hour)}:${two(time.minute)}'},
+      'schedule': schedule,
       'from': isoDate(widget.today),
     };
     saveAndClose(
@@ -1044,17 +1100,42 @@ final class _RoutineSheetState extends State<RoutineSheet> {
           ),
         ),
         const SizedBox(height: 10),
-        SegmentedButton<String>(
-          segments: [
-            ButtonSegment(value: 'check', label: Text(s.tick)),
-            ButtonSegment(value: 'practice', label: Text(s.practice)),
-            ButtonSegment(value: 'activity', label: Text(s.activity)),
+        Wrap(
+          spacing: 8,
+          children: [
+            for (final (key, label) in [
+              ('check', s.tick),
+              ('observation', s.measurement),
+              ('practice', s.practice),
+              ('activity', s.activity),
+            ])
+              ChoiceChip(
+                key: ValueKey('routine-$key'),
+                label: Text(label),
+                selected: kind == key,
+                onSelected: (_) => setState(() => kind = key),
+              ),
           ],
-          selected: {kind},
-          showSelectedIcon: false,
-          onSelectionChanged: (v) => setState(() => kind = v.single),
         ),
-        if (kind != 'check')
+        if (kind == 'observation')
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: DropdownButtonFormField<MeasureItem>(
+              key: const ValueKey('routine-item'),
+              isExpanded: true,
+              initialValue: item,
+              decoration: InputDecoration(
+                labelText: s.whatToMeasure,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                for (final i in items ?? const <MeasureItem>[])
+                  DropdownMenuItem(value: i, child: Text(i.name)),
+              ],
+              onChanged: (v) => setState(() => item = v),
+            ),
+          ),
+        if (kind == 'practice' || kind == 'activity')
           Padding(
             padding: const EdgeInsets.only(top: 10),
             child: TextField(
@@ -1070,27 +1151,8 @@ final class _RoutineSheetState extends State<RoutineSheet> {
               ),
             ),
           ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(s.relativeToWaking),
-          value: afterWaking,
-          onChanged: (v) => setState(() => afterWaking = v),
-        ),
-        if (afterWaking)
-          TextField(
-            controller: offset,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: s.minutesAfterWaking,
-              suffixText: 'min',
-            ),
-          )
-        else
-          TimeRow(
-            label: s.dueAt,
-            value: time,
-            onChanged: (t) => setState(() => time = t),
-          ),
+        const SizedBox(height: 10),
+        ScheduleFields(draft: draft, onChanged: () => setState(() {})),
         if (problem != null) ProblemText(problem!),
       ],
     );

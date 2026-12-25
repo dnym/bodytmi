@@ -3082,4 +3082,80 @@ final class StringsSv extends S {
       'eller lägg till det som en ny övning.';
   @override
   String get nothingToDecide => 'Inget att besluta: målen är kvar som de är.';
+
+  // Reminders per item (measure_reminder.dart).
+  @override
+  String logItem(String item) => 'Logga $item';
+  @override
+  String remindMe(String item) => 'Påminn mig: $item';
+  @override
+  String get remindMeToMeasure => 'Påminn mig att mäta:';
+  @override
+  String get stopReminding => 'Sluta påminna mig';
+  @override
+  String get skipThisTime => 'Hoppa över den här gången';
+  @override
+  String get routineSkipped => 'överhoppad';
+  @override
+  String dueSince(String date) => 'skulle göras $date';
+  @override
+  String get dueNow => 'dags i dag';
+  @override
+  String nextOn(String date) => 'nästa $date';
+  @override
+  String get dueMeasurements => 'Dags att mäta';
+  @override
+  String get changeSchedule => 'Ändra dagar och tid';
+  @override
+  String get measurement => 'Mätning';
+  @override
+  String get whatToMeasure => 'Vad som ska mätas';
+  @override
+  String get chooseWhatToMeasure => 'Välj vad som ska mätas.';
+  @override
+  String get onDays => 'Valda dagar';
+  @override
+  String get everyNWeeks => 'Med veckors mellanrum';
+  @override
+  String get everyNMonths => 'Med månaders mellanrum';
+  @override
+  String get weeksBetween => 'Veckor emellan';
+  @override
+  String get monthsBetween => 'Månader emellan';
+  @override
+  String get intervalHelp =>
+      'Räknas från när du senast loggade eller hoppade över.';
+  @override
+  String get intervalDayHelp =>
+      'Valfritt: den veckodag som är närmast det datumet.';
+  @override
+  String get enterInterval => 'Ange ett heltal från 1 till 52.';
+  @override
+  String get chooseADay => 'Välj minst en dag.';
+  @override
+  String get staysDueNote => 'Ligger kvar tills du loggar eller hoppar över.';
+  @override
+  String get lapsesNote => 'En missad dag släpps; nästa kommer som vanligt.';
+  @override
+  String get everyDay => 'Varje dag';
+  @override
+  String everyWeekday(int day) => '${prettyId(weekdays[day - 1])}ar';
+  @override
+  String weekdayShort(int day) => prettyId(weekdays[day - 1].substring(0, 3));
+  @override
+  String everyInterval(int count, String unit) {
+    final what = unit == 'week' ? 'vecka' : 'månad';
+    return switch (count) {
+      1 => 'Varje $what',
+      2 => 'Varannan $what',
+      _ when const {1, 2}.contains(count % 10) && count ~/ 10 != 1 =>
+        'Var $count:a $what',
+      _ => 'Var $count:e $what',
+    };
+  }
+
+  @override
+  String afterWaking(int minutes) => minutes < 0
+      ? '${-minutes} min före uppvaknandet'
+      : '$minutes min efter uppvaknandet';
 }

@@ -1909,6 +1909,38 @@ abstract class S {
   String plusBackoff(int count);
   String get noLibraryMatches;
   String get nothingToDecide;
+
+  // Reminders per item (measure_reminder.dart).
+  String logItem(String item);
+  String remindMe(String item);
+  String get remindMeToMeasure;
+  String get stopReminding;
+  String get skipThisTime;
+  String get routineSkipped;
+  String dueSince(String date);
+  String get dueNow;
+  String nextOn(String date);
+  String get dueMeasurements;
+  String get changeSchedule;
+  String get measurement;
+  String get whatToMeasure;
+  String get chooseWhatToMeasure;
+  String get onDays;
+  String get everyNWeeks;
+  String get everyNMonths;
+  String get weeksBetween;
+  String get monthsBetween;
+  String get intervalHelp;
+  String get intervalDayHelp;
+  String get enterInterval;
+  String get chooseADay;
+  String get staysDueNote;
+  String get lapsesNote;
+  String get everyDay;
+  String everyWeekday(int day);
+  String weekdayShort(int day);
+  String everyInterval(int count, String unit);
+  String afterWaking(int minutes);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

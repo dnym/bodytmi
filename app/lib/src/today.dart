@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'format.dart';
 import 'goals.dart' show openGoals;
 import 'l10n/strings.dart';
+import 'measure_reminder.dart' show showDueMeasurements;
 import 'meals.dart' show mealName;
 import 'sleep.dart' show openSleep;
 import 'practice.dart' show openPractices;
@@ -382,7 +383,12 @@ final class _TodayScreenState extends State<TodayScreen> {
         onOpen: () => openGoals(context, clock: widget.clock),
         child: d.routines.isEmpty
             ? EmptyNote(s.noRoutines)
-            : Column(children: [for (final r in d.routines) _RoutineRow(r)]),
+            : Column(
+                children: [
+                  for (final r in d.routines)
+                    _RoutineRow(r, _logRoutine(context, r)),
+                ],
+              ),
       ),
       SectionCard(
         title: s.lastNight,
@@ -404,6 +410,15 @@ final class _TodayScreenState extends State<TodayScreen> {
       ),
     ];
   }
+
+  /// Opens the entry sheet of a due measurement; null for other routines.
+  VoidCallback? _logRoutine(BuildContext context, Map<String, Object?> r) =>
+      r['status'] == 'not-logged' &&
+          at(r, ['routine', 'action', 'kind']) == 'observation'
+      ? () => showDueMeasurements(context, [
+          '${at(r, ['routine', 'id'])}',
+        ], clock: widget.clock)
+      : null;
 
   List<Widget> _byTime(BuildContext context, TodayData d) {
     final f = Fmt.of(context);
@@ -488,11 +503,12 @@ final class _TodayScreenState extends State<TodayScreen> {
     }
     final anytime = <(String, VoidCallback?)>[];
     for (final r in d.routines) {
-      if (r['status'] == 'done') continue;
+      if (r['status'] != 'not-logged') continue;
+      final open = _logRoutine(context, r) ?? goals;
       final name = at(r, ['routine', 'name'])! as String;
       final clock = at(r, ['due', 'clock']) as String?;
       if (clock == null) {
-        anytime.add((name, goals));
+        anytime.add((name, open));
       } else {
         events.add(
           TimelineEvent(
@@ -500,7 +516,7 @@ final class _TodayScreenState extends State<TodayScreen> {
             name,
             s.routineLower,
             planned: true,
-            onOpen: goals,
+            onOpen: open,
           ),
         );
       }
@@ -642,8 +658,11 @@ final class FoodSummary extends StatelessWidget {
 }
 
 final class _RoutineRow extends StatelessWidget {
-  const _RoutineRow(this.r);
+  const _RoutineRow(this.r, this.onLog);
   final Map<String, Object?> r;
+
+  /// Logs a due measurement; null for other routines and done ones.
+  final VoidCallback? onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -651,31 +670,40 @@ final class _RoutineRow extends StatelessWidget {
     final clock = at(r, ['due', 'clock']) as String?;
     final scheme = Theme.of(context).colorScheme;
     final s = S.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        children: [
-          Icon(
-            done ? Icons.check_circle : Icons.radio_button_unchecked,
-            color: done ? scheme.primary : AppColors.of(context).line,
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(at(r, ['routine', 'name'])! as String),
-                Muted(
-                  done
-                      ? s.routineDone
-                      : clock == null
-                      ? s.routineAnyTime
-                      : s.routineDue(clock),
-                ),
-              ],
+    final since = r['since'] as String?;
+    return InkWell(
+      onTap: onLog,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Icon(
+              done ? Icons.check_circle : Icons.radio_button_unchecked,
+              color: done ? scheme.primary : AppColors.of(context).line,
             ),
-          ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(at(r, ['routine', 'name'])! as String),
+                  Muted(
+                    done
+                        ? s.routineDone
+                        : r['status'] == 'skipped'
+                        ? s.routineSkipped
+                        : since != null
+                        ? s.dueSince(Fmt.of(context).shortDate(since))
+                        : clock == null
+                        ? s.routineAnyTime
+                        : s.routineDue(clock),
+                  ),
+                ],
+              ),
+            ),
+            if (onLog != null) const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     );
   }

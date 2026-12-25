@@ -20,6 +20,8 @@ const planningCommandNames = [
   'routine save',
   'routine list',
   'routine check',
+  'routine skip',
+  'routine next',
   'routine delete',
   'today show',
   'trial save',
@@ -78,7 +80,8 @@ Future<Map<String, Object?>> executePlanning(
     'review list' => <String>{},
     'goal progress' => {'id', 'asOf'},
     'routine save' => {'routine', 'expectedVersion'},
-    'routine check' => {'routineId', 'date', 'at', 'undo'},
+    'routine check' || 'routine skip' => {'routineId', 'date', 'at', 'undo'},
+    'routine next' => {'date'},
     'goal delete' ||
     'routine delete' ||
     'trial delete' ||
@@ -251,11 +254,13 @@ Future<Map<String, Object?>> executePlanning(
         );
       case 'routine list':
         return ok([for (final r in await planning.routines()) r.toJson()]);
-      case 'routine check':
+      case 'routine next':
+        return ok(await planning.nextDue(checkDate(request['date'], 'date')));
+      case 'routine check' || 'routine skip':
         final undo = request['undo'] ?? false;
         if (undo is! bool) invalid('undo is a boolean.');
         return ok(
-          await planning.check(
+          await (command == 'routine skip' ? planning.skip : planning.check)(
             identifier(request, 'routineId'),
             checkDate(request['date'], 'date'),
             requiredString(request, 'at'),

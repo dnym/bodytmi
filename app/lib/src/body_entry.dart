@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'measure_reminder.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'session.dart' show parseDecimal;
@@ -21,7 +22,7 @@ Future<void> showBodyEntry(BuildContext context, {DateTime? clock}) =>
 const _commonSites = ['waist', 'hip', 'neck'];
 
 /// Every circumference site the built-in measure knows, in its order.
-const _allSites = [
+const circumferenceSites = [
   'waist',
   'navel',
   'hip',
@@ -148,9 +149,15 @@ final class _BodyEntrySheetState extends State<BodyEntrySheet> {
   Widget build(BuildContext context) {
     final s = S.of(context);
     final more = [
-      for (final x in _allSites)
+      for (final x in circumferenceSites)
         if (!sites.containsKey(x)) x,
     ];
+    Widget remindable(MeasureItem item, Widget field) => Remindable(
+      key: ValueKey(item.key),
+      item: item,
+      now: widget.now,
+      child: field,
+    );
     return EntrySheet(
       title: s.logBody,
       action: s.save,
@@ -162,34 +169,40 @@ final class _BodyEntrySheetState extends State<BodyEntrySheet> {
           onChanged: (t) => setState(() => at = t),
         ),
         const SizedBox(height: 8),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: DecimalField(
-                controller: mass,
-                label: s.weight,
-                suffix: unit,
-                autofocus: true,
+        remindable(
+          MeasureItem.weight(s),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: DecimalField(
+                  controller: mass,
+                  label: s.weight,
+                  suffix: unit,
+                  autofocus: true,
+                ),
               ),
-            ),
-            const SizedBox(width: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'kg', label: Text('kg')),
-                ButtonSegment(value: 'lb', label: Text('lb')),
-              ],
-              selected: {unit},
-              showSelectedIcon: false,
-              onSelectionChanged: (v) => setState(() => unit = v.single),
-            ),
-          ],
+              const SizedBox(width: 8),
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'kg', label: Text('kg')),
+                  ButtonSegment(value: 'lb', label: Text('lb')),
+                ],
+                selected: {unit},
+                showSelectedIcon: false,
+                onSelectionChanged: (v) => setState(() => unit = v.single),
+              ),
+            ],
+          ),
         ),
-        DecimalField(
-          controller: fat,
-          label: s.bodyFatScale,
-          suffix: '%',
-          helper: s.bodyFatScaleHelp,
+        remindable(
+          MeasureItem.bodyFat(s),
+          DecimalField(
+            controller: fat,
+            label: s.bodyFatScale,
+            suffix: '%',
+            helper: s.bodyFatScaleHelp,
+          ),
         ),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
@@ -198,10 +211,13 @@ final class _BodyEntrySheetState extends State<BodyEntrySheet> {
           subtitle: Text(s.measurementsNote),
           children: [
             for (final e in sites.entries)
-              DecimalField(
-                controller: e.value,
-                label: s.circumferenceSite(e.key),
-                suffix: 'cm',
+              remindable(
+                MeasureItem.circumference(s, e.key),
+                DecimalField(
+                  controller: e.value,
+                  label: s.circumferenceSite(e.key),
+                  suffix: 'cm',
+                ),
               ),
             if (more.isNotEmpty)
               Align(

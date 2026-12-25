@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'measure_reminder.dart';
 import 'globe.dart';
 import 'profile.dart';
 import 'quick_entry.dart' show DecimalField, ProblemText;
@@ -259,10 +260,14 @@ final class _FactsFormState extends State<_FactsForm> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              DecimalField(
-                controller: height,
-                label: S.of(context).height,
-                suffix: 'cm',
+              Remindable(
+                item: MeasureItem.height(S.of(context)),
+                now: widget.today,
+                child: DecimalField(
+                  controller: height,
+                  label: S.of(context).height,
+                  suffix: 'cm',
+                ),
               ),
               if (widget.facts.height?['date'] case final String d)
                 Muted(

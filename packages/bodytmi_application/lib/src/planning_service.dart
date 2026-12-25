@@ -1,6 +1,7 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'daily_metrics.dart';
+import 'observation_service.dart';
 import 'plan_service.dart';
 import 'practice_service.dart';
 import 'sleep_service.dart';
@@ -140,14 +141,25 @@ final class PlanningService {
   Future<Routine> saveRoutine(
     Map<String, Object?> routine,
     int expectedVersion,
-  ) async => Routine.fromJson(
-    await _save(
-      routineKind,
-      routine,
-      expectedVersion,
-      (j) => Routine.fromJson(j).toJson(),
-    ),
-  );
+  ) => repository.transaction(() async {
+    final saved = Routine.fromJson(
+      await _save(
+        routineKind,
+        routine,
+        expectedVersion,
+        (j) => Routine.fromJson(j).toJson(),
+      ),
+    );
+    // A mistyped site would never be done by any value.
+    final attributes = saved.action['attributes'] as Map?;
+    if (attributes != null) {
+      final measure = await ObservationService(
+        repository,
+      ).measure('${saved.action['measure']}');
+      requireSeries(measure, attributes.cast<String, String>());
+    }
+    return saved;
+  });
 
   Future<List<Routine>> routines() async => [
     for (final r in await _records(routineKind)) Routine.fromJson(r),
@@ -207,20 +219,133 @@ final class PlanningService {
     return record;
   });
 
+  /// Skips a due routine on [date]: neutral, and an interval counts from
+  /// here. [undo] makes it due again.
+  Future<Map<String, Object?>> skip(
+    String routineId,
+    String date,
+    String at, {
+    bool undo = false,
+  }) => repository.transaction(() async {
+    final routine = Routine.fromJson(await _one(routineKind, routineId));
+    checkDate(date, 'date');
+    parseInstant(at, 'at');
+    final state = await _state(routine, date);
+    if (undo) {
+      if (!state.skipped)
+        throw BodyTmiException(
+          'conflict',
+          'Routine $routineId is not skipped on $date.',
+        );
+    } else {
+      if (state.evidence.isNotEmpty)
+        throw BodyTmiException(
+          'conflict',
+          'Routine $routineId is already done on $date.',
+        );
+      if (state.since == null)
+        throw BodyTmiException(
+          'conflict',
+          'Routine $routineId is not due on $date.',
+        );
+    }
+    final record = {
+      'routineId': routineId,
+      'date': date,
+      'at': at,
+      'status': undo ? 'unchecked' : 'skipped',
+    };
+    await repository.saveDietRecord(
+      DietRecord(routineCheckKind, routineCheckId(routineId, date), 1, record),
+    );
+    return record;
+  });
+
+  /// Policy bodytmi-routine-next/1: for every routine not ended by [date],
+  /// the next date it is due (that date itself while it is not done), or
+  /// null when it ends first.
+  Future<Map<String, Object?>> nextDue(String date) async {
+    checkDate(date, 'date');
+    return {
+      'policy': 'bodytmi-routine-next/1',
+      'date': date,
+      'routines': [
+        for (final r in await routines())
+          if (r.json['until'] == null ||
+              date.compareTo(r.json['until']! as String) < 0)
+            await () async {
+              final state = await _state(r, date);
+              final done = state.evidence.isNotEmpty || state.skipped;
+              return {
+                'routineId': r.id,
+                'next': r.nextDue(date, state.last, doneToday: done),
+                if (!done && state.since != null && state.since != date)
+                  'since': state.since,
+              };
+            }(),
+      ],
+    };
+  }
+
+  /// How a routine stands on [date]: due since when (null: not due), its
+  /// evidence that day, whether it was skipped that day, and the latest
+  /// earlier date it was done or skipped (only looked up when it matters).
+  Future<
+    ({
+      String? since,
+      List<Map<String, Object?>> evidence,
+      bool skipped,
+      String? last,
+    })
+  >
+  _state(Routine r, String date) async {
+    final checks = [
+      for (final c in await _records(routineCheckKind))
+        if (c['routineId'] == r.id) c,
+    ];
+    String? last;
+    if (r.staysDue) {
+      for (final d in [
+        for (final (day, _) in await _evidence(r, checks, null, date)) day,
+        for (final c in checks)
+          if (c['status'] == 'skipped') c['date']! as String,
+      ]) {
+        if (d.compareTo(date) < 0 && (last == null || d.compareTo(last) > 0))
+          last = d;
+      }
+    }
+    return (
+      since: r.dueSince(date, last),
+      evidence: [
+        for (final (_, e) in await _evidence(r, checks, date, addDays(date, 1)))
+          e,
+      ],
+      skipped: checks.any((c) => c['date'] == date && c['status'] == 'skipped'),
+      last: last,
+    );
+  }
+
   /// Policy bodytmi-today/1: routines due on [date] with their due time and
   /// evidence, and active goals with progress. A routine without evidence
-  /// is `not-logged`, never missed.
+  /// is `not-logged`, never missed; `skipped` when it was skipped that day.
+  /// `since` is given when an earlier day is still due.
   Future<Map<String, Object?>> today(String date) async {
     checkDate(date, 'date');
     final routines = <Map<String, Object?>>[];
     for (final r in await this.routines()) {
-      if (!r.activeOn(date)) continue;
-      final evidence = await _evidence(r, date);
+      if (!r.inForce(date)) continue;
+      final state = await _state(r, date);
+      if (state.since == null) continue;
       routines.add({
         'routine': r.toJson(),
         'due': await _due(r, date),
-        'status': evidence.isEmpty ? 'not-logged' : 'done',
-        'evidence': evidence,
+        if (state.since != date) 'since': state.since,
+        'status': state.evidence.isNotEmpty
+            ? 'done'
+            : state.skipped
+            ? 'skipped'
+            : 'not-logged',
+        'evidence': state.evidence,
       });
     }
     final goals = [
@@ -238,46 +363,59 @@ final class PlanningService {
     };
   }
 
-  Future<List<Map<String, Object?>>> _evidence(Routine r, String date) async {
+  /// What completed the routine from [from] (null: ever) until [until]
+  /// (exclusive), each with its date.
+  Future<List<(String, Map<String, Object?>)>> _evidence(
+    Routine r,
+    List<Map<String, Object?>> checks,
+    String? from,
+    String until,
+  ) async {
     final a = r.action;
-    final next = addDays(date, 1);
+    bool within(String date) =>
+        (from == null || date.compareTo(from) >= 0) &&
+        date.compareTo(until) < 0;
     switch (a['kind']) {
       case 'activity':
         return [
           for (final x in await repository.activityRecords(
-            fromDate: date,
-            untilDate: next,
+            fromDate: from,
+            untilDate: until,
           ))
             if (x.countsToward.contains(a['category']))
-              {'activity': x.id, 'start': x.json['start']},
+              (x.date, {'activity': x.id, 'start': x.json['start']}),
         ];
       case 'practice':
         return [
           for (final s in await PracticeService(repository).sessions())
-            if (s.date == date &&
+            if (within(s.date) &&
                 s.status == 'confirmed' &&
                 s.practiceId == a['practiceId'])
-              {'practiceSession': s.id, 'startedAt': s.json['startedAt']},
+              (
+                s.date,
+                {'practiceSession': s.id, 'startedAt': s.json['startedAt']},
+              ),
         ];
       case 'observation':
+        final wanted = (a['attributes'] as Map?) ?? const {};
         return [
           for (final o in await repository.observationRecords(
             measureId: a['measure']! as String,
-            fromDate: date,
-            untilDate: next,
+            fromDate: from,
+            untilDate: until,
           ))
-            if (!o.deleted) {'observation': o.observation.id},
+            if (!o.deleted &&
+                wanted.entries.every(
+                  (e) => o.observation.attributes[e.key] == e.value,
+                ))
+              (o.observation.localDate, {'observation': o.observation.id}),
         ];
       default:
-        final checks = await _records(routineCheckKind);
-        final c = checks
-            .where((x) => x['routineId'] == r.id && x['date'] == date)
-            .firstOrNull;
-        return c == null || c['status'] != 'checked'
-            ? const []
-            : [
-                {'checkedAt': c['at']},
-              ];
+        return [
+          for (final c in checks)
+            if (c['status'] == 'checked' && within(c['date']! as String))
+              (c['date']! as String, {'checkedAt': c['at']}),
+        ];
     }
   }
 

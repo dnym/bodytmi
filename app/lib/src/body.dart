@@ -4,6 +4,7 @@ import 'package:bodytmi_core/bodytmi_core.dart';
 import 'body_detail.dart';
 import 'format.dart';
 import 'l10n/strings.dart';
+import 'measure_reminder.dart';
 import 'profile.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -145,7 +146,16 @@ final class _BodyScreenState extends State<BodyScreen> {
         children: [
           SectionCard(
             title: s.mass,
-            trailing: Muted(s.trendHealth),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Muted(s.trendHealth),
+                Remindable(
+                  item: MeasureItem.weight(s),
+                  now: widget.clock ?? DateTime.now(),
+                ),
+              ],
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

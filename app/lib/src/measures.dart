@@ -1,9 +1,11 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
+import 'package:bodytmi_locale/bodytmi_locale.dart' show PresentationLocale;
 import 'package:material_ui/material_ui.dart';
 
 import 'format.dart';
 import 'journal.dart' show RatingField;
 import 'l10n/strings.dart';
+import 'measure_reminder.dart';
 import 'profile.dart';
 import 'quick_entry.dart';
 import 'removal.dart';
@@ -320,7 +322,15 @@ final class MeasureScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = S.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text('${measure['name']}')),
+      appBar: AppBar(
+        title: Text('${measure['name']}'),
+        actions: [
+          Remindable(
+            item: MeasureItem.of(measure),
+            now: clock ?? DateTime.now(),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         key: const ValueKey('add-value'),
         onPressed: () => showModalBottomSheet<void>(
@@ -434,6 +444,96 @@ final class MeasureScreen extends StatelessWidget {
   }
 }
 
+/// One value being entered, by the measure's kind.
+final class MeasureInput {
+  MeasureInput(this.kind, this.unit);
+
+  /// quantity, rating, boolean or text.
+  final String kind;
+  final String unit;
+  final text = TextEditingController();
+  int? rating;
+  bool? yes;
+
+  void dispose() => text.dispose();
+
+  /// The value as recorded; null when nothing is entered.
+  ({Object? value, bool invalid}) read(PresentationLocale locale) {
+    final typed = text.text.trim();
+    switch (kind) {
+      case 'quantity':
+        if (typed.isEmpty) return (value: null, invalid: false);
+        final v = parseDecimal(locale, typed);
+        return (
+          value: v == null ? null : {'value': v, 'unit': unit},
+          invalid: v == null,
+        );
+      case 'rating':
+        return (value: rating, invalid: false);
+      case 'boolean':
+        return (value: yes, invalid: false);
+      default:
+        return (value: typed.isEmpty ? null : typed, invalid: false);
+    }
+  }
+
+  Widget field({
+    required Key key,
+    required String label,
+    required VoidCallback onChanged,
+    bool autofocus = false,
+  }) => switch (kind) {
+    'quantity' => DecimalField(
+      key: key,
+      controller: text,
+      label: label,
+      suffix: unitText(unit).isEmpty ? null : unitText(unit),
+      autofocus: autofocus,
+    ),
+    'rating' => RatingField(
+      key: key,
+      label: label,
+      anchors: const ('0', '10'),
+      value: rating,
+      onChanged: (v) {
+        rating = v;
+        onChanged();
+      },
+    ),
+    'boolean' => Builder(
+      key: key,
+      builder: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label),
+          const SizedBox(height: 6),
+          SegmentedButton<bool>(
+            segments: [
+              ButtonSegment(value: true, label: Text(S.of(context).yes)),
+              ButtonSegment(value: false, label: Text(S.of(context).no)),
+            ],
+            emptySelectionAllowed: true,
+            selected: {?yes},
+            onSelectionChanged: (v) {
+              yes = v.isEmpty ? null : v.single;
+              onChanged();
+            },
+          ),
+        ],
+      ),
+    ),
+    _ => TextField(
+      key: key,
+      controller: text,
+      maxLines: 4,
+      decoration: InputDecoration(
+        labelText: label,
+        border: const OutlineInputBorder(),
+      ),
+    ),
+  };
+}
+
 /// Records one value of a measure at a chosen time.
 final class MeasureValueSheet extends StatefulWidget {
   const MeasureValueSheet({
@@ -449,39 +549,27 @@ final class MeasureValueSheet extends StatefulWidget {
 }
 
 final class _MeasureValueSheetState extends State<MeasureValueSheet> {
-  final text = TextEditingController();
+  late final input = MeasureInput(
+    '${widget.measure['kind']}',
+    '${widget.measure['unit']}',
+  );
   late DateTime at = widget.now;
-  int? rating;
-  bool? yes;
   String? problem;
   bool busy = false;
 
-  String get kind => '${widget.measure['kind']}';
-
   @override
   void dispose() {
-    text.dispose();
+    input.dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     final f = Fmt.of(context);
     final s = f.s;
-    final Object? value;
-    switch (kind) {
-      case 'quantity':
-        final v = parseDecimal(f.locale, text.text.trim());
-        if (v == null) {
-          setState(() => problem = s.valueNotNumber);
-          return;
-        }
-        value = {'value': v, 'unit': widget.measure['unit']};
-      case 'rating':
-        value = rating;
-      case 'boolean':
-        value = yes;
-      default:
-        value = text.text.trim().isEmpty ? null : text.text.trim();
+    final (:value, :invalid) = input.read(f.locale);
+    if (invalid) {
+      setState(() => problem = s.valueNotNumber);
+      return;
     }
     if (value == null) {
       setState(() => problem = s.valueMissing);
@@ -515,7 +603,6 @@ final class _MeasureValueSheetState extends State<MeasureValueSheet> {
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final unit = '${widget.measure['unit']}';
     return EntrySheet(
       title: '${widget.measure['name']}',
       action: s.save,
@@ -527,40 +614,12 @@ final class _MeasureValueSheetState extends State<MeasureValueSheet> {
           onChanged: (t) => setState(() => at = t),
         ),
         const SizedBox(height: 8),
-        switch (kind) {
-          'quantity' => DecimalField(
-            key: const ValueKey('measure-value'),
-            controller: text,
-            label: s.valueLabel,
-            suffix: unitText(unit).isEmpty ? null : unitText(unit),
-            autofocus: true,
-          ),
-          'rating' => RatingField(
-            label: s.valueLabel,
-            anchors: const ('0', '10'),
-            value: rating,
-            onChanged: (v) => setState(() => rating = v),
-          ),
-          'boolean' => SegmentedButton<bool>(
-            segments: [
-              ButtonSegment(value: true, label: Text(s.yes)),
-              ButtonSegment(value: false, label: Text(s.no)),
-            ],
-            emptySelectionAllowed: true,
-            selected: {?yes},
-            onSelectionChanged: (v) =>
-                setState(() => yes = v.isEmpty ? null : v.single),
-          ),
-          _ => TextField(
-            key: const ValueKey('measure-value'),
-            controller: text,
-            maxLines: 4,
-            decoration: InputDecoration(
-              labelText: s.valueLabel,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-        },
+        input.field(
+          key: const ValueKey('measure-value'),
+          label: s.valueLabel,
+          autofocus: true,
+          onChanged: () => setState(() {}),
+        ),
         if (problem != null) ProblemText(problem!),
       ],
     );

@@ -267,6 +267,63 @@ void stage6AcceptanceTests() {
       equal(routine('daily-walk')['status'], 'not-logged');
       equal(at(routine('daylight'), ['due'])['basis'], 'unknown');
 
+      // A waist reminder every two weeks: only a waist value answers it,
+      // it stays due until then, and a skip counts like a value.
+      Future<void> tape(String site, int day) => ok('observation record', {
+        'observation': {
+          'id': '$site-$day',
+          'measure': 'circumference',
+          'date': _date(day),
+          'value': {'value': '80', 'unit': 'cm'},
+          'attributes': {'site': site},
+        },
+      });
+      Map<String, Object?> waist(Map<String, Object?> attributes) => {
+        'routine': {
+          'id': 'waist',
+          'name': 'Measure waist',
+          'action': {
+            'kind': 'observation',
+            'measure': 'circumference',
+            'attributes': attributes,
+          },
+          'schedule': {
+            'every': {'count': 2, 'unit': 'week'},
+            'at': '08:00',
+          },
+          'from': _date(28),
+        },
+        'expectedVersion': 0,
+      };
+      await fails('routine save', waist({'site': 'waste'}), 2);
+      await ok('routine save', waist({'site': 'waist'}));
+      await tape('hip', 28);
+      today = await ok('today show', {'date': _date(30)});
+      equal(routine('waist')['status'], 'not-logged');
+      equal(routine('waist')['since'], _date(28));
+      Future<Object?> next(int day) async =>
+          ((await ok('routine next', {'date': _date(day)}))['routines']!
+                  as List)
+              .cast<Map<String, Object?>>()
+              .singleWhere((r) => r['routineId'] == 'waist')['next'];
+      await tape('waist', 30);
+      today = await ok('today show', {'date': _date(30)});
+      equal(routine('waist')['status'], 'done');
+      equal(await next(30), _date(44));
+      Map<String, Object?> skip(int day) => {
+        'routineId': 'waist',
+        'date': _date(day),
+        'at': '${_date(day)}T09:00:00+02:00',
+      };
+      await fails('routine skip', skip(31), 5);
+      await ok('routine skip', skip(45));
+      today = await ok('today show', {'date': _date(45)});
+      equal(routine('waist')['status'], 'skipped');
+      equal(await next(45), _date(59));
+      await ok('routine skip', {...skip(45), 'undo': true});
+      equal(await next(45), _date(45));
+      await fails('routine skip', {...skip(45), 'undo': true}, 5);
+
       // Ending a routine keeps it and its marks; it is no longer due.
       await fails('routine save', {
         'routine': {

@@ -2997,4 +2997,72 @@ final class StringsEn extends S {
   @override
   String get nothingToDecide =>
       'Nothing to decide: the targets stay as they are.';
+
+  // Reminders per item (measure_reminder.dart).
+  @override
+  String logItem(String item) => 'Log $item';
+  @override
+  String remindMe(String item) => 'Remind me: $item';
+  @override
+  String get remindMeToMeasure => 'Remind me to measure this:';
+  @override
+  String get stopReminding => 'Stop reminding me';
+  @override
+  String get skipThisTime => 'Skip this time';
+  @override
+  String get routineSkipped => 'skipped';
+  @override
+  String dueSince(String date) => 'due since $date';
+  @override
+  String get dueNow => 'due today';
+  @override
+  String nextOn(String date) => 'next $date';
+  @override
+  String get dueMeasurements => 'Time to measure';
+  @override
+  String get changeSchedule => 'Change days and time';
+  @override
+  String get measurement => 'Measurement';
+  @override
+  String get whatToMeasure => 'What to measure';
+  @override
+  String get chooseWhatToMeasure => 'Choose what to measure.';
+  @override
+  String get onDays => 'On chosen days';
+  @override
+  String get everyNWeeks => 'Every few weeks';
+  @override
+  String get everyNMonths => 'Every few months';
+  @override
+  String get weeksBetween => 'Weeks between';
+  @override
+  String get monthsBetween => 'Months between';
+  @override
+  String get intervalHelp =>
+      'Counted from the last time you logged or skipped it.';
+  @override
+  String get intervalDayHelp => 'Optional: the weekday nearest to that date.';
+  @override
+  String get enterInterval => 'Enter a whole number from 1 to 52.';
+  @override
+  String get chooseADay => 'Choose at least one day.';
+  @override
+  String get staysDueNote => 'Stays due until you log it or skip it.';
+  @override
+  String get lapsesNote =>
+      'A missed day is let go; the next one comes as usual.';
+  @override
+  String get everyDay => 'Every day';
+  @override
+  String everyWeekday(int day) => '${weekdays[day - 1]}s';
+  @override
+  String weekdayShort(int day) => weekdays[day - 1].substring(0, 3);
+  @override
+  String everyInterval(int count, String unit) => unit == 'week'
+      ? plural(count, 'Every week', 'Every $count weeks')
+      : plural(count, 'Every month', 'Every $count months');
+  @override
+  String afterWaking(int minutes) => minutes < 0
+      ? '${-minutes} min before waking'
+      : '$minutes min after waking';
 }

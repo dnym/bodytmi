@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'diary.dart' show checkDate;
+import 'diet.dart' show addDays;
 import 'errors.dart';
 import 'instant.dart';
 import 'nutrient.dart';
@@ -270,7 +271,10 @@ final class Goal {
 }
 
 /// What completes a routine on a day: an activity in a category, a
-/// confirmed practice, an observation of a measure, or a manual check.
+/// confirmed practice, an observation of a measure (with the named
+/// attributes, such as one site), or a manual check. It is due every day,
+/// on `weekdays`, or `every` {count, unit week|month} counted from the last
+/// time it was done.
 final class Routine {
   Routine._(this.json);
   factory Routine.fromJson(Object? input) {
@@ -298,8 +302,16 @@ final class Routine {
         checkKeys(a, {'kind', 'practiceId'});
         identifier(a, 'practiceId');
       case 'observation':
-        checkKeys(a, {'kind', 'measure'});
+        checkKeys(a, {'kind', 'measure', 'attributes'});
         identifier(a, 'measure');
+        if (a.containsKey('attributes')) {
+          final attributes = jsonObject(a['attributes'], 'attributes');
+          if (attributes.isEmpty) invalid('Empty attributes must be omitted.');
+          for (final key in attributes.keys) {
+            identifier({'attribute': key}, 'attribute');
+            identifier(attributes, key);
+          }
+        }
       case 'check':
         checkKeys(a, {'kind'});
       default:
@@ -308,7 +320,22 @@ final class Routine {
         );
     }
     final s = jsonObject(j['schedule'], 'schedule');
-    checkKeys(s, {'weekdays', 'at', 'relative', 'windowMinutes'});
+    checkKeys(s, {'weekdays', 'every', 'at', 'relative', 'windowMinutes'});
+    if (s['weekdays'] != null &&
+        (s['weekdays'] is! List || (s['weekdays']! as List).isEmpty))
+      invalid('weekdays is a nonempty list when given.');
+    if (s['every'] != null) {
+      final e = jsonObject(s['every'], 'every');
+      checkKeys(e, {'count', 'unit'});
+      final most = switch (e['unit']) {
+        'week' => 52,
+        'month' => 60,
+        _ => invalid('every counts weeks or months (unit week|month).'),
+      };
+      final n = e['count'];
+      if (n is! int || n < 1 || n > most)
+        invalid('every has a count from 1 to $most.');
+    }
     for (final w in (s['weekdays'] as List?) ?? const []) {
       if (w is! int || w < 1 || w > 7) invalid('weekdays are 1 (Mon)–7.');
     }
@@ -343,13 +370,92 @@ final class Routine {
   Map<String, Object?> get action => json['action']! as Map<String, Object?>;
   Map<String, Object?> get schedule =>
       json['schedule']! as Map<String, Object?>;
-  bool activeOn(String date) {
+
+  /// Whether [date] is from the start and before the end.
+  bool inForce(String date) {
     if (date.compareTo(json['from']! as String) < 0) return false;
     final until = json['until'] as String?;
-    if (until != null && date.compareTo(until) >= 0) return false;
+    return until == null || date.compareTo(until) < 0;
+  }
+
+  bool _listed(String date) {
     final weekdays = schedule['weekdays'] as List?;
-    final wd = DateTime.parse('${date}T00:00:00Z').weekday;
-    return weekdays == null || weekdays.contains(wd);
+    return weekdays == null ||
+        weekdays.contains(DateTime.parse('${date}T00:00:00Z').weekday);
+  }
+
+  /// Whether a missed day stays due until it is done or skipped: an
+  /// interval (`every`), or a measurement on one weekday. Anything more
+  /// frequent lapses with its day.
+  bool get staysDue =>
+      schedule['every'] != null ||
+      (action['kind'] == 'observation' &&
+          (schedule['weekdays'] as List?)?.toSet().length == 1);
+
+  /// The date since which the routine is due on [date], or null when it is
+  /// not due. [last] is the latest date before [date] on which it was done
+  /// or skipped. An interval counts from [last], moved to the nearest
+  /// listed weekday; without one it is first due from the start.
+  String? dueSince(String date, String? last) {
+    if (!inForce(date)) return null;
+    if (!staysDue) return _listed(date) ? date : null;
+    var first = json['from']! as String;
+    while (!_listed(first)) {
+      first = addDays(first, 1);
+    }
+    final String due;
+    if (schedule['every'] == null) {
+      var day = date;
+      while (!_listed(day)) {
+        day = addDays(day, -1);
+      }
+      if (last != null && last.compareTo(day) >= 0) return null;
+      due = day;
+      if (due.compareTo(first) < 0) return null;
+    } else {
+      final next = last == null ? first : _after(last);
+      due = next.compareTo(first) < 0 ? first : next;
+    }
+    return due.compareTo(date) <= 0 ? due : null;
+  }
+
+  /// One interval after [date], on the nearest listed weekday (the later
+  /// of two equally near). Months keep the day, or end with the month.
+  String _after(String date) {
+    final every = schedule['every']! as Map<String, Object?>;
+    final count = every['count']! as int;
+    final String target;
+    if (every['unit'] == 'week') {
+      target = addDays(date, 7 * count);
+    } else {
+      final d = DateTime.parse('${date}T00:00:00Z');
+      final lastDay = DateTime.utc(d.year, d.month + count + 1, 0).day;
+      target = DateTime.utc(
+        d.year,
+        d.month + count,
+        math.min(d.day, lastDay),
+      ).toIso8601String().substring(0, 10);
+    }
+    for (var i = 0; ; i++) {
+      if (_listed(addDays(target, i))) return addDays(target, i);
+      if (_listed(addDays(target, -i))) return addDays(target, -i);
+    }
+  }
+
+  /// The next date from [date] on which the routine is due and not yet
+  /// done; [last] as in [dueSince], [doneToday] when [date] itself is done
+  /// or skipped. Null when it ends before that.
+  String? nextDue(String date, String? last, {bool doneToday = false}) {
+    if (doneToday) last = date;
+    final from = json['from']! as String;
+    var day = doneToday ? addDays(date, 1) : date;
+    if (day.compareTo(from) < 0) day = from;
+    // Longest interval: 60 months and the move to a weekday.
+    for (var i = 0; i < 1840 && inForce(day); i++) {
+      if (dueSince(day, last) != null) return day;
+      day = addDays(day, 1);
+    }
+    return null;
   }
 
   Map<String, Object?> toJson() => json;

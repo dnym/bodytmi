@@ -28,6 +28,9 @@ final class ProfileClient extends ChangeNotifier {
   /// Increases after every successful write, so screens reload.
   int revision = 0;
 
+  /// The latest command that changed data here.
+  String? lastWrite;
+
   /// Opens [path] with [key] (null for a plain profile).
   static Future<ProfileClient> open(
     String path, {
@@ -234,6 +237,7 @@ final class ProfileClient extends ChangeNotifier {
     Map<String, Object?> fields = const {},
   ]) async {
     final result = await call<T>(command, fields);
+    lastWrite = command;
     revision++;
     notifyListeners();
     return result;

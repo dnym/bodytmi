@@ -16,6 +16,7 @@ final class FakeNotifier implements Notifier {
   int permits = 0;
   int cancels = 0;
   final scheduled = <(DateTime, String, String)>[];
+  final payloads = <String?>[];
 
   @override
   Future<bool> permit() async {
@@ -27,11 +28,20 @@ final class FakeNotifier implements Notifier {
   Future<void> cancelAll() async {
     cancels++;
     scheduled.clear();
+    payloads.clear();
   }
 
   @override
-  Future<void> schedule(int id, DateTime at, String title, String body) async =>
-      scheduled.add((at, title, body));
+  Future<void> schedule(
+    int id,
+    DateTime at,
+    String title,
+    String body, {
+    String? payload,
+  }) async {
+    scheduled.add((at, title, body));
+    payloads.add(payload);
+  }
 }
 
 void main() {
