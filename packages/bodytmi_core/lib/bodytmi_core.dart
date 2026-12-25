@@ -18,6 +18,7 @@ export 'src/sleep_import.dart';
 export 'src/import_origin.dart';
 export 'src/food_import.dart';
 export 'src/diary_import.dart';
+export 'src/day_timer.dart';
 export 'src/practice.dart';
 export 'src/activity_record.dart';
 export 'src/planning.dart';

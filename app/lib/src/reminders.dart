@@ -29,6 +29,26 @@ abstract interface class Notifier {
   });
 }
 
+/// A day timer's notification: at a change, naming what starts and (with
+/// [until]) counting down to its end. [sound] is a built-in bell or none.
+typedef Chime = ({
+  DateTime at,
+  String title,
+  String body,
+  String sound,
+  DateTime? until,
+});
+
+/// Sets day timer notifications at exact times; tests use a fake.
+abstract interface class Chimer {
+  /// Replaces every chime set before. One that is not in the future shows
+  /// at once.
+  Future<void> replaceChimes(List<Chime> chimes);
+}
+
+/// The payload of a day timer notification.
+const dayTimerPayload = '{"dayTimer":true}';
+
 /// The payload of a tapped reminder, until the app has opened it.
 final tappedReminder = ValueNotifier<String?>(null);
 
@@ -51,7 +71,7 @@ List<String> measurementsOf(String payload) {
 /// absolute instants, computed again whenever the app opens or a routine
 /// changes, so time zone and daylight-saving changes need no zone rules
 /// here. Secure lock screens hide the content (private visibility).
-final class LocalNotifier implements Notifier {
+final class LocalNotifier implements Notifier, Chimer {
   final _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
 
@@ -92,7 +112,86 @@ final class LocalNotifier implements Notifier {
   @override
   Future<void> cancelAll() async {
     await _init();
-    await _plugin.cancelAll();
+    await _cancel((id) => id < _firstChime);
+  }
+
+  /// Chimes use their own numbers, so refreshing the reminders leaves a
+  /// running day timer alone, and the other way round.
+  static const _firstChime = 100000;
+
+  /// Android allows about 500 alarms; the rest are set when the app is
+  /// next open.
+  static const _mostChimes = 200;
+
+  Future<void> _cancel(bool Function(int id) mine) async {
+    final ids = {
+      for (final p in await _plugin.pendingNotificationRequests()) p.id,
+      for (final a in await _plugin.getActiveNotifications()) ?a.id,
+    };
+    for (final id in ids) {
+      if (mine(id)) await _plugin.cancel(id: id);
+    }
+  }
+
+  @override
+  Future<void> replaceChimes(List<Chime> chimes) async {
+    if (!Platform.isAndroid) return;
+    await _init();
+    await _cancel((id) => id >= _firstChime);
+    final exact = await _android?.canScheduleExactNotifications() ?? false;
+    final now = DateTime.now();
+    for (final (i, c) in chimes.take(_mostChimes).indexed) {
+      final details = _chimeDetails(c, now);
+      if (!c.at.isAfter(now)) {
+        await _plugin.show(
+          id: _firstChime + i,
+          title: c.title,
+          body: c.body,
+          payload: dayTimerPayload,
+          notificationDetails: details,
+        );
+        continue;
+      }
+      await _plugin.zonedSchedule(
+        id: _firstChime + i,
+        title: c.title,
+        body: c.body,
+        payload: dayTimerPayload,
+        scheduledDate: tz.TZDateTime.from(c.at.toUtc(), tz.UTC),
+        notificationDetails: details,
+        androidScheduleMode: exact
+            ? AndroidScheduleMode.exactAllowWhileIdle
+            : AndroidScheduleMode.inexactAllowWhileIdle,
+      );
+    }
+  }
+
+  static NotificationDetails _chimeDetails(Chime c, DateTime now) {
+    final s = currentStrings();
+    final silent = c.sound == 'none';
+    final shownAt = c.at.isAfter(now) ? c.at : now;
+    return NotificationDetails(
+      android: AndroidNotificationDetails(
+        // Android fixes a channel's sound once made: one channel per bell.
+        'day-timer-${c.sound}',
+        silent
+            ? s.dayTimerSilentChannel
+            : s.dayTimerChannel(s.soundName(c.sound)),
+        icon: '@drawable/ic_notification',
+        color: const Color(0xFF2F7D5B),
+        visibility: NotificationVisibility.private,
+        importance: silent ? Importance.low : Importance.high,
+        priority: silent ? Priority.low : Priority.high,
+        playSound: !silent,
+        enableVibration: !silent,
+        sound: silent ? null : RawResourceAndroidNotificationSound(c.sound),
+        when: c.until?.millisecondsSinceEpoch,
+        usesChronometer: c.until != null,
+        chronometerCountDown: c.until != null,
+        // Each gives way to the next one.
+        timeoutAfter: c.until?.difference(shownAt).inMilliseconds,
+      ),
+    );
   }
 
   @override
@@ -129,6 +228,9 @@ final class LocalNotifier implements Notifier {
 
 /// The notifier the app uses; tests replace it.
 Notifier notifier = LocalNotifier();
+
+/// Sets day timer chimes; tests replace it.
+Chimer chimer = LocalNotifier();
 
 /// Whether reminders are on for this profile (a small file beside it, so
 /// the setting stays on this phone).

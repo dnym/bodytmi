@@ -8,6 +8,7 @@ import 'about.dart';
 import 'assistant.dart';
 import 'backup.dart';
 import 'clear_data.dart';
+import 'day_timers.dart';
 import 'diet_plan.dart';
 import 'goals.dart';
 import 'health_connect.dart';
@@ -59,6 +60,12 @@ final class MoreScreen extends StatelessWidget {
               s.areaPractices,
               s.areaPracticesHint,
               () => openPractices(context),
+            ),
+            (
+              Icons.timer_outlined,
+              s.dayTimers,
+              s.dayTimersHint,
+              () => openDayTimers(context),
             ),
             (
               Icons.flag_outlined,

@@ -53,6 +53,7 @@ app-check:
 	cmp data/food/slv.json.gz app/assets/slv-food-dataset.bin
 	cmp data/starter-catalog.json app/assets/starter-catalog.json
 	cmp data/exercises/openexercisedb.json.gz app/assets/exercise-dataset.bin
+	for s in bell gong bowl; do cmp app/assets/sounds/$$s.ogg app/android/app/src/main/res/raw/$$s.ogg || exit 1; done
 	cd app && $(FLUTTER) --suppress-analytics pub get
 	cd app && $(FLUTTER) --suppress-analytics analyze --fatal-infos
 	# A failed step can leave a widget test waiting; give up after two minutes.

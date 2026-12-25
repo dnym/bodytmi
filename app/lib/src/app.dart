@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'body.dart';
 import 'body_entry.dart';
+import 'day_timers.dart';
 import 'food.dart';
 import 'format.dart';
 import 'help.dart';
@@ -97,6 +98,10 @@ final class _HomeShellState extends State<HomeShell> {
     final payload = tappedReminder.value;
     if (payload == null || !mounted) return;
     tappedReminder.value = null;
+    if (payload == dayTimerPayload) {
+      await openDayTimers(context);
+      return;
+    }
     await showDueMeasurements(
       context,
       measurementsOf(payload),
@@ -124,6 +129,7 @@ final class _HomeShellState extends State<HomeShell> {
       final profile = ProfileScope.of(context);
       refreshStepsQuietly(profile);
       refreshRemindersQuietly(profile);
+      unawaited(syncDayTimerChimes(profile).catchError((_) {}));
     } else if (Platform.isAndroid) {
       // Something was logged: it may no longer be due.
       final profile = ProfileScope.of(context);

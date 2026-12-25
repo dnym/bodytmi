@@ -2422,14 +2422,14 @@ final class StringsEn extends S {
     'food-diary' => 'Food diary',
     'sleep' => 'Sleep',
     'activities' => 'Activities',
-    'practice-sessions' => 'Practice sessions',
+    'practice-sessions' => 'Practice sessions and started day timers',
     'workouts' => 'Logged workouts',
     'imported-workouts' => 'Imported workouts',
     'foods' => 'My foods and recipes',
     'training-setup' => 'Workouts and programs',
     'gyms' => 'Gyms and equipment',
     'goals' => 'Goals, routines, trials and reviews',
-    'practices' => 'Practices',
+    'practices' => 'Practices and day timers',
     'diet-plans' => 'Diet plans',
     'measure-definitions' => 'Your own measures',
     _ => area,
@@ -3130,4 +3130,114 @@ final class StringsEn extends S {
       'When the time is up or the recording ends. Ending early still asks.';
   @override
   String get savedByItself => 'Saved. Ratings are optional.';
+
+  @override
+  String get dayTimers => 'Day timers';
+  @override
+  String get dayTimer => 'Day timer';
+  @override
+  String get dayTimersHint => 'sit and stand, breaks, lunch';
+  @override
+  String get dayTimersNote =>
+      'Timers through the day, one after another, with a chime at each change. They keep time while the app is closed.';
+  @override
+  String get addDayTimer => 'Add a day timer';
+  @override
+  String get workDay => 'Work day';
+  @override
+  String get startFromWorkDay => 'Start from a work day example';
+  @override
+  String get startEmpty => 'Start empty';
+  @override
+  String get timerSit => 'Sit';
+  @override
+  String get timerStand => 'Stand';
+  @override
+  String get timerLunch => 'Lunch';
+  @override
+  String get timerMorning => 'Morning';
+  @override
+  String get timerAfternoon => 'Afternoon';
+  @override
+  String get timerLabel => 'Timer';
+  @override
+  String get circuit => 'Circuit';
+  @override
+  String get wholeDay => 'Whole day';
+  @override
+  String get putInCircuit => 'Put in a circuit';
+  @override
+  String get noChime => 'no chime';
+  @override
+  String get chimeAtEnd => 'Chime at the end';
+  @override
+  String get endsByRounds => 'Rounds';
+  @override
+  String get endsByTime => 'Time';
+  @override
+  String get endsByRoundsNote =>
+      'Repeats this many times. Skipping a timer ends it earlier.';
+  @override
+  String get endsByTimeNote =>
+      'Repeats until this much time has passed, then stops at once, even in the middle of a timer.';
+  @override
+  String get roundsCount => 'Number of rounds';
+  @override
+  String get emptyCircuitNote =>
+      'Add a timer to every circuit to see the times.';
+  @override
+  String get cutShort => 'cut short';
+  @override
+  String get pausedLabel => 'Paused';
+  @override
+  String get mutedLabel => 'Muted';
+  @override
+  String get mute => 'Mute';
+  @override
+  String get unmute => 'Unmute';
+  @override
+  String get skipTimer => 'Skip';
+  @override
+  String get postponeFive => '+5 min';
+  @override
+  String get skipCircuit => 'Skip this circuit';
+  @override
+  String get pausedTimesNote => 'Times if you resume now:';
+  @override
+  String get deleteStartedDay => 'Delete this day?';
+  @override
+  String get deleteStartedDayBody =>
+      'Only this start is removed; the day timer stays. If it is running, it stops.';
+  @override
+  String get deleteWithRuns => 'Delete with its days';
+  @override
+  String get chimesNeedPermission =>
+      'Started, but notifications are off for BodyTMI, so there are no chimes. Turn them on in the phone settings.';
+  @override
+  String get dayTimerSilentChannel => 'Day timer, silent';
+  @override
+  String dayTimerChannel(String sound) => 'Day timer: $sound';
+  @override
+  String untilTime(String time) => 'until $time';
+  @override
+  String thenNext(String name) => 'then $name';
+  @override
+  String dayTimerFinished(String name) => '$name is over';
+  @override
+  String skipRestOf(String name) => 'Skip rest of $name';
+  @override
+  String showAllCount(int count) => 'Show all $count';
+  @override
+  String dayEndsAt(String time) => 'Ends at $time';
+  @override
+  String startingAt(String time) => 'From $time';
+  @override
+  String startedDays(int count) => 'Started days ($count)';
+  @override
+  String dayTimerHasRuns(int count) =>
+      'It was started $count times. Archive it to hide it and keep those days, or delete it with them.';
+  @override
+  String timesRounds(int count) => '× $count';
+  @override
+  String forLength(String length) => 'for $length';
 }

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'day_timers.dart' show DayTimerCard;
 import 'format.dart';
 import 'goals.dart' show openGoals;
 import 'l10n/strings.dart';
@@ -275,6 +276,7 @@ final class _TodayScreenState extends State<TodayScreen> {
     VoidCallback? tab(int i) =>
         widget.openTab == null ? null : () => widget.openTab!(i);
     return [
+      const DayTimerCard(compact: true),
       SectionCard(
         title: s.bodyMassTrend,
         onOpen: tab(3),

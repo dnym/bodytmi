@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The notification plugin looks this icon up by name at run time, so
-     resource shrinking must not remove it. -->
+<!-- The notification plugin looks the icon and the day timer sounds
+     (copies of assets/sounds) up by name at run time, so resource shrinking
+     must not remove them. -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@drawable/ic_notification" />
+    tools:keep="@drawable/ic_notification,@raw/bell,@raw/gong,@raw/bowl" />

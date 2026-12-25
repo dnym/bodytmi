@@ -1,3 +1,4 @@
+import 'day_timer_test.dart';
 import 'derived_targetless_session_test.dart';
 import 'derived_plan_body_mass_test.dart';
 import 'derived_plan_session_test.dart';
@@ -287,6 +288,7 @@ Future<void> main() async {
   catalogAcceptanceTests();
   variantDerivedPlanTests();
   retestTests();
+  dayTimerTests();
   cycleRestartTests();
   runUpgradeTests();
   programOverrideTests();

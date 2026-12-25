@@ -1,6 +1,7 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'assistant_draft_service.dart';
 import 'assistant_service.dart';
+import 'day_timer_service.dart';
 import 'deload_service.dart';
 import 'catalog_removal_service.dart';
 import 'csv_import_service.dart';
@@ -57,6 +58,12 @@ final Map<String, _Decoder> _decoders = {
   },
   practiceSessionKind: (s) => (PracticeSession.fromJson(s).id, 1),
   practiceArchiveKind: decodePracticeArchive,
+  dayTimerKind: (s) {
+    final r = DayTimerRevision.fromJson(s);
+    return (r.timer.id, r.number);
+  },
+  dayTimerRunKind: (s) => (DayTimerRun.fromJson(s).id, 1),
+  dayTimerArchiveKind: decodeCatalogArchive,
   sleepDayKind: (s) {
     final m = SleepDayMark.fromJson(s);
     return (sleepMarkId(m.date), 1);
@@ -119,6 +126,10 @@ void validateDietRecords(List<DietRecord> records) {
     [for (final s in of(dietRunKind)) DietRun.fromJson(s)],
   );
   validatePlanningRecords(records);
+  validateDayTimers(
+    [for (final s in of(dayTimerKind)) DayTimerRevision.fromJson(s)],
+    [for (final s in of(dayTimerRunKind)) DayTimerRun.fromJson(s)],
+  );
   validatePlanProposals(
     [for (final s in of(planProposalKind)) PlanProposal.fromJson(s)],
     [for (final s in of(bodyPlanKind)) BodyPlan.fromJson(s)],

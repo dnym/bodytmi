@@ -64,6 +64,7 @@ export 'src/sleep_service.dart';
 export 'src/sleep_import_service.dart';
 export 'src/food_export.dart';
 export 'src/food_import_service.dart';
+export 'src/day_timer_service.dart';
 export 'src/practice_service.dart';
 export 'src/activity_service.dart';
 export 'src/daily_metrics.dart';

@@ -2506,14 +2506,14 @@ final class StringsSv extends S {
     'food-diary' => 'Matdagbok',
     'sleep' => 'Sömn',
     'activities' => 'Aktiviteter',
-    'practice-sessions' => 'Övningspass',
+    'practice-sessions' => 'Övningspass och startade dagstimrar',
     'workouts' => 'Loggade pass',
     'imported-workouts' => 'Importerade pass',
     'foods' => 'Mina livsmedel och recept',
     'training-setup' => 'Pass och program',
     'gyms' => 'Gym och utrustning',
     'goals' => 'Mål, rutiner, försök och utvärderingar',
-    'practices' => 'Övningar',
+    'practices' => 'Övningar och dagstimrar',
     'diet-plans' => 'Kostplaner',
     'measure-definitions' => 'Dina egna mått',
     _ => area,
@@ -3223,4 +3223,114 @@ final class StringsSv extends S {
       'När tiden är ute eller inspelningen är slut. Avslutar du tidigare får du frågan.';
   @override
   String get savedByItself => 'Sparat. Skattningar är frivilliga.';
+
+  @override
+  String get dayTimers => 'Dagstimrar';
+  @override
+  String get dayTimer => 'Dagstimer';
+  @override
+  String get dayTimersHint => 'sitta och stå, pauser, lunch';
+  @override
+  String get dayTimersNote =>
+      'Timrar genom dagen, en efter en, med en signal vid varje byte. De håller tiden även när appen är stängd.';
+  @override
+  String get addDayTimer => 'Lägg till en dagstimer';
+  @override
+  String get workDay => 'Arbetsdag';
+  @override
+  String get startFromWorkDay => 'Utgå från en exempeldag';
+  @override
+  String get startEmpty => 'Börja tomt';
+  @override
+  String get timerSit => 'Sitt';
+  @override
+  String get timerStand => 'Stå';
+  @override
+  String get timerLunch => 'Lunch';
+  @override
+  String get timerMorning => 'Förmiddag';
+  @override
+  String get timerAfternoon => 'Eftermiddag';
+  @override
+  String get timerLabel => 'Timer';
+  @override
+  String get circuit => 'Slinga';
+  @override
+  String get wholeDay => 'Hela dagen';
+  @override
+  String get putInCircuit => 'Lägg i en slinga';
+  @override
+  String get noChime => 'ingen signal';
+  @override
+  String get chimeAtEnd => 'Signal vid slutet';
+  @override
+  String get endsByRounds => 'Varv';
+  @override
+  String get endsByTime => 'Tid';
+  @override
+  String get endsByRoundsNote =>
+      'Upprepas så många gånger. Hoppar du över en timer slutar den tidigare.';
+  @override
+  String get endsByTimeNote =>
+      'Upprepas tills så lång tid har gått och slutar då direkt, även mitt i en timer.';
+  @override
+  String get roundsCount => 'Antal varv';
+  @override
+  String get emptyCircuitNote =>
+      'Lägg en timer i varje slinga för att se tiderna.';
+  @override
+  String get cutShort => 'avkortad';
+  @override
+  String get pausedLabel => 'Pausad';
+  @override
+  String get mutedLabel => 'Ljudlös';
+  @override
+  String get mute => 'Stäng av ljudet';
+  @override
+  String get unmute => 'Sätt på ljudet';
+  @override
+  String get skipTimer => 'Hoppa över';
+  @override
+  String get postponeFive => '+5 min';
+  @override
+  String get skipCircuit => 'Hoppa över slingan';
+  @override
+  String get pausedTimesNote => 'Tider om du fortsätter nu:';
+  @override
+  String get deleteStartedDay => 'Ta bort den här dagen?';
+  @override
+  String get deleteStartedDayBody =>
+      'Bara den här starten tas bort; dagstimern finns kvar. Om den pågår stoppas den.';
+  @override
+  String get deleteWithRuns => 'Ta bort med dess dagar';
+  @override
+  String get chimesNeedPermission =>
+      'Startad, men aviseringar är avstängda för BodyTMI, så inga signaler hörs. Slå på dem i telefonens inställningar.';
+  @override
+  String get dayTimerSilentChannel => 'Dagstimer, ljudlös';
+  @override
+  String dayTimerChannel(String sound) => 'Dagstimer: $sound';
+  @override
+  String untilTime(String time) => 'till $time';
+  @override
+  String thenNext(String name) => 'sedan $name';
+  @override
+  String dayTimerFinished(String name) => '$name är slut';
+  @override
+  String skipRestOf(String name) => 'Hoppa över resten av $name';
+  @override
+  String showAllCount(int count) => 'Visa alla $count';
+  @override
+  String dayEndsAt(String time) => 'Slutar $time';
+  @override
+  String startingAt(String time) => 'Från $time';
+  @override
+  String startedDays(int count) => 'Startade dagar ($count)';
+  @override
+  String dayTimerHasRuns(int count) =>
+      'Den har startats $count gånger. Arkivera den för att dölja den och behålla dagarna, eller ta bort den med dem.';
+  @override
+  String timesRounds(int count) => '× $count';
+  @override
+  String forLength(String length) => 'i $length';
 }

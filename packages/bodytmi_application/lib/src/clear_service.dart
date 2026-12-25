@@ -9,6 +9,7 @@ import 'food_archive_service.dart';
 import 'food_service.dart';
 import 'plan_service.dart';
 import 'planning_service.dart';
+import 'day_timer_service.dart';
 import 'practice_service.dart';
 import 'review_service.dart';
 import 'session_codec.dart';
@@ -341,7 +342,13 @@ final class ClearService {
       await repository.deleteDietRecord(practiceSessionKind, s.id);
       n++;
     }
-    return _Cleared({'practiceSessions': n});
+    return _Cleared({
+      'practiceSessions': n,
+      'dayTimerRuns': await _records(
+        dayTimerRunKind,
+        (r) => _old(DayTimerRun.fromJson(r.snapshot).date, before),
+      ),
+    });
   }
 
   Future<_Cleared> _workouts(String? before) async {
@@ -569,7 +576,10 @@ final class ClearService {
 
   Future<_Cleared> _practices(bool counting) async {
     if (!counting) {
-      if ((await repository.dietRecords(kind: practiceSessionKind)).isNotEmpty)
+      if ((await repository.dietRecords(
+            kind: practiceSessionKind,
+          )).isNotEmpty ||
+          (await repository.dietRecords(kind: dayTimerRunKind)).isNotEmpty)
         _blocked(
           'Practice sessions remain; clear practice sessions without a date '
           'as well.',
@@ -593,7 +603,9 @@ final class ClearService {
     }
     final n = await _records(practiceKind);
     await _records(practiceArchiveKind);
-    return _Cleared({'practices': n});
+    final dayTimers = await _records(dayTimerKind);
+    await _records(dayTimerArchiveKind);
+    return _Cleared({'practices': n, 'dayTimers': dayTimers});
   }
 
   Future<_Cleared> _dietPlans() async {

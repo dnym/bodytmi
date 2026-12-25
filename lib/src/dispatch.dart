@@ -8,6 +8,7 @@ import 'food_commands.dart';
 import 'planning_commands.dart';
 import 'removal_commands.dart';
 import 'sleep_commands.dart';
+import 'day_timer_commands.dart';
 import 'stats_commands.dart';
 import 'stored_commands.dart';
 
@@ -22,6 +23,7 @@ bool isCommand(String command) =>
     planningCommandNames.contains(command) ||
     removalCommandNames.contains(command) ||
     statsCommandNames.contains(command) ||
+    dayTimerCommandNames.contains(command) ||
     assistantCommandNames.contains(command);
 
 /// Runs one JSON command in this process, as the CLI does: the same
@@ -32,6 +34,8 @@ Future<Map<String, Object?>> executeCommand(
 ) async {
   if (assistantCommandNames.contains(command))
     return executeAssistant(command, request);
+  if (dayTimerCommandNames.contains(command))
+    return executeDayTimer(command, request);
   if (statsCommandNames.contains(command))
     return executeStats(command, request);
   if (planningCommandNames.contains(command))

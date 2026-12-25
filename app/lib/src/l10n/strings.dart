@@ -1973,6 +1973,59 @@ abstract class S {
   String get saveWhenDone;
   String get saveWhenDoneNote;
   String get savedByItself;
+
+  // Day timers.
+  String get dayTimers;
+  String get dayTimer;
+  String get dayTimersHint;
+  String get dayTimersNote;
+  String get addDayTimer;
+  String get workDay;
+  String get startFromWorkDay;
+  String get startEmpty;
+  String get timerSit;
+  String get timerStand;
+  String get timerLunch;
+  String get timerMorning;
+  String get timerAfternoon;
+  String get timerLabel;
+  String get circuit;
+  String get wholeDay;
+  String get putInCircuit;
+  String get noChime;
+  String get chimeAtEnd;
+  String get endsByRounds;
+  String get endsByTime;
+  String get endsByRoundsNote;
+  String get endsByTimeNote;
+  String get roundsCount;
+  String get emptyCircuitNote;
+  String get cutShort;
+  String get pausedLabel;
+  String get mutedLabel;
+  String get mute;
+  String get unmute;
+  String get skipTimer;
+  String get postponeFive;
+  String get skipCircuit;
+  String get pausedTimesNote;
+  String get deleteStartedDay;
+  String get deleteStartedDayBody;
+  String get deleteWithRuns;
+  String get chimesNeedPermission;
+  String get dayTimerSilentChannel;
+  String dayTimerChannel(String sound);
+  String untilTime(String time);
+  String thenNext(String name);
+  String dayTimerFinished(String name);
+  String skipRestOf(String name);
+  String showAllCount(int count);
+  String dayEndsAt(String time);
+  String startingAt(String time);
+  String startedDays(int count);
+  String dayTimerHasRuns(int count);
+  String timesRounds(int count);
+  String forLength(String length);
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {
