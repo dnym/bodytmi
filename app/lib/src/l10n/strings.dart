@@ -2035,6 +2035,23 @@ abstract class S {
   String relativeTime(String anchor, int minutes);
   String anchorSource(String clock, String anchor, String time, String basis);
   String anchorMissing(String anchor);
+
+  // Quick food logging.
+  String addTo(String meal);
+  String usuallyAt(String meal);
+  String get otherRecentFoods;
+  String get allYourFoods;
+  String sameAs(String meal, String day);
+  String logUsual(String food, String amount);
+  String unlog(String food);
+  String get alreadyLogged;
+  String mealSoFar(String meal, int count, String kcal);
+  String mealEmptySoFar(String meal);
+  String removedEntry(String name);
+  String get newPortion;
+  String get portionNameLabel;
+  List<String> get commonPortions;
+  String get newPortionHint;
 }
 
 final class _Delegate extends LocalizationsDelegate<S> {

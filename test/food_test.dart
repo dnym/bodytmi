@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bodytmi/bodytmi.dart';
 import 'package:bodytmi_application/bodytmi_application.dart';
 import 'package:bodytmi_core/bodytmi_core.dart';
 import 'package:bodytmi_storage/bodytmi_storage.dart';
@@ -701,6 +702,136 @@ void foodTests() {
       await StoredTrainingService(store).exportArchive();
     } finally {
       await store.close();
+      await dir.delete(recursive: true);
+    }
+  });
+
+  test('the diary suggests what is usually logged, with its amount', () async {
+    final dir = await Directory.systemTemp.createTemp('bodytmi-suggest-');
+    final database = '${dir.path}/db.sqlite';
+    Future<Object?> run(String command, Map<String, Object?> fields) async =>
+        (await executeCommand(command, {
+          'schemaVersion': 1,
+          'database': database,
+          ...fields,
+        }))['data'];
+    try {
+      for (final id in ['oats', 'milk', 'rice', 'cake', 'old']) {
+        await run('food publish', {
+          'food': _base(id, {'energy': _q('100', 'kcal')}).toJson(),
+          'expectedRevision': 0,
+        });
+      }
+      equal(
+        ((await run('diary suggest', {'date': '2026-03-10', 'meal': 'x'}))!
+            as Map)['lastMeal'],
+        null,
+      );
+      var n = 0;
+      Future<void> log(
+        String date,
+        String meal,
+        String food,
+        Map<String, Object?> amount,
+      ) => run('diary add', {
+        'entry': {
+          'id': 'e-${++n}',
+          'at': '${date}T08:00:00+01:00',
+          'meal': meal,
+          'food': {'id': food},
+          'amount': amount,
+        },
+      });
+      final revision =
+          (await run('food add-portion', {
+                'foodId': 'oats',
+                'portion': {'id': 'dl', 'name': 'dl', 'amount': _q('35', 'g')},
+                'expectedRevision': 1,
+              }))!
+              as Map;
+      equal(revision['revision'], 2);
+      try {
+        await run('food add-portion', {
+          'foodId': 'oats',
+          'portion': {'id': 'msk', 'amount': _q('6', 'g')},
+          'expectedRevision': 1,
+        });
+        throw StateError('stale revision accepted');
+      } on BodyTmiException catch (e) {
+        equal(e.code, 'conflict');
+      }
+      for (final d in ['01', '02', '03']) {
+        await log('2026-03-$d', 'breakfast', 'oats', _q('50', 'g'));
+      }
+      await log('2026-03-04', 'breakfast', 'oats', {
+        'portion': 'dl',
+        'count': '2',
+      });
+      await log('2026-03-04', 'breakfast', 'milk', _q('200', 'g'));
+      // Last at breakfast, but rarely.
+      await log('2026-03-05', 'breakfast', 'cake', _q('80', 'g'));
+      // More at lunch: another meal's amount is not this meal's.
+      await log('2026-03-06', 'lunch', 'oats', _q('10', 'g'));
+      await log('2026-03-06', 'lunch', 'rice', _q('150', 'g'));
+      await log('2026-03-06', 'lunch', 'old', _q('1', 'g'));
+      await run('food archive', {
+        'foodId': 'old',
+        'at': '2026-03-07T08:00:00+01:00',
+      });
+      await run('diary add', {
+        'entry': {
+          'id': 'quick',
+          'at': '2026-03-06T15:00:00+01:00',
+          'meal': 'snack',
+          'name': 'Bun',
+          'quick': {'energy': _q('300', 'kcal')},
+        },
+      });
+
+      Future<Map<Object?, Object?>> suggest(String date) async =>
+          (await run('diary suggest', {'date': date, 'meal': 'breakfast'}))!
+              as Map<Object?, Object?>;
+      List<Object?> names(Object? items) => [
+        for (final i in items! as List) (i as Map)['name'],
+      ];
+      final now = await suggest('2026-03-07');
+      equal(names(now['atMeal']).join(','), 'oats,cake,milk');
+      equal(names(now['other']).join(','), 'Bun,rice');
+      final oats = (now['atMeal'] as List).first as Map;
+      equal(jsonEncode(oats['amount']), '{"portion":"dl","count":"2"}');
+      equal(oats['portionName'], 'dl');
+      equal(
+        ((oats['nutrition'] as Map)['nutrients'] as Map)['energy']['value'],
+        '70',
+      );
+      equal(oats['mealDays'], 4);
+      equal(oats['days'], 5);
+      // The newest breakfast of two or more entries.
+      final last = now['lastMeal'] as Map;
+      equal(last['date'], '2026-03-04');
+      equal((last['names'] as List).join(','), 'oats,milk');
+
+      // A break, short or longer than the window, changes no order.
+      for (final date in ['2026-05-01', '2027-06-01']) {
+        final later = await suggest(date);
+        equal(names(later['atMeal']).join(','), 'oats,cake,milk');
+        equal(names(later['other']).join(','), 'Bun,rice');
+      }
+
+      // A portion the food no longer has falls back to an earlier amount.
+      await run('food publish', {
+        'food': _base('oats', {'energy': _q('100', 'kcal')}).toJson(),
+        'expectedRevision': 2,
+      });
+      final without = (await suggest('2026-03-07'))['atMeal'] as List;
+      equal(
+        (((without.first as Map)['amount'] as Map)['entered'] as Map)['value'],
+        '50',
+      );
+      // The logged entry keeps its own revision and portion.
+      final day = (await run('diary day', {'date': '2026-03-04'}))! as Map;
+      equal(((day['entries'] as List).first as Map)['portionName'], 'dl');
+    } finally {
       await dir.delete(recursive: true);
     }
   });

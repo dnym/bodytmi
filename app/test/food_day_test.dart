@@ -134,8 +134,11 @@ void main() {
       await settle(tester);
       expect(find.text('Tuesday 17 November'), findsOneWidget); // Day row
       await tester.enterText(find.widgetWithText(TextField, 'Amount'), '200');
-      await tester.tap(find.text('Snack'));
+      await tester.tap(find.text('Snack').last);
+      await settle(tester);
       await tester.tap(find.widgetWithText(FilledButton, 'Log'));
+      await settle(tester);
+      await tester.tap(find.text('Done'));
       await settle(tester);
       final yesterday = await entries(tester, profile, '2026-11-17');
       expect(yesterday.where((e) => e['meal'] == 'snack'), hasLength(1));

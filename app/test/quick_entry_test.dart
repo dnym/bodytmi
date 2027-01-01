@@ -216,6 +216,8 @@ void main() {
       await tester.tap(find.text('Log'));
       await waitFor(tester, find.text('Mjölk fett 3% berikad logged'));
       await settle(tester);
+      await tester.tap(find.text('Done'));
+      await settle(tester);
       expect(find.text('Mjölk fett 3% berikad'), findsOneWidget); // diary
       final foods = await tester.runAsync(
         () => profile.call<List<Object?>>('food list'),
@@ -286,6 +288,8 @@ void main() {
       await settle(tester, rounds: 3);
       await tester.tap(find.text('Log'));
       await waitFor(tester, find.text('Dry pasta logged'));
+      await settle(tester);
+      await tester.tap(find.text('Done'));
       await settle(tester);
       expect(find.text('Cooking water (Dry pasta)'), findsOneWidget);
       // 13.49 g in the pasta itself and 150 g absorbed.

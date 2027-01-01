@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:bodytmi_core/bodytmi_core.dart';
-import 'package:bodytmi_locale/bodytmi_locale.dart' show PresentationLocale;
+import 'package:bodytmi_locale/bodytmi_locale.dart'
+    show PresentationLocale, formatNumber;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'diary_edit.dart' show editDiaryEntry;
 import 'format.dart';
 import 'l10n/strings.dart';
 import 'label_photo.dart' show foodFromLabelPhoto;
@@ -16,8 +18,11 @@ import 'profile.dart';
 import 'session.dart' show parseDecimal;
 import 'sleep.dart' show SleepSheet;
 import 'widgets.dart';
+import 'workout_model.dart' show freshId;
 
 export 'meals.dart';
+
+part 'food_log.dart';
 
 /// Opens the quick-add menu (design A's "+" on Today).
 Future<void> showQuickAdd(BuildContext context, {DateTime? clock}) {
@@ -261,18 +266,21 @@ final class DecimalField extends StatelessWidget {
     this.suffix,
     this.helper,
     this.autofocus = false,
+    this.focusNode,
   });
   final TextEditingController controller;
   final String label;
   final String? suffix;
   final String? helper;
   final bool autofocus;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: 10),
     child: TextField(
       controller: controller,
+      focusNode: focusNode,
       autofocus: autofocus,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
@@ -426,16 +434,19 @@ Future<void> showQuickEnergy(
   BuildContext context, {
   DateTime? clock,
   DateTime? day,
+  String? meal,
 }) => showModalBottomSheet<void>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _QuickEnergy(now: clock ?? DateTime.now(), day: day),
+  builder: (_) =>
+      _QuickEnergy(now: clock ?? DateTime.now(), day: day, meal: meal),
 );
 
 final class _QuickEnergy extends StatefulWidget {
-  const _QuickEnergy({required this.now, this.day});
+  const _QuickEnergy({required this.now, this.day, this.meal});
   final DateTime now;
   final DateTime? day;
+  final String? meal;
 
   @override
   State<_QuickEnergy> createState() => _QuickEnergyState();
@@ -449,7 +460,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
   final name = TextEditingController();
   late DateTime? day = widget.day;
   late DateTime at = day == null ? widget.now : onDay(day!, widget.now);
-  late String meal = mealFor(widget.now);
+  late String meal = widget.meal ?? mealFor(widget.now);
   String? problem;
 
   /// The diary day the entry goes to (totals and goals), once loaded.
@@ -466,6 +477,7 @@ final class _QuickEnergyState extends State<_QuickEnergy> {
       c.addListener(() => setState(() {}));
     }
     _loadDay();
+    if (widget.meal case final m? when m != mealFor(widget.now)) _chooseMeal(m);
   }
 
   Future<void> _loadDay() async {
@@ -639,15 +651,19 @@ Future<String> datasetPath() async {
 Future<String> Function() foodDataset = datasetPath;
 
 /// Opens Log food; with [day] (not today) the food goes to that day.
+///
+/// [meal] is the meal to log to, else the one usual at this time.
 Future<void> openFoodEntry(
   BuildContext context, {
   DateTime? clock,
   DateTime? day,
+  String? meal,
 }) => Navigator.of(context).push(
   MaterialPageRoute<void>(
     builder: (_) => FoodEntryScreen(
       now: clock ?? DateTime.now(),
       day: day,
+      meal: meal,
       dataset: foodDataset,
     ),
   ),
@@ -663,203 +679,6 @@ final class FoodChoice {
   final String? english;
 }
 
-final class FoodEntryScreen extends StatefulWidget {
-  const FoodEntryScreen({
-    super.key,
-    required this.now,
-    this.day,
-    required this.dataset,
-  });
-  final DateTime now;
-
-  /// The diary day to log to, or null for today.
-  final DateTime? day;
-  final Future<String> Function() dataset;
-
-  @override
-  State<FoodEntryScreen> createState() => _FoodEntryScreenState();
-}
-
-final class _FoodEntryScreenState extends State<FoodEntryScreen> {
-  final query = TextEditingController();
-  List<Map<String, Object?>> own = const [];
-  List<FoodChoice> found = const [];
-  Timer? _debounce;
-  int _search = 0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (own.isEmpty) _loadOwn();
-  }
-
-  Future<void> _loadOwn() async {
-    final list = await ProfileScope.of(context)
-        .call<List<Object?>>('food list');
-    if (!mounted) return;
-    setState(() => own = list.cast<Map<String, Object?>>());
-    _run();
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    query.dispose();
-    super.dispose();
-  }
-
-  void _changed(String _) {
-    _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), _run);
-  }
-
-  Future<void> _run() async {
-    final text = query.text.trim();
-    final search = ++_search;
-    final lower = text.toLowerCase();
-    final mine = [
-      for (final f in own)
-        if (f['archived'] != true &&
-            (lower.isEmpty ||
-                foldDiacritics('${f['name']}'.toLowerCase())
-                    .contains(foldDiacritics(lower))))
-          FoodChoice.own('${f['id']}', '${f['name']}'),
-    ];
-    var shipped = <FoodChoice>[];
-    if (text.length >= 2) {
-      final result = await ProfileScope.of(context).pure<Map<String, Object?>>(
-        'food dataset-search',
-        {'dataset': await widget.dataset(), 'query': text, 'limit': 30},
-      );
-      shipped = [
-        for (final r in (result['results'] as List).cast<Map>())
-          FoodChoice.dataset(
-            r['number']! as int,
-            '${r['name']}',
-            r['english'] as String?,
-          ),
-      ];
-    }
-    if (mounted && search == _search) {
-      setState(() => found = [...mine, ...shipped]);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.day == null
-              ? s.addFood
-              : s.addFoodOn(Fmt.of(context).longDate(widget.day!)),
-        ),
-        actions: [
-          IconButton(
-            tooltip: s.readLabel,
-            icon: const Icon(Icons.document_scanner_outlined),
-            onPressed: () async {
-              await foodFromLabelPhoto(context, own);
-              if (mounted) await _loadOwn();
-            },
-          ),
-          IconButton(
-            tooltip: s.lookUpBarcode,
-            icon: const Icon(Icons.qr_code_2),
-            onPressed: () async {
-              await lookUpBarcode(context, own);
-              if (mounted) await _loadOwn();
-            },
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: TextField(
-              controller: query,
-              autofocus: true,
-              onChanged: _changed,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: s.searchFoods,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-          ),
-          Expanded(
-            child: found.isEmpty
-                ? Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Muted(
-                      query.text.trim().length < 2
-                          ? s.typeTwoLetters
-                          : s.noMatches,
-                    ),
-                  )
-                : ListView.builder(
-                    itemCount: found.length,
-                    itemBuilder: (context, i) {
-                      final f = found[i];
-                      return ListTile(
-                        title: Text(f.name),
-                        subtitle: Text(
-                          f.id != null ? s.yourFood : datasetSubtitle(s, f),
-                        ),
-                        onTap: () => _choose(f),
-                      );
-                    },
-                  ),
-          ),
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Muted(s.datasetCredit, align: TextAlign.center),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _choose(FoodChoice choice) async {
-    final profile = ProfileScope.of(context);
-    final Map<String, Object?> food;
-    Map<String, Object?>? per100;
-    Object? cookingWater;
-    if (choice.id != null) {
-      food =
-          (await profile.call<Map<String, Object?>>('food show', {
-                'foodId': choice.id,
-              }))['food']!
-              as Map<String, Object?>;
-    } else {
-      final shown = await profile.pure<Map<String, Object?>>(
-        'food dataset-show',
-        {'dataset': await widget.dataset(), 'number': choice.number},
-      );
-      food = shown['food']! as Map<String, Object?>;
-      per100 = (shown['per100g'] ?? shown['per100ml']) as Map<String, Object?>?;
-      cookingWater = at(shown, ['cookingWater', 'value']);
-    }
-    if (!mounted) return;
-    final saved = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _FoodAmount(
-        choice: choice,
-        food: food,
-        per100: per100,
-        cookingWaterPer100: double.tryParse('$cookingWater'),
-        now: widget.now,
-        day: widget.day,
-        dataset: widget.dataset,
-      ),
-    );
-    if (saved == true && mounted) Navigator.pop(context);
-  }
-}
-
 /// The portions a food can be logged in: its declared portions and, for a
 /// recipe, one equal batch portion (`portion`) and the whole recipe
 /// (`whole`).
@@ -873,326 +692,26 @@ List<Map<String, Object?>> foodPortions(S s, Map<String, Object?> food) => [
   ],
 ];
 
+/// A logged or suggested amount: `35 g`, `2 × dl`, `1 × Whole recipe`.
+/// [portionName] is the portion's own name, when it has one.
+String amountText(Fmt f, Object? amount, Object? portionName) {
+  if (amount is! Map) return '';
+  if (amount['portion'] case final p?) {
+    final name = switch (p) {
+      'whole' => f.s.wholeRecipe,
+      'portion' => f.s.portion,
+      _ => '${portionName ?? p}',
+    };
+    return '${f.number(amount['count'])} × $name';
+  }
+  return f.quantity(amount['entered'] ?? amount, digits: 2);
+}
+
 /// A food database hit: its English name (English only) and number.
 String datasetSubtitle(S s, FoodChoice f) => [
   if (s.showEnglishFoodNames && f.english != null) f.english,
   'Livsmedelsverket #${f.number}',
 ].join(' · ');
-
-final class _FoodAmount extends StatefulWidget {
-  const _FoodAmount({
-    required this.choice,
-    required this.food,
-    this.per100,
-    this.cookingWaterPer100,
-    required this.now,
-    this.day,
-    required this.dataset,
-  });
-
-  /// A database food's `cookingWater` grams per 100 g, when it is a dry
-  /// starchy food.
-  final double? cookingWaterPer100;
-  final FoodChoice choice;
-  final Map<String, Object?> food;
-
-  /// A database food's nutrition per 100 g or ml (own foods are asked for).
-  final Map<String, Object?>? per100;
-  final DateTime now;
-  final DateTime? day;
-  final Future<String> Function() dataset;
-
-  @override
-  State<_FoodAmount> createState() => _FoodAmountState();
-}
-
-final class _FoodAmountState extends State<_FoodAmount> {
-  final amount = TextEditingController();
-  String? portion;
-  late DateTime? day = widget.day;
-  late DateTime time = day == null ? widget.now : onDay(day!, widget.now);
-  late String meal = mealFor(widget.now);
-  String? problem;
-  bool busy = false;
-
-  /// Energy and macros per one gram or millilitre ('' key) or per one of a
-  /// portion (its id), for the live preview.
-  final _rates = <String, Map<String, double>>{};
-
-  /// Grams of water absorbed in boiling, per one of the same amounts, for
-  /// dry starchy foods; [cooked] is the person's choice to add it.
-  final _absorbs = <String, double>{};
-  bool cooked = false;
-
-  /// The diary day the entry goes to (totals and goals), once loaded.
-  Map<String, Object?>? _diary;
-  String? _diaryDate;
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    amount.addListener(() => setState(() {}));
-    _loadRate(null);
-    _loadDay();
-  }
-
-  static Map<String, double> _perOne(Object? nutrition, double divisor) => {
-    for (final id in previewNutrients)
-      if (double.tryParse('${at(nutrition, ['nutrients', id, 'value'])}')
-          case final v?)
-        id: v / divisor,
-  };
-
-  Future<void> _loadRate(String? portion) async {
-    final key = portion ?? '';
-    if (_rates.containsKey(key)) return;
-    if (widget.choice.id == null) {
-      if (portion == null && widget.per100 != null) {
-        _rates[key] = _perOne(widget.per100, 100);
-        if (widget.cookingWaterPer100 case final w?) _absorbs[key] = w / 100;
-      }
-      return;
-    }
-    try {
-      final n = await ProfileScope.of(context)
-          .call<Map<String, Object?>>('food nutrition', {
-            'food': {'id': widget.choice.id},
-            'amount': portion == null
-                ? {'value': '100', 'unit': _unit}
-                : {'portion': portion, 'count': '1'},
-            'nutrients': previewNutrients,
-          });
-      if (mounted) {
-        final divisor = portion == null ? 100.0 : 1.0;
-        setState(() {
-          _rates[key] = _perOne(n, divisor);
-          if (double.tryParse('${at(n, ['cookingWater', 'value'])}')
-              case final w?) {
-            _absorbs[key] = w / divisor;
-          }
-        });
-      }
-    } on BodyTmiException {
-      // No preview for this amount; logging still works.
-    }
-  }
-
-  Future<void> _loadDay() async {
-    final date = isoDate(day ?? time);
-    if (date == _diaryDate) return;
-    _diaryDate = date;
-    try {
-      final d = await ProfileScope.of(context).call<Map<String, Object?>>(
-        'diary day',
-        {'date': date, 'nutrients': previewNutrients},
-      );
-      if (mounted && _diaryDate == date) setState(() => _diary = d);
-    } on BodyTmiException {
-      if (mounted && _diaryDate == date) setState(() => _diary = null);
-    }
-  }
-
-  /// Choosing a meal moves the time to that meal's (see [timeForMeal]).
-  Future<void> _chooseMeal(String m) async {
-    setState(() => meal = m);
-    final t = await timeForMeal(
-      ProfileScope.of(context),
-      m,
-      time,
-      isoDate(day ?? widget.now),
-    );
-    if (mounted && meal == m) {
-      setState(() => time = t);
-      _loadDay();
-    }
-  }
-
-  String get _unit => widget.food['basis'] == '100ml' ? 'ml' : 'g';
-
-  List<Map<String, Object?>> get _portions =>
-      foodPortions(S.of(context), widget.food);
-
-  @override
-  void dispose() {
-    amount.dispose();
-    super.dispose();
-  }
-
-  /// Water the typed amount would absorb, to the nearest 10 g, or null when
-  /// the food is not a dry starchy one or no amount is typed.
-  int? get _cookingWater {
-    final per = _absorbs[portion ?? ''];
-    final typed = double.tryParse(
-      parseDecimal(Fmt.of(context).locale, amount.text.trim()) ?? '',
-    );
-    if (per == null || typed == null || typed <= 0) return null;
-    final grams = (per * typed / 10).round() * 10;
-    return grams < 10 ? null : grams;
-  }
-
-  Future<void> _add() async {
-    final value = parseDecimal(Fmt.of(context).locale, amount.text.trim());
-    final s = S.of(context);
-    final water = cooked ? _cookingWater : null;
-    if (value == null) {
-      setState(() => problem = s.enterAmount);
-      return;
-    }
-    setState(() => busy = true);
-    final profile = ProfileScope.of(context);
-    final messenger = ScaffoldMessenger.of(context);
-    try {
-      var foodId = widget.choice.id;
-      if (foodId == null) {
-        // Copy the dataset food into the profile; repeated adoption of an
-        // unchanged food publishes nothing.
-        final adopted = await profile.write<Map<String, Object?>>(
-          'food adopt',
-          {'dataset': await widget.dataset(), 'number': widget.choice.number},
-        );
-        foodId = at(adopted, ['food', 'id'])! as String;
-      }
-      await profile.write('diary add', {
-        'entry': {
-          'id': entryId('food', time),
-          'at': isoInstant(time),
-          if (day != null) 'date': isoDate(day!),
-          'meal': meal,
-          'food': {'id': foodId},
-          'amount': portion == null
-              ? {'value': value, 'unit': _unit}
-              : {'portion': portion, 'count': value},
-        },
-      });
-      if (water != null) {
-        // The absorbed water is its own entry: visible and deletable. Water
-        // has none of the other label nutrients, so they stay fully known.
-        await profile.write('diary add', {
-          'entry': {
-            'id': entryId('cooking-water', time),
-            'at': isoInstant(time),
-            if (day != null) 'date': isoDate(day!),
-            'meal': meal,
-            'name': s.cookingWaterName(widget.choice.name),
-            'quick': {
-              'energy': {'value': '0', 'unit': 'kcal'},
-              for (final id in const [
-                'fat',
-                'carbohydrate',
-                'fibre',
-                'protein',
-                'salt',
-              ])
-                id: {'value': '0', 'unit': 'g'},
-              'water': {'value': '$water', 'unit': 'g'},
-            },
-          },
-        });
-      }
-      if (mounted) Navigator.pop(context, true);
-      messenger.showSnackBar(
-        SnackBar(content: Text(s.foodAdded(widget.choice.name))),
-      );
-    } on BodyTmiException catch (e) {
-      setState(() {
-        busy = false;
-        problem = e.message;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return EntrySheet(
-      title: widget.choice.name,
-      action: s.log,
-      onAction: busy ? null : _add,
-      children: [
-        DecimalField(
-          controller: amount,
-          label: portion == null ? s.amount : s.portions,
-          suffix: portion == null ? _unit : null,
-          autofocus: true,
-        ),
-        if (_portions.isNotEmpty)
-          Wrap(
-            spacing: 8,
-            children: [
-              ChoiceChip(
-                label: Text(_unit),
-                selected: portion == null,
-                onSelected: (_) {
-                  setState(() => portion = null);
-                  _loadRate(null);
-                },
-              ),
-              for (final p in _portions)
-                ChoiceChip(
-                  label: Text('${p['name'] ?? p['id']}'),
-                  selected: portion == p['id'],
-                  onSelected: (_) {
-                    setState(() => portion = '${p['id']}');
-                    _loadRate(portion);
-                  },
-                ),
-            ],
-          ),
-        if (_rates[portion ?? ''] case final rate?)
-          AmountPreview(
-            rate: rate,
-            amount:
-                double.tryParse(
-                  parseDecimal(Fmt.of(context).locale, amount.text.trim()) ??
-                      '',
-                ) ??
-                0,
-            diary: _diary,
-            unit: portion == null
-                ? _unit
-                : '× ${_portions.firstWhere((p) => p['id'] == portion, orElse: () => {'id': portion})['name'] ?? portion}',
-            whole: portion == null,
-            onFill: (text) => amount.text = text,
-          ),
-        if (_cookingWater case final grams?)
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: FilterChip(
-              key: const ValueKey('cooked-in-water'),
-              label: Text(s.cookedInWater(grams)),
-              selected: cooked,
-              onSelected: (v) => setState(() => cooked = v),
-            ),
-          ),
-        const SizedBox(height: 8),
-        MealChips(value: meal, onChanged: _chooseMeal),
-        DayRow(
-          value: day,
-          today: widget.now,
-          onChanged: (d) {
-            setState(() {
-              day = d;
-              time = onDay(d ?? widget.now, time);
-            });
-            _loadDay();
-          },
-        ),
-        TimeRow(
-          label: s.time,
-          value: time,
-          onChanged: (t) {
-            setState(() => time = t);
-            _loadDay();
-          },
-        ),
-        if (problem != null) ProblemText(problem!),
-      ],
-    );
-  }
-}
 
 /// The numbers typed into quick-entry fields, by nutrient, for the preview;
 /// empty and unreadable fields are left out.

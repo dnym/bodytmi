@@ -1,6 +1,7 @@
 import 'package:bodytmi_core/bodytmi_core.dart';
 
 import 'diary_budget.dart';
+import 'diary_suggestions.dart' show portionName;
 import 'diet_service.dart';
 import 'food_service.dart';
 import 'training_repository.dart';
@@ -195,6 +196,8 @@ final class DiaryService {
           'foodName': math.lookup(e.food!).food.name
         else if (e.name != null)
           'foodName': e.name,
+        if (e.food != null)
+          'portionName': ?portionName(math.lookup(e.food!).food, e.amount!),
         'nutrition': n.toJson(ids: nutrients, all: all),
       });
     }

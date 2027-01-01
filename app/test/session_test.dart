@@ -92,7 +92,7 @@ void main() {
         () => profile.call<List<Object?>>('store history'),
       );
       final session = history!.cast<Map<String, Object?>>().firstWhere(
-        (s) => '${s['id']}'.startsWith('session-2026'),
+        (s) => '${s['id']}'.startsWith('session-${DateTime.now().year}'),
       );
       expect(session['status'], 'finalized');
       final sets = (session['sets']! as List).cast<Map<String, Object?>>();

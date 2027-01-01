@@ -6,7 +6,8 @@ import 'format.dart';
 import 'l10n/strings.dart';
 import 'my_foods.dart';
 import 'profile.dart';
-import 'quick_entry.dart' show MealChips, mealName, mealPlan, stamp;
+import 'quick_entry.dart'
+    show MealChips, amountText, mealName, mealPlan, openFoodEntry, stamp;
 import 'today.dart' show FoodSummary;
 import 'water.dart';
 import 'widgets.dart';
@@ -281,6 +282,20 @@ final class _FoodScreenState extends State<FoodScreen> {
                               ),
                               if (meal.isNotEmpty)
                                 IconButton(
+                                  tooltip: s.addTo(
+                                    mealName(s, meal).toLowerCase(),
+                                  ),
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => openFoodEntry(
+                                    context,
+                                    clock: widget.clock,
+                                    day: dayOffset == 0 ? null : _day,
+                                    meal: meal,
+                                  ),
+                                  icon: const Icon(Icons.add),
+                                ),
+                              if (meal.isNotEmpty)
+                                IconButton(
                                   tooltip: s.copyOrPaste(
                                     mealName(s, meal).toLowerCase(),
                                   ),
@@ -312,7 +327,11 @@ final class _FoodScreenState extends State<FoodScreen> {
                                                 '${e['foodName'] ?? s.quickEntry}',
                                               ),
                                               Muted(
-                                                _amount(f, at(e, ['entry'])),
+                                                amountText(
+                                                  f,
+                                                  at(e, ['entry', 'amount']),
+                                                  e['portionName'],
+                                                ),
                                               ),
                                             ],
                                           ),
@@ -344,20 +363,5 @@ final class _FoodScreenState extends State<FoodScreen> {
         ),
       ],
     );
-  }
-
-  static String _amount(Fmt f, Object? entry) {
-    final amount = at(entry, ['amount']);
-    if (amount is! Map) return '';
-    if (amount['portion'] != null) {
-      final portion = switch (amount['portion']) {
-        'whole' => f.s.wholeRecipe,
-        'portion' => f.s.portion,
-        final p => '$p',
-      };
-      return '${f.number(amount['count'])} × $portion';
-    }
-    final entered = amount['entered'] ?? amount;
-    return f.quantity(entered, digits: 2);
   }
 }

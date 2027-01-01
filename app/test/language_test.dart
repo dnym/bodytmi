@@ -136,6 +136,8 @@ void main() {
       await tester.tap(find.text('Logga'));
       await waitFor(tester, find.text('Mjölk fett 3% berikad loggat'));
       await settle(tester);
+      await tester.tap(find.text('Klar'));
+      await settle(tester);
 
       await tester.tap(find.text('Mina livsmedel och recept'));
       await settle(tester);

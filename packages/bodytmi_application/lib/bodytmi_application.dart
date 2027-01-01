@@ -50,6 +50,7 @@ export 'src/food_archive_service.dart';
 export 'src/muscle_sets.dart';
 export 'src/food_service.dart';
 export 'src/diary_service.dart';
+export 'src/diary_suggestions.dart';
 export 'src/water_service.dart';
 export 'src/assistant_draft_service.dart';
 export 'src/assistant_service.dart';

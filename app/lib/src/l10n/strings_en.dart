@@ -3272,4 +3272,44 @@ final class StringsEn extends S {
     'wake' || 'bedtime' => 'No time known yet, so there is no reminder. Set a sleep schedule under Sleep, or log five nights.',
     _ => 'No time today. Set your location under About you; far north the sun may not rise or set.',
   };
+
+  @override
+  String addTo(String meal) => 'Add to $meal';
+  @override
+  String usuallyAt(String meal) => 'Usual for ${meal.toLowerCase()}';
+  @override
+  String get otherRecentFoods => 'Other foods you log';
+  @override
+  String get allYourFoods => 'All your foods';
+  @override
+  String sameAs(String meal, String day) => '$meal like $day';
+  @override
+  String logUsual(String food, String amount) => 'Log $food, $amount';
+  @override
+  String unlog(String food) => 'Remove $food again';
+  @override
+  String get alreadyLogged => 'Logged';
+  @override
+  String mealSoFar(String meal, int count, String kcal) =>
+      '$meal: ${items(count)} · $kcal kcal';
+  @override
+  String mealEmptySoFar(String meal) => '$meal: nothing logged yet';
+  @override
+  String removedEntry(String name) => '$name removed';
+  @override
+  String get newPortion => 'New portion';
+  @override
+  String get portionNameLabel => 'Portion';
+  @override
+  List<String> get commonPortions => const [
+    'dl',
+    'cup',
+    'tbsp',
+    'tsp',
+    'piece',
+    'slice',
+  ];
+  @override
+  String get newPortionHint =>
+      'What one of it weighs. It is saved with the food for next time.';
 }

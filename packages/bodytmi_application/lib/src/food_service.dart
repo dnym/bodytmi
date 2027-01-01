@@ -54,6 +54,24 @@ final class FoodService {
         return next;
       });
 
+  /// Publishes a revision of [id] with [portion] added, or replacing the
+  /// portion with the same id. Logged entries keep their pinned revision.
+  Future<FoodRevision> addPortion(
+    String id,
+    Object? portion,
+    int expectedRevision,
+  ) => repository.transaction(() async {
+    final added = FoodPortion.fromJson(portion);
+    final current = await revision(id);
+    final portions = [for (final p in current.food.portions) p.toJson()];
+    final i = current.food.portions.indexWhere((p) => p.id == added.id);
+    i < 0 ? portions.add(added.toJson()) : portions[i] = added.toJson();
+    return publish(
+      Food.fromJson({...current.food.toJson(), 'portions': portions}),
+      expectedRevision,
+    );
+  });
+
   /// Nutrition of an amount of a pinned revision.
   Future<Nutrition> nutrition(FoodRef ref, FoodAmount amount) async {
     final find = await lookup();

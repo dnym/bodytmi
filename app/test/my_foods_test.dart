@@ -141,6 +141,8 @@ void main() {
 
       // Editing the food is a new revision; the recipe keeps revision 1.
       await settle();
+      await tester.tap(find.text('Done'));
+      await settle();
       await tester.tap(find.text('My foods & recipes'));
       await waitFor(tester, find.text('Oats'));
       await settle();

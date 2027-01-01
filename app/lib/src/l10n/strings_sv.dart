@@ -3369,4 +3369,44 @@ final class StringsSv extends S {
     'wake' || 'bedtime' => 'Ingen tid är känd än, så det kommer ingen påminnelse. Ange ett sömnschema under Sömn, eller logga fem nätter.',
     _ => 'Ingen tid i dag. Ange din plats under Om dig; långt norrut kan solen utebli eller vara uppe hela dygnet.',
   };
+
+  @override
+  String addTo(String meal) => 'Lägg till i $meal';
+  @override
+  String usuallyAt(String meal) => 'Vanligt till ${meal.toLowerCase()}';
+  @override
+  String get otherRecentFoods => 'Annat du brukar logga';
+  @override
+  String get allYourFoods => 'Alla dina livsmedel';
+  @override
+  String sameAs(String meal, String day) => '$meal som $day';
+  @override
+  String logUsual(String food, String amount) => 'Logga $food, $amount';
+  @override
+  String unlog(String food) => 'Ta bort $food igen';
+  @override
+  String get alreadyLogged => 'Loggat';
+  @override
+  String mealSoFar(String meal, int count, String kcal) =>
+      '$meal: ${items(count)} · $kcal kcal';
+  @override
+  String mealEmptySoFar(String meal) => '$meal: inget loggat än';
+  @override
+  String removedEntry(String name) => '$name borttaget';
+  @override
+  String get newPortion => 'Ny portion';
+  @override
+  String get portionNameLabel => 'Portion';
+  @override
+  List<String> get commonPortions => const [
+    'dl',
+    'msk',
+    'tsk',
+    'krm',
+    'st',
+    'skiva',
+  ];
+  @override
+  String get newPortionHint =>
+      'Vad en sådan väger. Den sparas med livsmedlet till nästa gång.';
 }
